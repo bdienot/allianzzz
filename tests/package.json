@@ -1,0 +1,16 @@
+{
+    "name": "allianzzz-tests",
+    "private": true,
+    "description": "Tests de l'extension Allianzzz (jsdom)",
+    "license": "GPL-3.0-or-later",
+    "scripts": {
+        "test": "node lancer.js"
+    },
+    "devDependencies": {
+        "fake-indexeddb": "^6.2.9",
+        "jquery": "^3.7.1",
+        "jsdom": "^24.1.3",
+        "moment": "^2.19.1",
+        "numeral": "^2.0.6"
+    }
+}

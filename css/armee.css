@@ -1,0 +1,22 @@
+/* Armée complète : page Armee.php et onglet Armée de la synthèse (js/vue/VueArmee.js) */
+.o_ar_col {width:95px; white-space:nowrap; border-left:1px solid var(--o-couleur3, #dee2e6);}
+.o_ar_bloc {margin-top:10px; text-align:left;}
+.o_ar_bloc h3 {text-align:center; margin:4px 0 8px;}
+.o_ar_tableau, .o_ar_sorties {width:100%; border-collapse:collapse;}
+.o_ar_tableau td, .o_ar_sorties td {padding:3px 8px; white-space:nowrap;}
+.o_ar_sorties td:last-child {white-space:normal;}
+.o_ar_tableau tr:nth-child(even), .o_ar_sorties tr:nth-child(even) {background:rgba(0, 0, 0, 0.05);}
+.o_ar_tableau tr.o_ar_stat td {border-top:1px solid var(--o-couleur3, #dee2e6);}
+.o_ar_tableau td.o_right, .o_ar_sorties td.o_right {text-align:right;}
+.o_ar_tableau td.o_left, .o_ar_sorties td.o_left {text-align:left;}
+.o_ar_titre td {padding-top:8px;}
+.o_ar_inconnue, .o_ar_annulee {opacity:0.7;}
+.o_ar_vide, .o_ar_note, .o_ar_resume, .o_ar_pied, .o_ar_filtres {margin:6px 0; text-align:center;}
+.o_ar_note {font-size:0.9em; opacity:0.85;}
+.o_ar_pied {font-size:0.9em;}
+.o_ar_filtreActif {font-weight:bold; text-decoration:underline;}
+.o_ar_saisie input {font-size:0.95em;}
+.o_ar_ligne {opacity:0.9;}
+.o_ar_perte {color:#b02a2a;}
+.o_ar_sansPerte {color:#2a7a2a;}
+.o_ar_bilan {margin-bottom:10px;}

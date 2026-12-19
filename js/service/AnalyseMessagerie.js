@@ -1,0 +1,682 @@
+/*
+ * service/AnalyseMessagerie.js
+ * Lecture de la messagerie du jeu : rapports de combat, de chasse et de rébellion convertis en entrées d'historique TDC.
+ * Issu du découpage de service/Historique.js
+ **********************************************************************/
+
+/**
+ * Lit les conversations « Combats » et « Chasses » de la messagerie et en extrait les entrées d'historique TDC
+ * (une entrée par sous-message, clé : id du sous-message). Les entrées sont allégées par Historique.alleger.
+ *
+ * @class AnalyseMessagerie
+ */
+class AnalyseMessagerie
+{
+    constructor()
+    {
+        /**
+         * Entrées extraites (clé : id du sous-message)
+         */
+        this._entrees = {};
+    }
+
+    /**
+     * Entrées extraites depuis la création de l'analyse
+     *
+     * @property entrees
+     * @type Object
+     */
+    get entrees()
+    {
+        return this._entrees;
+    }
+
+    /**
+     * Analyse la messagerie pour récupérer les données TDC
+     * (une analyse au plus toutes les 15 minutes, sauf si forcer)
+     *
+     * @method analyserMessagerie
+     * @param {Boolean} forcer - Analyser même si la dernière analyse est récente
+     * @return {Promise<Object>} Promise résolue avec les entrées extraites, rejetée si la messagerie est illisible
+     */
+    async analyserMessagerie(forcer = false)
+    {
+        this._entrees = {};
+        const derniereAnalyse = parseInt(localStorage.getItem(STOCKAGE.HISTORIQUE_ANALYSE)) || 0;
+        if (!forcer && Date.now() - derniereAnalyse < AnalyseMessagerie.DELAI_ANALYSE) {
+            return this._entrees;
+        }
+        localStorage.setItem(STOCKAGE.HISTORIQUE_ANALYSE, Date.now());
+
+        // sur messagerie.php, la liste affichée est celle que renverrait la requête : on l'analyse directement
+        // (copie dont on retire les ajouts de l'extension, pour garder les mêmes signatures de lignes)
+        const listeCourante = location.pathname === "/messagerie.php" ? $("#table_liste_conversations") : $();
+        let $liste;
+        if (forcer && listeCourante.length) {
+            $liste = Dom.parseHtml(listeCourante.prop("outerHTML"));
+            $liste.find("[id^='o_'], [class^='o_'], [class*=' o_'], .info_supp").remove();
+        } else {
+            try {
+                $liste = Dom.parseHtml(await AnalyseMessagerie._requete({url: `${location.origin}/messagerie.php`, type: 'GET', dataType: 'html'}));
+            } catch (erreur) {
+                console.warn("Allianzzz : erreur lors de l'analyse de la messagerie :", erreur);
+                throw erreur;
+            }
+        }
+        await this._analyserListe($liste);
+        return this._entrees;
+    }
+
+    /**
+     * Relit les conversations nouvelles ou modifiées de la liste (3 requêtes à la fois au plus),
+     * puis enregistre les signatures des conversations lues.
+     *
+     * @private
+     * @method _analyserListe
+     * @param {jQuery} $page - Page (ou copie) contenant #table_liste_conversations
+     */
+    async _analyserListe($page)
+    {
+        // conversations déjà analysées : id -> signature de la ligne (objet, date, nombre de messages...) ;
+        // toutes sont relues une fois pour le journal de l'armée (pertes lues dans les rapports)
+        const relecture = !localStorage.getItem(AnalyseMessagerie.CLE_RELECTURE_ARMEE),
+            connues = relecture ? {} : Donnees.lireStockage(STOCKAGE.HISTORIQUE_CONVERSATIONS, {});
+        const vues = {};
+        const aTraiter = [];
+
+        // Récupérer tous les types de messages qui pourraient contenir des événements TDC
+        $page.find('#table_liste_conversations tr[data-type="Combats"], #table_liste_conversations tr[data-type="Chasses"]').find('.td_objet').each((idx, ligne) => {
+            const idConversation = ($(ligne).parent().attr('id') || "").replace("conversation_", "");
+            if (!idConversation) return;
+            // on ne relit que les conversations nouvelles ou modifiées depuis la dernière analyse
+            const signature = Texte.empreinte($(ligne).parent().text().replace(/\s+/g, " ").trim());
+            vues[idConversation] = signature;
+            if (connues[idConversation] === signature) return;
+            aTraiter.push({ msgId: 'id_' + idConversation, idConversation: idConversation, cible: AnalyseMessagerie.cibleRebellion($(ligne).find("a").text()) });
+        });
+
+        const resultats = await Dom.executerParLots(aTraiter.map((t) => () => this.recupererDetailMessage(t.msgId, t.cible)), 3);
+        // une conversation dont la lecture a échoué sera retentée à la prochaine analyse
+        aTraiter.forEach((t, i) => { if (resultats[i] === false) delete vues[t.idConversation]; });
+        Donnees.ecrireStockage(STOCKAGE.HISTORIQUE_CONVERSATIONS, vues);
+        if (relecture) localStorage.setItem(AnalyseMessagerie.CLE_RELECTURE_ARMEE, Date.now());
+    }
+
+    /**
+     * Récupère le détail d'une conversation et ajoute ses entrées
+     *
+     * @method recupererDetailMessage
+     * @param {String} msgId - ID de la conversation (id_XXX)
+     * @param {String} cibleRebellion - Cible de la rébellion (si applicable)
+     * @return {Promise} résolue avec false si la conversation n'a pas pu être lue ou ses rapports d'armée enregistrés (à relire), undefined sinon
+     */
+    async recupererDetailMessage(msgId, cibleRebellion = null)
+    {
+        let page;
+        try {
+            page = await AnalyseMessagerie._requete({
+                url: `${location.origin}/messagerie.php`,
+                type: 'POST',
+                data: {
+                    traitement: 'afficher',
+                    conversation: msgId.replace('id_', '')
+                },
+                dataType: 'html'
+            });
+        } catch (erreur) {
+            console.warn("Allianzzz : erreur AJAX pour le message", msgId, ":", erreur);
+            // false : la conversation sera relue à la prochaine analyse
+            return false;
+        }
+        try {
+            // l'ID du sous-message sert de clé (il n'est pas recopié dans l'entrée)
+            AnalyseMessagerie.fusionnerButins(this.analyserDetailMessage(page, cibleRebellion)).forEach(detail => {
+                const { messageId, ...entree } = detail;
+                this._entrees[messageId || `${msgId}_detail_${Date.now()}`] = entree;
+            });
+        } catch (erreur) {
+            console.warn("Allianzzz : erreur lors de l'analyse du détail :", erreur);
+        }
+        // pertes de l'armée : journal des sorties (StockageArmee) ; sans enregistrement, la conversation sera relue
+        try {
+            const rapports = AnalyseMessagerie.rapportsArmee(Dom.parseHtml(page));
+            if (rapports.length && typeof StockageArmee !== "undefined" && (await StockageArmee.ajouterRapports(rapports)) === false) return false;
+        } catch (erreur) {
+            console.warn("Allianzzz : pertes de l'armée non lues", erreur);
+            return false;
+        }
+    }
+
+    /**
+     * Analyse le contenu détaillé d'une conversation
+     *
+     * @method analyserDetailMessage
+     * @param {String} pageHtml - HTML de la page de détail
+     * @param {String} cibleRebellion - Cible de la rébellion (si applicable)
+     * @return {Array} tableau des détails extraits (avec messageId et date)
+     */
+    analyserDetailMessage(pageHtml, cibleRebellion = null)
+    {
+        const details = [];
+        // document inerte : aucune image ni script du message chargé
+        const $page = Dom.parseHtml(pageHtml);
+
+        // Sous-messages avec leur ID unique (format: message_XXXXX)
+        $page.find('tr[id^="message_"]').each((i, element) => {
+            const $tr = $(element);
+            // Date du sous-message ; sans date lisible, l'entrée fausserait la chronologie : on l'ignore
+            const date = AnalyseMessagerie.dateSousMessage($tr);
+            if (!date || !$tr.find('td.message').text().trim()) {
+                return;
+            }
+            const detail = this.extraireDetailMessage($tr, cibleRebellion);
+            if (detail) {
+                // ID du sous-message : clé unique de l'entrée
+                detail.messageId = $tr.attr('id');
+                detail.date = date;
+                details.push(detail);
+            }
+        });
+
+        return details;
+    }
+
+    /**
+     * Extrait les détails d'un sous-message.
+     * Le rapport d'attaque est lu d'abord, PUIS le premier extracteur de EXTRACTEURS qui reconnaît le texte
+     * (volontairement pas exclusif : la suite peut reclasser un rapport d'attaque, voir EXTRACTEUR_ATTAQUE).
+     * Seuls les champs renseignés sont écrits : un champ absent se lit comme 0 / vide (voir Historique.alleger).
+     *
+     * @method extraireDetailMessage
+     * @param {jQuery} $tr - Élément TR du sous-message
+     * @param {String} cibleRebellion - Cible de la rébellion (si applicable)
+     * @return {Object} Détail extrait (sans date : posée par analyserDetailMessage), null si type inconnu
+     */
+    extraireDetailMessage($tr, cibleRebellion = null)
+    {
+        const detail = { type: "" };
+        const message = {
+            $tr: $tr,
+            html: $tr.find('td.message').html() || "",
+            texte: $tr.find('td.message').text().trim(),
+            cibleRebellion: cibleRebellion
+        };
+        const extracteurs = [AnalyseMessagerie.EXTRACTEUR_ATTAQUE];
+        const suivant = AnalyseMessagerie.EXTRACTEURS.find((e) => e.reconnait(message.texte));
+        if (suivant) {
+            extracteurs.push(suivant);
+        }
+        extracteurs.forEach((e) => {
+            if (e.reconnait(message.texte)) {
+                detail.type = e.type;
+                e.extraire(this, detail, message);
+            }
+        });
+        // Si aucun type reconnu, ne pas créer d'entrée
+        return detail.type ? Historique.alleger(detail) : null;
+    }
+
+    /**
+     * 1. ATTAQUE : résultat, combat, trophées (perdus : valeur négative), cible et lieu
+     *
+     * @private
+     * @method _extraireAttaque
+     */
+    _extraireAttaque(detail, message)
+    {
+        const texte = message.texte;
+        detail.resultat = texte.includes("Vos troupes ont échoué") ? "échouée" : "réussie";
+        this._extraireCombat(texte, detail);
+        this._extraireTrophees(texte, detail);
+        // Trophées perdus (attaques échouées) : valeur négative
+        const matchTropheesPerdus = texte.match(/notre armée a perdu\s+([\d\s]+)\s+trophées? sur le champ de bataille/);
+        if (matchTropheesPerdus) {
+            detail.trophees = -Texte.analyserNombre(matchTropheesPerdus[1]);
+        }
+        // Cible et lieu depuis le HTML
+        this._extraireCibleLien(message, detail);
+        const matchLieu = message.html.match(/Vous attaquez\s+(?:la\s+|le\s+)?([^<]+?)\s+de\s+<a[^>]*>([^<]+)<\/a>/);
+        if (matchLieu) {
+            detail.lieu = matchLieu[1].trim();
+        }
+    }
+
+    /**
+     * 2. INVASION : résultat, combat, trophées, attaquant et lieu
+     *
+     * @private
+     * @method _extraireInvasion
+     */
+    _extraireInvasion(detail, message)
+    {
+        const texte = message.texte;
+        detail.resultat = texte.includes("Vous avez gagné") ? "repoussée" : "échouée";
+        this._extraireCombat(texte, detail);
+        this._extraireTrophees(texte, detail);
+        // Attaquant et lieu depuis le HTML
+        const matchAttaquant = message.html.match(/<a href="Membre\.php\?Pseudo=([^"]+)">([^<]+)<\/a>\s+attaque votre/);
+        if (matchAttaquant) {
+            detail.cible = matchAttaquant[2].trim();
+        }
+        const matchLieu = message.html.match(/attaque votre\s+([^<\s]+(?:\s+[^<\s]+)*)/);
+        if (matchLieu) {
+            detail.lieu = matchLieu[1].trim();
+        }
+    }
+
+    /**
+     * 3. BUTIN : terrain conquis
+     *
+     * @private
+     * @method _extraireButinTerrain
+     */
+    _extraireButinTerrain(detail, message)
+    {
+        const texte = message.texte;
+        detail.resultat = "réussi";
+        const matchTerrain = texte.match(/Vos fourmis ont conquis\s+([\d\s]+)\s+cm²/);
+        if (matchTerrain) {
+            detail.qte = Texte.analyserNombre(matchTerrain[1]);
+        }
+        const matchCible = texte.match(/Ces terres appartenaient à\s+([^.]+)/);
+        if (matchCible) {
+            detail.cible = matchCible[1].trim();
+        }
+    }
+
+    /**
+     * 3b. BUTIN : ressources pillées (même date/heure que le butin TDC)
+     *
+     * @private
+     * @method _extraireButinPillage
+     */
+    _extraireButinPillage(detail, message)
+    {
+        const texte = message.texte, html = message.html;
+        detail.resultat = "réussi";
+        const matchCible = texte.match(/ressources appartenaient à\s+([^\.]+)/i);
+        if (matchCible) {
+            detail.cible = matchCible[1].trim();
+        }
+        // Essai texte brut
+        const matchNourritureTxt = texte.match(/pillé\s+([\d\s]+)\s+nourriture/i);
+        if (matchNourritureTxt) {
+            detail.nourriturePillee = Texte.analyserNombre(matchNourritureTxt[1]);
+        }
+        const matchMateriauxTxt = texte.match(/pillé\s+[\d\s]+\s+nourriture\s+et\s+([\d\s]+)\s+matériaux/i);
+        if (matchMateriauxTxt) {
+            detail.materiauxPilles = Texte.analyserNombre(matchMateriauxTxt[1]);
+        }
+        // Fallback HTML (cas avec <img alt="nourriture"/"matériaux">)
+        if (!detail.nourriturePillee || !detail.materiauxPilles) {
+            const matchNourritureHtml = html.match(/pillé\s*<strong>\s*([\d\s]+)\s*<img[^>]*alt="nourriture"/i);
+            if (matchNourritureHtml) {
+                detail.nourriturePillee = Texte.analyserNombre(matchNourritureHtml[1]);
+            }
+            const matchMateriauxHtml = html.match(/et\s*([\d\s]+)\s*<img[^>]*alt="matériaux"/i);
+            if (matchMateriauxHtml) {
+                detail.materiauxPilles = Texte.analyserNombre(matchMateriauxHtml[1]);
+            }
+        }
+    }
+
+    /**
+     * 4. VOL : terrain perdu et attaquant
+     *
+     * @private
+     * @method _extraireVol
+     */
+    _extraireVol(detail, message)
+    {
+        detail.resultat = "subi";
+        // Cible depuis le HTML (plus fiable)
+        this._extraireCibleLien(message, detail);
+        const matchTerrain = message.texte.match(/vous a pris\s+([\d\s]+)\s+cm²/);
+        if (matchTerrain) {
+            detail.qte = Texte.analyserNombre(matchTerrain[1]);
+        }
+    }
+
+    /**
+     * 5. CHASSE réussie : terrain, nourriture rapportée, combat
+     *
+     * @private
+     * @method _extraireChasse
+     */
+    _extraireChasse(detail, message)
+    {
+        const texte = message.texte;
+        detail.resultat = "réussie";
+        detail.lieu = "Terrain de Chasse";
+        const matchTerrain = texte.match(/Vos chasseuses ont conquis\s+([\d\s]+)\s+cm²/);
+        if (matchTerrain) {
+            detail.qte = Texte.analyserNombre(matchTerrain[1]);
+        }
+        const matchRessources = texte.match(/rapportent\s+([\d\s]+)/);
+        if (matchRessources) {
+            detail.ressourcesChasse = Texte.analyserNombre(matchRessources[1]);
+        }
+        this._extraireCombat(texte, detail);
+    }
+
+    /**
+     * 5b. CHASSE ÉCHOUÉE (pas de terrain gagné)
+     *
+     * @private
+     * @method _extraireChasseEchouee
+     */
+    _extraireChasseEchouee(detail, message)
+    {
+        detail.resultat = "échouée";
+        detail.lieu = "Terrain de Chasse";
+        this._extraireCombat(message.texte, detail, false);
+    }
+
+    /**
+     * 6. RÉBELLION : durée de tyrannie, pillage, troupes, cible (lue dans l'objet de la conversation)
+     *
+     * @private
+     * @method _extraireRebellion
+     */
+    _extraireRebellion(detail, message)
+    {
+        const texte = message.texte;
+        detail.resultat = "réussie";
+        const matchDuree = texte.match(/depuis\s+(\d+J\s+\d+H\s+\d+m\s+\d+s)/);
+        if (matchDuree) {
+            detail.dureeTyrannie = matchDuree[1];
+        }
+        const matchNourriture = texte.match(/pillé\s+([\d\s]+)\s+nourriture/);
+        if (matchNourriture) {
+            detail.nourriturePillee = Texte.analyserNombre(matchNourriture[1]);
+        }
+        const matchMateriaux = texte.match(/pillé\s+[\d\s]+\s+nourriture\s+et\s+([\d\s]+)\s+matériaux/);
+        if (matchMateriaux) {
+            detail.materiauxPilles = Texte.analyserNombre(matchMateriaux[1]);
+        }
+        this._extraireTroupes(texte, detail);
+        // Cible de rébellion passée en paramètre (extraite du message principal)
+        if (message.cibleRebellion) {
+            detail.cible = message.cibleRebellion;
+        }
+        detail.lieu = "Loge Impériale";
+    }
+
+    /**
+     * Cible : premier lien vers un profil de joueur du sous-message
+     *
+     * @private
+     * @method _extraireCibleLien
+     */
+    _extraireCibleLien(message, detail)
+    {
+        const $lienCible = message.$tr.find('td.message a[href*="Membre.php?Pseudo="]');
+        if ($lienCible.length > 0) {
+            detail.cible = $lienCible.text().trim();
+        }
+    }
+
+    /**
+     * Extrait les troupes engagées d'un rapport de combat
+     *
+     * @private
+     * @method _extraireTroupes
+     * @param {String} texte - Texte du sous-message
+     * @param {Object} detail - Détail complété
+     */
+    _extraireTroupes(texte, detail)
+    {
+        const matchAttaque = texte.match(/Troupes en attaque\s*:\s*([^.]+)/);
+        if (matchAttaque) {
+            detail.troupesAttaque = matchAttaque[1].trim();
+        }
+        const matchDefense = texte.match(/Troupes en défense\s*:\s*([^.]+)/);
+        if (matchDefense) {
+            detail.troupesDefense = matchDefense[1].trim();
+        }
+    }
+
+    /**
+     * Extrait d'un rapport de combat : troupes, évolutions (facultatif), fourmis tuées par l'ennemi et ennemis tués
+     *
+     * @private
+     * @method _extraireCombat
+     * @param {String} texte - Texte du sous-message
+     * @param {Object} detail - Détail complété
+     * @param {Boolean} avecEvolutions - Extraire aussi les évolutions
+     */
+    _extraireCombat(texte, detail, avecEvolutions = true)
+    {
+        this._extraireTroupes(texte, detail);
+        if (avecEvolutions) {
+            const matchEvolutions = texte.match(/(\d[\d\s ]*)\s+([^.\d]+?)\s+sont devenue?s?\s+([^.]+)/g);
+            if (matchEvolutions) {
+                detail.evolutions = matchEvolutions.map(evo => evo.trim());
+            }
+        }
+        // Fourmis tuées par l'ennemi
+        const matchFourmisTuees = texte.match(/et en tue\s+([\d\s]+)/);
+        if (matchFourmisTuees) {
+            detail.fourmisTuees = Texte.analyserNombre(matchFourmisTuees[1]);
+        }
+        // Ennemis tués par nous
+        const matchEnnemisTues = texte.match(/et tuez\s+([\d\s]+)\s+ennemies?/);
+        if (matchEnnemisTues) {
+            detail.ennemisTues = Texte.analyserNombre(matchEnnemisTues[1]);
+        }
+    }
+
+    /**
+     * Extrait les trophées volés d'un rapport de combat
+     *
+     * @private
+     * @method _extraireTrophees
+     */
+    _extraireTrophees(texte, detail)
+    {
+        const matchTrophees = texte.match(/(\d{1,3}(?:[\s ]\d{3})*)\s+trophées?\s+volés?/);
+        if (matchTrophees) {
+            detail.trophees = Texte.analyserNombre(matchTrophees[1]);
+        }
+    }
+
+    /**
+     * Requête au jeu sous forme de promesse : résolue avec la page, rejetée avec l'erreur renvoyée par jQuery
+     *
+     * @private
+     * @method _requete
+     * @param {Object} options - Options de $.ajax
+     * @return {Promise<String>}
+     */
+    static _requete(options)
+    {
+        return new Promise((resolve, reject) => {
+            $.ajax({...options, success: resolve, error: (xhr, statut, erreur) => reject(erreur)});
+        });
+    }
+
+    /**
+     * Date d'un sous-message (« 13/12/26 à 18h11 », heure de Paris) au format ISO avec décalage, null si illisible
+     *
+     * @method dateSousMessage
+     * @param {jQuery} $tr - Élément TR du sous-message
+     * @return {String|null}
+     */
+    static dateSousMessage($tr)
+    {
+        const m = $tr.find('td.expe span span').text().trim().match(/(\d{1,2})\/(\d{1,2})\/(\d{2})\s+à\s+(\d{1,2})h(\d{2})/);
+        if (!m) return null;
+        const jour = m[1].padStart(2, '0'), mois = m[2].padStart(2, '0'), annee = '20' + m[3], heure = m[4].padStart(2, '0'), minute = m[5];
+        return `${annee}-${mois}-${jour}T${heure}:${minute}:00${AnalyseMessagerie.decalageParis(annee, mois, jour, heure, minute)}`;
+    }
+
+    /**
+     * Rapports d'une conversation utiles au journal de l'armée : chasses et attaques du joueur (pas les défenses).
+     * L'armée envoyée est lue dans « Troupes en attaque », les pertes dans les « … et en tue N » (les unités
+     * les plus faibles meurent d'abord, cf. Combat.retirerPertes), l'armée revenue avec l'expérience gagnée.
+     *
+     * @method rapportsArmee
+     * @param {jQuery} $page - Page de la conversation
+     * @return {Array} [{rapport (id du sous-message), type ("chasse"|"attaque"), date (ms), unite, pertes, apres,
+     *                   terrain (chasse réussie), echec (chasse), cible et lieu (attaque)}]
+     */
+    static rapportsArmee($page)
+    {
+        const rapports = [];
+        $page.find('tr[id^="message_"]').each((i, element) => {
+            const $tr = $(element), texte = $tr.find('td.message').text().trim(), date = AnalyseMessagerie.dateSousMessage($tr),
+                chasse = texte.includes("Vos chasseuses"), attaque = texte.includes("Vous attaquez");
+            if (!date || (!chasse && !attaque) || !/Troupes en attaque\s*:/.test(texte)) return;
+            const avant = new Armee();
+            avant.parseArmee(texte.split(/Troupes en attaque\s*:/)[1].split(".")[0]);
+            if (!avant.getSommeUnite()) return;
+            const survivantes = Combat.retirerPertes(texte, avant, "et en tue"), apres = Combat.ajouterXP(texte, survivantes),
+                rapport = {
+                    rapport: $tr.attr('id'), type: chasse ? "chasse" : "attaque", date: new Date(date).getTime(),
+                    unite: avant.unite.slice(),
+                    pertes: avant.unite.map((nb, u) => Math.max(0, Math.round(nb - survivantes.unite[u]))),
+                    apres: apres.unite.map((nb) => Math.max(0, Math.round(nb)))
+                };
+            if (chasse) {
+                const terrain = texte.match(/Vos chasseuses ont conquis\s+([\d\s]+)\s+cm²/);
+                if (terrain) rapport.terrain = Texte.analyserNombre(terrain[1]);
+                else rapport.echec = true;
+            } else {
+                const cible = $tr.find('td.message a[href*="Membre.php?Pseudo="]').first().text().trim(),
+                    lieu = texte.match(/Vous attaquez\s+(?:la\s+|le\s+)?(Terrain de Chasse|fourmilière|Loge Impériale)/i);
+                if (cible) rapport.cible = cible;
+                if (lieu) rapport.lieu = ["terrain de chasse", "fourmilière", "loge impériale"].indexOf(lieu[1].toLowerCase()) + 1;
+            }
+            rapports.push(rapport);
+        });
+        return rapports;
+    }
+
+    /**
+     * Cible d'une rébellion lue dans l'objet de la conversation (« Rebellion réussie contre X »), null sinon
+     *
+     * @method cibleRebellion
+     * @param {String} objet - Objet de la conversation
+     * @return {String|null}
+     */
+    static cibleRebellion(objet)
+    {
+        if (objet.includes("Rebellion réussie contre")) {
+            const matchCible = objet.match(/Rebellion réussie contre\s+([^.]+)/);
+            if (matchCible) {
+                return matchCible[1].trim();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Fusionne les sous-messages de type Butin d'une même bataille (terrain et ressources pillées : même cible,
+     * même date) ; les autres sont gardés individuellement, après les butins.
+     *
+     * @method fusionnerButins
+     * @param {Array} details - Détails extraits (analyserDetailMessage)
+     * @return {Array} détails fusionnés
+     */
+    static fusionnerButins(details)
+    {
+        const groupesButin = {};
+        const messagesIndividuels = [];
+        details.forEach(detail => {
+            if (detail.type !== "Butin") {
+                messagesIndividuels.push(detail);
+                return;
+            }
+            const cle = `${detail.cible || ''}__${detail.date || ''}`;
+            const g = groupesButin[cle];
+            if (!g) {
+                groupesButin[cle] = { ...detail };
+                return;
+            }
+            // Additionner le terrain et les ressources pillées, conserver les autres champs si manquants
+            if (detail.qte) g.qte = (g.qte || 0) + detail.qte;
+            if (detail.nourriturePillee) g.nourriturePillee = (g.nourriturePillee || 0) + detail.nourriturePillee;
+            if (detail.materiauxPilles) g.materiauxPilles = (g.materiauxPilles || 0) + detail.materiauxPilles;
+            ['troupesAttaque', 'troupesDefense', 'lieu', 'trophees', 'fourmisTuees', 'ennemisTues', 'evolutions'].forEach(k => {
+                if (detail[k] && !g[k]) g[k] = detail[k];
+            });
+        });
+        return [...Object.values(groupesButin), ...messagesIndividuels];
+    }
+}
+/**
+* Délai minimal entre deux analyses de la messagerie (15 minutes).
+*/
+AnalyseMessagerie.DELAI_ANALYSE = 15 * 60 * 1000;
+/**
+* Marque (localStorage, un par serveur) de la relecture unique de toutes les conversations pour le journal de l'armée
+* (« 2 » : relecture refaite, la première a pu être marquée faite alors que l'enregistrement du journal avait échoué).
+*/
+AnalyseMessagerie.CLE_RELECTURE_ARMEE = "allianzzz_armee_rapportsRelus2";
+/**
+* Rapport d'attaque : toujours lu en premier, et volontairement hors de la chaîne EXTRACTEURS (pas de « else »).
+* La suite peut reclasser un rapport d'attaque en gardant ce qui a déjà été lu :
+*  - attaque croisée (« Vous attaquez … pendant que X attaque votre fourmilière ») : Invasion ;
+*  - attaque qui contient aussi la conquête (« Vos fourmis ont conquis … ») : Butin, pour garder le terrain gagné.
+*/
+AnalyseMessagerie.EXTRACTEUR_ATTAQUE = {
+    type: "Attaque",
+    reconnait: (texte) => texte.includes("Vous attaquez"),
+    extraire: (analyse, detail, message) => analyse._extraireAttaque(detail, message)
+};
+/**
+* Chaîne des autres types de sous-messages : seul le premier qui reconnaît le texte est appliqué (dans cet ordre).
+*/
+AnalyseMessagerie.EXTRACTEURS = [
+    {
+        type: "Invasion",
+        reconnait: (texte) => texte.includes("attaque votre"),
+        extraire: (analyse, detail, message) => analyse._extraireInvasion(detail, message)
+    },
+    {
+        type: "Butin",
+        reconnait: (texte) => texte.includes("Vos fourmis ont conquis") && texte.includes("lors de leur dernière bataille"),
+        extraire: (analyse, detail, message) => analyse._extraireButinTerrain(detail, message)
+    },
+    {
+        type: "Butin",
+        reconnait: (texte) => texte.includes("Vos fourmis ont pillé"),
+        extraire: (analyse, detail, message) => analyse._extraireButinPillage(detail, message)
+    },
+    {
+        type: "Vol",
+        reconnait: (texte) => texte.includes("vous a pris") && texte.includes("lors de sa dernière attaque"),
+        extraire: (analyse, detail, message) => analyse._extraireVol(detail, message)
+    },
+    {
+        type: "Chasse",
+        reconnait: (texte) => texte.includes("Vos chasseuses ont conquis"),
+        extraire: (analyse, detail, message) => analyse._extraireChasse(detail, message)
+    },
+    {
+        type: "Chasse",
+        reconnait: (texte) => texte.includes("Vos chasseuses sont mortes, l'expédition a échoué"),
+        extraire: (analyse, detail, message) => analyse._extraireChasseEchouee(detail, message)
+    },
+    {
+        type: "Rébellion",
+        reconnait: (texte) => texte.includes("À présent, votre fourmilière est libre"),
+        extraire: (analyse, detail, message) => analyse._extraireRebellion(detail, message)
+    }
+];
+/**
+* Décalage horaire de Paris ("+01:00" ou "+02:00") à une date/heure locale donnée (heure d'été comprise).
+*/
+AnalyseMessagerie.decalageParis = function(annee, mois, jour, heure, minute)
+{
+    try{
+        const approx = Date.UTC(+annee, +mois - 1, +jour, +heure, +minute);
+        const parties = new Intl.DateTimeFormat("en-US", {timeZone : "Europe/Paris", hourCycle : "h23", year : "numeric", month : "2-digit", day : "2-digit", hour : "2-digit", minute : "2-digit"}).formatToParts(new Date(approx));
+        const v = (type) => +parties.find((p) => p.type === type).value;
+        const minutes = Math.round((Date.UTC(v("year"), v("month") - 1, v("day"), v("hour"), v("minute")) - approx) / 60000);
+        const abs = Math.abs(minutes);
+        return (minutes < 0 ? "-" : "+") + String(Math.floor(abs / 60)).padStart(2, "0") + ":" + String(abs % 60).padStart(2, "0");
+    }catch(e){
+        return "+01:00";
+    }
+};

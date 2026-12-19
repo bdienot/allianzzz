@@ -1,0 +1,833 @@
+/*
+ * css/allianzzz.css
+ * Feuille de style principale d'Allianzzz (l'historique TDC a la sienne : css/historique.css).
+ * Couleurs du thème : variables --o-couleur1 (fond), --o-couleur2 (alternance), --o-couleur3 (bordure),
+ * --o-texte et --o-titre, posées par Boite.appliquerTheme().
+ *
+ * Sommaire
+ *   1. Générique : couleurs, texte, mise en page, champs
+ *   2. Composants communs : messages, effets, boutons groupés, formulaires, cadres, mini icônes
+ *   3. Boîtes d'Allianzzz
+ *   4. Pages du jeu
+ *   5. Correctifs jQuery UI et bibliothèques
+ **********************************************************************/
+
+/***********************************************************************
+ *  1. Générique : couleurs, texte, mise en page, champs
+ **********************************************************************/
+
+/* couleurs */
+.o_green {color:green!important;}
+.o_red {color:#c5130f!important;}
+.o_red_light {color:#ff4d4d}
+
+/* texte */
+.o_centre {text-align:center;}
+.o_left {text-align:left;}
+.o_right {text-align:right;}
+.o_small {font-size:0.8em;}
+.o_reduce {font-size:0.9em!important;}
+.o_souligne:hover {text-decoration:underline;}
+.o_gras {font-weight:bold!important;}
+.o_nowrap {white-space:nowrap;}
+
+/* mise en page */
+.o_marginT15{margin-top:15px!important;}
+.o_maxWidth {width:100%;}
+.o_cursor {cursor:pointer;}
+.o_cursor_copy {cursor:copy;}
+td.o_ecartG {padding-left:10px;}
+
+/* champs de formulaire */
+/* limités aux boîtes et aux blocs d'Allianzzz (éléments dont l'id commence par « o_ »), jamais aux champs du jeu */
+:is(.o_content, [id^="o_"]) :is(input[type=button], button)[disabled] {color:#c0c0c0;}
+:is(.o_content, [id^="o_"]) :is(input[type=checkbox], input[type=radio]), .o_vAlign {vertical-align:middle;position:relative;bottom:1px;}
+:is(.o_content, [id^="o_"]) input[type=radio] {bottom:2px;}
+:is(.o_content, [id^="o_"]) input[type=number] {width:175px;}
+:is(.o_content, [id^="o_"]) select {font-size : 1em;}
+:is(.o_content, [id^="o_"]) :is(input, select):required {box-shadow:none;}
+
+/***********************************************************************
+ *  2. Composants communs
+ **********************************************************************/
+
+/* message d'erreur */
+.o_f_error
+{
+    color: #a94442;
+    background-color: #f2dede;
+    border-color: #ebccd1;
+}
+
+/* effets de surbrillance */
+.o_highlight_error
+{
+    animation : o_surbrillanceErreur 3s linear infinite;
+}
+@keyframes o_surbrillanceErreur
+{
+    0% {box-shadow : none;}
+    50% {box-shadow : 0px 0px 1px 1px #ff8579;}
+    100% {box-shadow : none;}
+}
+
+.o_highlight_success
+{
+    animation : o_surbrillanceSucces 3s linear infinite;
+}
+@keyframes o_surbrillanceSucces
+{
+    0% {box-shadow : none;}
+    50% {box-shadow : 0px 0px 1px 0px #9bff79;}
+    100% {box-shadow : none;}
+}
+
+/* boutons groupés */
+.o_groupeBouton
+{
+    display : inline-block;
+    position : relative;
+    border : 1px solid #665832;
+}
+.o_groupeBouton > span:not(:last-child) {border-right:solid 1px #A98D43;}
+
+/* formulaires (champ à étiquette flottante) */
+.o_group
+{
+    position:relative;
+    width : 250px;
+    margin-top:30px;
+    margin-left:10px;
+}
+.o_button
+{
+    cursor : pointer;
+    font-size : 1.1em;
+    padding : 6px 20px;
+    border-width : 0px;
+    transition : box-shadow 0.5s ease-in-out;
+}
+.o_button:hover
+{
+    box-shadow: inset 0px 0px 10px 0px #aba;
+}
+.o_input
+{
+    background-color:inherit;
+    font-size:15px;
+    padding:10px 10px 10px 5px;
+    display:block;
+    width:250px;
+    border:none;
+    border-bottom:1px solid #757575;
+    -moz-appearance: none;
+    -webkit-appearance: none;
+    text-indent: 1px;
+    text-overflow: '';
+}
+.o_input:focus
+{
+    outline:none;
+}
+.o_checkbox
+{
+    float:right;
+}
+.o_number
+{
+    width:100%;
+}
+.o_number > input
+{
+    width:100%;
+}
+.o_inputColor
+{
+    position : absolute;
+    right:5px;
+    top:10px;
+}
+.o_label
+{
+    font-size:15px;
+    font-weight:normal;
+    position:absolute;
+    pointer-events:none;
+    left:5px;
+    top:10px;
+    transition:0.2s ease all;
+}
+.o_input:focus ~ .o_label, .o_input:valid ~ .o_label
+{
+    top:-20px;
+    font-size:12px;
+}
+.o_inputBar
+{
+    position:relative;
+    display:block;
+    width:250px;
+}
+.o_inputBar:before, .o_inputBar:after
+{
+    content:'';
+    height:2px;
+    width:0;
+    bottom:1px;
+    position:absolute;
+    background:#5264AE;
+    transition:0.2s ease all;
+}
+.o_inputBar:before
+{
+    left:50%;
+}
+.o_inputBar:after
+{
+    right:50%;
+}
+.o_input:focus ~ .o_inputBar:before, .o_input:focus ~ .o_inputBar:after
+{
+    width:50%;
+}
+.o_inputHighlight
+{
+    position:absolute;
+    height:60%;
+    width:100px;
+    top:25%;
+    left:0;
+    pointer-events:none;
+    opacity:0.5;
+}
+
+/* titre des cadres (synthèse de la fourmilière, historique TDC) */
+.o_titreCadre
+{
+    margin-top: -12px;
+    margin-left: -12px;
+    margin-right: -12px;
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    color: white;
+}
+
+/* mini icônes tirées du sprite du jeu */
+.o_mini_icone_ressources, .o_mini_icone_info, .o_mini_icone_ponte, .o_mini_icone_construction, .o_mini_icone_recherche
+{
+    display: inline-block;
+    background-image: url('https://s3.fourmizzz.fr/images/bouton/sprite_menu.png');
+    background-size: 235px 330px;
+    vertical-align: middle;
+    margin-right: 5px;
+}
+.o_mini_icone_ressources, .o_mini_icone_info {width: 25px;height: 30px;}
+.o_mini_icone_ponte, .o_mini_icone_construction, .o_mini_icone_recherche {width: 24px;height: 26px;}
+.o_mini_icone_ressources {background-position: 0px -30px;}     /* pomme : première icône, deuxième ligne */
+.o_mini_icone_info {background-position: -50px -120px;}        /* info : troisième icône, cinquième ligne */
+.o_mini_icone_ponte {background-position: 0px -2px;}           /* fourmilière */
+.o_mini_icone_construction {background-position: -75px -182px;} /* Compte+ / construction */
+.o_mini_icone_recherche {background-position: -25px -242px;}   /* alliance / recherche */
+
+/***********************************************************************
+ *  3. Boîtes d'Allianzzz
+ **********************************************************************/
+
+/* Compte+ */
+#boiteComptePlus .o_mini_icone_ponte, #boiteComptePlus .o_mini_icone_construction, #boiteComptePlus .o_mini_icone_recherche,
+#boiteComptePlus .o_mini_icone_attaque, #boiteComptePlus .o_mini_icone_convoi, #boiteComptePlus .o_mini_icone_chasse
+{
+    display:block;
+    position:relative;
+    z-index:100;
+}
+.o_ligneBoite
+{
+    position:relative;
+    height:27px;
+    padding-left:5px;
+}
+.o_labelBoite
+{
+    position:absolute;
+    left:40px;
+    top:3px;
+    white-space:nowrap;
+}
+.o_ellipse
+{
+    max-width:110px;
+    text-overflow:ellipsis;
+    overflow:hidden;
+    white-space:nowrap;
+}
+.o_labelTempsBoite
+{
+    position:absolute;
+    right:10px;
+    top:3px;
+}
+#o_progressUnite, #o_progressConstruction, #o_progressRecherche, #o_progressAttaque, #o_progressConvoi, #o_progressChasse
+{
+    width : 94%;
+    position : absolute;
+    top : 18px;
+    height : 4px;
+    border : 1px solid #454738;
+    background : #676b51;
+}
+#boiteComptePlus .ui-progressbar-value
+{
+    background:#2EBF23 !important;
+    opacity:0.50;
+}
+#o_rechercheAlliance
+{
+    width:95%;
+    text-align:center;
+    height: 24px;
+    font-size:1em;
+}
+#o_titleConvoi img
+{
+    vertical-align: middle;
+}
+#o_rechercheBoite {text-align:center;margin-top:5px;}
+#o_membresAlliance {margin-top:10px;}
+
+/* Compte+ : membres de l'alliance */
+.o_membresMaj {width:100%;font-size:12px;padding:5px;}
+.o_membresMajIci {width:100%;font-size:10px;padding:2px;margin-top:2px;background:#f0f0f0;}
+.o_membresMajIci::before {content:"\1F504";}
+.o_membres {width:95%;padding:5px;}
+.o_membresTitre {width:100%;background-color:rgb(54, 52, 52);color:white;height:24px;margin-top:7px;cursor:pointer;border-radius:4px;}
+.o_membresListe {max-height:200px;overflow-y:auto;border-radius:4px;padding:3px;}
+.o_membre {border-radius:6px;border:0px solid black;border-left:solid 6px #666;font-size:10px;text-align:left;width:95%;cursor:pointer;margin-bottom:2px;}
+.o_membre.o_etatActif {border-left-color:#2EBF23;}
+.o_membre.o_etatInactif3 {border-left-color:#FFA500;}
+.o_membre.o_etatInactif10 {border-left-color:#FF6B6B;}
+.o_membre.o_etatVacances {border-left-color:#4ECDC4;}
+.o_membre.o_etatBannie {border-left-color:#FF0000;}
+.o_membre.o_membreMoi {background-color:hsl(234, 83.00%, 67.60%);}
+.o_membrePseudo {font-size:12px;font-weight:bold;}
+.o_membreTechno {font-size:9px;float:right;text-align:right;}
+.o_membreIcones {float:right;text-align:right;}
+.o_membreColo::before {content:"\26D3";}
+.o_membreDef::before {content:"\1F6E1\FE0F";}
+.o_membreAtt::before {content:"\2694\FE0F";}
+.o_membreTerrain {font-weight:bolder;font-size:12px;color:black;}
+.o_membreAttaque .o_membreTerrain {color:red;}
+.o_membreMoi .o_membrePseudo, .o_membreMoi .o_membreTerrain {color:blue;}
+
+/* barre d'outils (dock) */
+#o_bandeau
+{
+    position : fixed;
+    background-color : rgba(82, 85, 57,0.5);
+    padding : 3px 0 0 3px;
+    z-index : 30000;
+}
+.o_toolbarDroite
+{
+    width : 50px;
+    height : 100%;
+    top : 0;
+    right : 0;
+    border-left : 2px solid #525543;
+}
+.o_toolbarBas
+{
+    width : 100%;
+    height : 50px;
+    bottom : 0;
+    border-top : 2px solid #525543;
+}
+#o_bandeau .o_toolbarItem
+{
+    display : inline-block;
+    background-color : rgba(82, 85, 57,0.6);
+    border : 1px solid #525543;
+    width : 45px;
+    height : 45px;
+    cursor : pointer;
+    box-shadow: inset 0px 0px 5px 0px #656565;
+    border-radius : 4px;
+    transition : box-shadow 0.5s ease-in-out;
+}
+#o_bandeau .o_toolbarItem:hover
+{
+    box-shadow: inset 0px 0px 4px 2px #9c9c9c;
+}
+#o_bandeau .o_toolbarItem
+{
+    position : relative;
+    vertical-align : top;
+}
+#o_bandeau .o_toolbarIcone
+{
+    display : block;
+    font-size : 24px;
+    line-height : 45px;
+    text-align : center;
+}
+#o_bandeau .o_toolbarBadge
+{
+    position : absolute;
+    top : -4px;
+    right : -4px;
+    min-width : 18px;
+    padding : 0 4px;
+    border-radius : 9px;
+    background-color : #c5130f;
+    color : white;
+    font-size : 11px;
+    font-weight : bold;
+    line-height : 18px;
+    text-align : center;
+}
+
+/* boîtes Convois, Armée et Historique TDC du bandeau */
+#o_boiteConvois {min-width:620px;}
+#o_boiteArmee {min-width:560px;}
+#o_boiteTdc {min-width:420px;}
+.o_boiteConvoisContenu, #o_boiteArmeeContenu, #o_boiteTdcContenu {max-height:70vh;overflow-y:auto;padding:5px;}
+
+/* préférences */
+.o_prefNote {font-size:0.85em;font-style:italic;margin:2px 0 8px;}
+.o_prefPied {margin-top:12px;text-align:center;font-size:0.9em;}
+
+/* titre des boîtes */
+.o_titre
+{
+    display:block;
+    font-size:1.5em;
+    margin-bottom:10px;
+    color:var(--o-titre);
+}
+.o_titre:hover
+{
+   cursor:all-scroll;
+}
+
+/* fond des fenêtres modales : page assombrie et légèrement floutée, au-dessus du bandeau */
+#o_fondModal
+{
+    position : fixed;
+    inset : 0;
+    z-index : 30005;
+    display : none;
+    background-color : rgba(15, 15, 15, 0.45);
+    -webkit-backdrop-filter : blur(3px);
+    backdrop-filter : blur(3px);
+}
+
+/* cadre des boîtes */
+.o_content
+{
+    position : fixed;
+    border-radius:5px;
+    -moz-box-sizing: border-box;
+    box-sizing:border-box;
+    box-shadow: 0px 0px 10px 3px #000;
+    min-width:40%;
+    border:3px solid;
+    border-color:var(--o-couleur3);
+    background-color:var(--o-couleur1);
+    text-align : center;
+    z-index : 30010;
+    padding : 8px 0px;
+    display : none;
+    font-size: 0.9em;
+}
+.o_content table
+{
+    border-collapse:collapse;
+    font-size: 0.85em;
+}
+
+/* bouton de fermeture */
+.o_close
+{
+    width:20px;
+    height:20px;
+    position:absolute;
+    top:10px;
+    right:20px;
+    cursor:pointer;
+    background-color:var(--o-couleur2);
+    transition:background-color 0.4s;
+}
+.o_close:hover
+{
+    background-color:#bb3333;
+}
+.o_close b
+{
+    display:block;
+    border:solid 10px rgba(255,255,255,0);
+    position:absolute;
+}
+.o_close b:nth-child(1) {top:-2px;border-top-color:var(--o-couleur1);}
+.o_close b:nth-child(2) {left:-2px;border-left-color:var(--o-couleur1);}
+.o_close b:nth-child(3) {bottom:-2px;border-bottom-color:var(--o-couleur1);}
+.o_close b:nth-child(4) {right:-2px;border-right-color:var(--o-couleur1);}
+
+/* couleurs du thème : textes (onglets : section 5, après leur correctif) */
+.o_content p, .o_content .o_label, .o_content label, .o_content table,
+.o_content a, .o_content a:link, .o_content a:visited {color:var(--o-texte);}
+
+/* Préférences */
+#o_boiteParametre {min-width:40%;}
+#o_tabsParametre1, #o_tabsParametre2, #o_tabsParametre3 {max-height: 50vh;overflow-y:auto;}
+
+
+
+/***********************************************************************
+ *  4. Pages du jeu
+ **********************************************************************/
+
+/* boîte d'infos (toutes les pages) : heure du jeu, adapté d'un code de GuiEpi */
+#o_horlogeJeu {
+    height: 14px;
+    line-height: 14px;
+    padding: 2px 0;
+    margin: 0 8px 3px;
+    overflow: hidden;
+    white-space: nowrap;
+    border-bottom: 1px dashed color-mix(in srgb, currentColor 35%, transparent);
+}
+
+/* boîte d'infos (toutes les pages) : infobulle des stocks */
+#o_boiteInfoTooltip {position:absolute;z-index:99999;pointer-events:none;}
+#o_boiteInfoTooltip .o_alerte {color:#c0392b;}
+#o_boiteInfoTooltip .o_libre {color:#27ae60;}
+
+
+/* Reine.php */
+/* (input_cout_nombre : champ du jeu, aligné sur les deux champs ajoutés à côté) */
+input[id^="input_cout_nombre"], input[id^="o_coutTemps"], input[id^="o_coutNourriture"] {border-width : 2px;}
+
+/* construction.php et laboratoire.php */
+.ligneAmelioration {border: none!important}
+#o_coutsPlage {margin:8px 12px;}
+#o_coutsGraphConstruction, #o_coutsGraphRecherche {height:380px;margin-top:15px;}
+
+
+/* Ressources.php : répartition des ouvrières */
+#o_ratioRecolteCurseur {width:150px;margin:6px 0;}
+
+/* Ressources.php : part en nourriture (affectation par ratio) */
+.o_sliderValeur {
+    width: 38px;
+    text-align: right;
+    font-weight: bold;
+}
+
+/* ennemie.php?Attaquer=… : sonde */
+#o_btnSonde, #o_btnLancer{display:inline-block;}
+#o_btnLancer{float:right;}
+#o_sonder{margin-top:10px;}
+#o_tableStatArmee td:nth-child(2){padding-left:10px;padding-right:10px}
+#tabChoixArmee {width:100%;}
+
+/* chat */
+#o_couleurChat {padding:2px;width:46px;height:26px;}
+.o_groupeBoutonChat {margin-left : 6px;background: linear-gradient(to bottom, rgba(215,195,132,1) 0%, rgba(201,173,99,1) 49%, rgba(215,195,132,1) 50%, rgba(215,195,132,1) 100%);}
+.o_groupeBoutonChat span {padding : 4px 10px;background-color:var(--o-couleur1);} /* couleur de fond du thème */
+.o_groupeBoutonChat span:hover {background: linear-gradient(to bottom, rgba(215,195,132,1) 0%, rgba(215,195,132,1) 50%, rgba(201,173,99,1) 51%, rgba(215,195,132,1) 100%);}
+
+/* messagerie.php */
+.o_groupeBoutonMess {position:relative;float:right;border:1px solid #bd8d46;margin-top:10px;border-radius:2px;padding:2px 12px;}
+
+/* alliance.php : membres */
+/* (tableau du jeu, seulement une fois transformé en tableau triable sur classementAlliance.php) */
+#tabMembresAlliance.o_tableauAlliance thead th, #tabMembresAlliance.o_tableauAlliance thead td {padding:10px;}
+center > div > #tabMembresAlliance.o_tableauAlliance {width:calc(100% - 20px);}
+
+/* fourmiliere.php : synthèse et onglet historique TDC */
+.o_fm_onglets {margin:10px 0;border-bottom:2px solid var(--o-couleur3, #dee2e6);}
+.o_fm_ongletsBarre {display:flex;gap:0;}
+.o_fm_onglet {
+    background:var(--o-couleur2, #e9ecef);
+    border:1px solid var(--o-couleur3, #dee2e6);
+    padding:10px 20px;
+    cursor:pointer;
+    font-weight:bold;
+    color:var(--o-texte, #000000);
+    border-radius:5px 5px 0 0;
+}
+.o_fm_onglet.o_fm_actif {background:var(--o-couleur1, #f8f9fa);border-bottom:none;}
+.o_fm_contenu {
+    background:var(--o-couleur1, #f8f9fa);
+    border:1px solid var(--o-couleur3, #dee2e6);
+    border-top:none;
+    padding:15px;
+    min-height:400px;
+}
+.o_fm_cache {display:none;}
+.o_fm_bloc {
+    background:var(--o-couleur1, #f8f9fa);
+    border:2px solid var(--o-couleur3, #dee2e6);
+    border-radius:8px;
+    padding:15px;
+    margin:15px auto;
+    max-width:800px;
+    font-family:inherit;
+    color:var(--o-texte, #000000);
+}
+#o_fm_chargement.o_fm_bloc {text-align:center;}
+.o_fm_ombre {box-shadow:0 2px 4px rgba(0,0,0,0.1);}
+.o_fm_rouet {
+    width:30px;
+    height:30px;
+    border:3px solid #f3f3f3;
+    border-top:3px solid #2196F3;
+    border-radius:50%;
+    animation:o_fm_rotation 1s linear infinite;
+    margin:0 auto 10px;
+}
+@keyframes o_fm_rotation {
+    0% {transform:rotate(0deg);}
+    100% {transform:rotate(360deg);}
+}
+.o_fm_chargementTexte {color:#2196F3;font-weight:bold;font-size:16px;}
+.o_fm_grille {display:grid;grid-template-columns:1fr 1fr;gap:15px;}
+.o_fm_grilleHaut {gap:20px;margin-bottom:20px;}
+.o_fm_rangee {margin-bottom:15px;}
+.o_fm_marge {margin-bottom:20px;}
+.o_fm_cadre {background:var(--o-couleur2, #e9ecef);padding:12px;border-radius:6px;}
+.o_fm_cadre .o_titreCadre {background:#bd8d46;}
+.o_fm_cadre a.o_fm_ouvrir, .o_fm_cadre a.o_fm_ouvrir:link, .o_fm_cadre a.o_fm_ouvrir:visited {
+    margin-left:auto;
+    background:#bd8d46;
+    color:white;
+    padding:4px 8px;
+    border-radius:3px;
+    font-size:11px;
+    font-weight:normal;
+    text-decoration:none;
+    display:inline-block;
+    transition:all 0.3s ease;
+}
+.o_fm_cadre a.o_fm_ouvrir:hover {background:#a67c3a;transform:scale(1.05);}
+.o_fm_table {width:100%;border-collapse:collapse;}
+.o_fm_infos td {padding:4px;}
+.o_fm_infos td:first-child {font-weight:bold;}
+.o_fm_niveauGlobal {text-align:center;margin:8px 0;font-size:12px;font-weight:bold;color:var(--o-texte, #000000);}
+.o_fm_message {
+    border-radius:5px;
+    padding:10px;
+    margin:10px auto;
+    max-width:800px;
+    font-size:12px;
+    text-align:center;
+}
+.o_fm_messageReel {background:#d4edda;border:1px solid #c3e6cb;color:#155724;}
+.o_fm_messageEstime {background:#fff3cd;border:1px solid #ffeaa7;color:#856404;}
+/* constructions et recherches */
+.o_fm_activites {font-size:12px;}
+.o_fm_activites tr {font-size:12px;}
+.o_fm_activites td {padding:8px;border-bottom:1px solid #dee2e6;}
+.o_fm_construit {color:black;font-weight:bold;}
+.o_fm_absent {color:grey;font-weight:normal;}
+.o_fm_enCours {color:red;font-weight:bold;}
+.o_fm_activiteTete {display:flex;align-items:center;gap:10px;margin-bottom:4px;}
+.o_fm_activiteNom {flex:1;font-weight:bold;}
+.o_fm_activiteJauge {width:100px;}
+.o_fm_activiteInfos {font-size:10px;font-weight:normal;color:grey;padding-left:4px;}
+.o_fm_enCours .o_fm_activiteInfos {font-size:12px;font-weight:bold;color:red;}
+/* jauges au style du jeu (largeur de la partie remplie posée par le script) */
+.o_fm_jauge {width:95%;height:15px;border:solid black 1px;display:block;background:#676b51;text-align:left;}
+.o_fm_jaugeStock {margin:2px 0;}
+.o_fm_jaugeRemplie {
+    background:#ad572f;
+    position:relative;
+    left:0;
+    top:0;
+    height:100%;
+    border-right:solid black 1px;
+    text-align:center;
+    color:white;
+    font-size:10px;
+    line-height:15px;
+}
+/* ressources */
+.o_fm_ressources {width:100%;background:#d7c384;border-radius:10px 10px 0 0;border-collapse:collapse;margin-bottom:15px;}
+.o_fm_ressources thead tr {font-weight:bold;font-size:12px;border-bottom:solid #c9ad63 2px;}
+.o_fm_ressources thead td {text-align:center;padding:8px;}
+.o_fm_ressources thead td:first-child {width:200px;text-align:inherit;}
+.o_fm_ressources tbody tr {font-weight:bold;font-size:11px;}
+.o_fm_ressources tbody td {text-align:right;padding:4px;}
+.o_fm_ressources tr.o_fm_solde {font-size:12px;border-top:2px solid #c9ad63;}
+.o_fm_n {color:rgb(15, 126, 41);}
+.o_fm_m {color:rgb(155, 8, 8);}
+.o_fm_negatif {color:#dc3545;}
+.o_fm_lienJauge, .o_fm_lienJauge:link, .o_fm_lienJauge:visited {text-decoration:none;color:inherit;}
+.o_fm_stock {color:#ad572f;font-weight:bold;}
+.o_fm_capacite {font-size:10px;color:#666;}
+/* reine */
+.o_fm_reine {font-size:12px;}
+.o_fm_defilement {max-height:200px;overflow-y:auto;}
+.o_fm_pontes {font-size:11px;}
+.o_fm_pontes thead tr {background:var(--o-couleur1, #f8f9fa);border-bottom:2px solid #dee2e6;}
+.o_fm_pontes tbody tr {border-bottom:1px solid #dee2e6;}
+.o_fm_pontes th, .o_fm_pontes td {padding:4px;text-align:center;}
+.o_fm_pontes th:first-child {text-align:left;}
+.o_fm_pontes td:first-child {font-weight:bold;text-align:inherit;}
+.o_fm_pontes td:nth-child(3) {font-size:10px;}
+.o_fm_boutonReine, .o_fm_boutonReine:link, .o_fm_boutonReine:visited {
+    display:block;
+    box-sizing:border-box;
+    width:100%;
+    margin-bottom:10px;
+    padding:8px;
+    background:#9C27B0;
+    color:white;
+    border-radius:4px;
+    font-size:14px;
+    font-weight:bold;
+    text-align:center;
+    text-decoration:none;
+}
+.o_fm_avertissement {background:#fff3cd;padding:8px;border-radius:4px;border-left:3px solid #ffc107;}
+.o_fm_avertissement small {color:#856404;}
+
+/***********************************************************************
+ *  5. Correctifs jQuery UI et bibliothèques
+ * (thème limité aux éléments d'Allianzzz : classe « o_ui », cf. js/compat.js)
+ **********************************************************************/
+
+/* infobulles */
+.o_ui.ui-tooltip
+{
+    opacity:1!important;
+    max-width:400px!important;
+}
+.o_ui.ui-tooltip-lightBrown
+{
+    background-color: #d7c384!important;
+}
+.o_ui.ui-tooltip-right::after, .o_ui.ui-tooltip-left::after, .o_ui.ui-tooltip-bottom::after, .o_ui.ui-tooltip-top::after
+{
+    content: '';
+    position: absolute;
+    border-style: solid;
+    display: block;
+    width: 0;
+}
+.o_ui.ui-tooltip-right::after
+{
+    top: calc(50% - 8px);
+    left: -8px;
+    border-color: transparent #676b51;
+    border-width: 8px 8px 8px 0;
+}
+.o_ui.ui-tooltip-left::after
+{
+    top: calc(50% - 8px);
+    right: -8px;
+    border-color: transparent #676b51;
+    border-width: 8px 0 8px 8px;
+}
+.o_ui.ui-tooltip-top::after
+{
+    bottom: -8px;
+    left: 72px;
+    border-color: #676b51 transparent;
+    border-width: 8px 8px 0;
+}
+.o_ui.ui-tooltip-bottom::after
+{
+    top: -8px;
+    left: 72px;
+    border-color: #676b51 transparent;
+    border-width: 0 8px 8px;
+}
+.o_ui.ui-tooltip-brown::after
+{
+    border-color: transparent #d7c384;
+}
+
+/* spinner, boutons à icône, autocomplétion */
+.o_ui .ui-spinner-input
+{
+    height : 20px;
+    margin-top : 0;
+    outline: 0!important;
+    text-align : left!important;
+    font-size : 0.9em!important;
+}
+.o_ui .ui-button-icon-only
+{
+    width: 2em;
+    box-sizing: border-box;
+    text-indent: -9999px;
+    white-space: nowrap;
+}
+.o_ui .ui-button-icon-only .ui-icon
+{
+    position : absolute!important;
+    top : 50%!important;
+    left : 50%!important;
+}
+.o_ui.ui-autocomplete
+{
+    font-size:11px!important;
+    z-index:30020!important;
+}
+.o_ui.ui-tabs .ui-tabs-nav
+{
+    font-size: 10.8px!important;
+}
+
+/* onglets */
+.o_tabs.ui-widget-content
+{
+    background:none;
+    border:none;
+    margin-bottom:0!important;
+}
+.o_tabs > .ui-widget-content
+{
+    padding-bottom:0!important;
+}
+.o_tabs > .ui-widget-header
+{
+    border-top:none;
+    border-left:none;
+    border-right:none;
+    border-bottom:1px solid;
+    background:none;
+}
+.o_tabs > .ui-corner-all
+{
+    -moz-border-radius:0;
+    -webkit-border-radius:0;
+    border-radius:0;
+}
+.o_tabs .ui-widget-header .ui-state-default, .o_tabs .ui-widget-header .ui-tabs-active
+{
+    border:none;
+    background:none;
+}
+
+/* onglets aux couleurs du thème */
+.o_tabs > .ui-widget-header {border-bottom-color:var(--o-couleur2);}
+.o_tabs .ui-widget-header .ui-tabs-anchor {background-color:var(--o-couleur2);}
+.o_content .ui-tabs-nav li.ui-state-active > a.ui-tabs-anchor {color:var(--o-texte);}
+.o_content .ui-tabs-nav li:not(.ui-state-active) > a.ui-tabs-anchor {color:inherit;transition:color 0.2s;}
+.o_content .ui-tabs-nav li:not(.ui-state-active):not(.ui-state-disabled) > a.ui-tabs-anchor:hover {color:color-mix(in srgb, var(--o-texte) 50%, transparent);}
+.o_content .ui-state-disabled a, .o_content .ui-tabs-nav li.ui-state-disabled > a.ui-tabs-anchor {cursor:not-allowed;pointer-events:all;}
+
+/* onglets : Chrome */
+@media screen and (-webkit-min-device-pixel-ratio:0)
+{
+    .o_ui.ui-tabs .ui-tabs-nav {padding : 0px!important;}
+}
+

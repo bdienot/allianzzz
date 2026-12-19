@@ -1,0 +1,299 @@
+// Tests : armée complète (TroupesDehors enrichi, StockageArmee, VueArmee, PageArmee.afficherArmeeComplete)
+// sur les vraies pages du jeu (s4) gardées dans scratchpad/jeu.
+const {JSDOM} = require("jsdom"), fs = require("fs"), vm = require("vm"), path = require("path");
+const repo = (process.argv[2] || require("path").join(__dirname, "..")), JEU = path.join(__dirname, "donnees", "jeu");
+if(!require("fs").existsSync(JEU)){ console.log("SAUTÉ : données réelles absentes (" + JEU + ")"); process.exit(0); }
+const lirePage = (nom) => fs.readFileSync(path.join(JEU, nom), "utf8");
+let ok = 0, ko = 0;
+const verifier = (nom, cond, detail = "") => { if(cond){ ok++; console.log("OK ", nom); } else { ko++; console.log("KO ", nom, detail); } };
+const pause = (ms = 20) => new Promise((r) => setTimeout(r, ms));
+
+function contexte(html, url)
+{
+    const dom = new JSDOM(html, {runScripts : "outside-only", url});
+    const w = dom.window;
+    w.moment = require("moment"); w.numeral = require("numeral");
+    w.jQuery = w.$ = require("jquery")(w);
+    const ctx = dom.getInternalVMContext();
+    vm.runInContext(fs.readFileSync(path.join(repo, "js/lib/moment-duration-format.js"), "utf8"), ctx);
+    if(!w.numeral.locales.fr) vm.runInContext(fs.readFileSync(path.join(repo, "js/lib/numeral-locale-fr.js"), "utf8"), ctx);
+    w.numeral.locale("fr");
+    w.chrome = {runtime : {getURL : (p) => "chrome-extension://x/" + p, getManifest : () => ({version : "0"})}};
+    require("./outils/faux_chrome_storage")(w);
+    w.$.toast = (o) => (w.toasts = w.toasts || []).push(o.text);
+    const charger = (fichiers) => {
+        for(const f of fichiers){
+            let src = fs.readFileSync(path.join(repo, f), "utf8");
+            src += "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/gm)].map((m) => `globalThis.${m[1]} = ${m[1]};`).join("");
+            vm.runInContext(src, ctx, {filename : f});
+        }
+    };
+    charger(["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/modele/Armee.js", "js/service/TroupesDehors.js", "js/service/StockageArmee.js", "js/vue/VueArmee.js"]);
+    w.monProfil = {niveauConstruction : new Array(13).fill(0), niveauRecherche : [0, 20, 20, 0, 0, 25, 30, 0, 0, 0], parametre : {}};
+    return {w, ctx, charger};
+}
+const unite = (jsn, sn = 0) => { const u = new Array(14).fill(0); u[0] = jsn; u[1] = sn; return u; };
+const CLE = "chrome:allianzzz_armee_S4";
+
+(async () => {
+    /* ---------- 1. lecture des vraies pages ---------- */
+    const C = contexte(lirePage("Ressources.php.html"), "https://s4.fourmizzz.fr/Ressources.php"), w = C.w, TD = w.TroupesDehors, VA = w.VueArmee;
+    const t0 = Date.now();
+    const chasses = TD.extraireChasses(w.$(w.document), t0);
+    verifier("Ressources.php (s4) : 3 chasses lues avec leur surface", chasses.length == 3 && chasses.map((c) => c.terrain).join() == "2000000,2000000,10000000" && chasses.every((c) => c.id > 5000000 && c.retour > t0), JSON.stringify(chasses));
+    const pageArmee = w.Dom.parseHtml(lirePage("Armee.php.html")), g = TD.garnisons(pageArmee);
+    {
+        // Compte+ (structure relevée sur la page du joueur) : nombres sans id, flèches à côté, colonnes ajoutées par l'extension en plus
+        const vide = (nom, court) => `<tr align="center"><td><div class="pas_sur_telephone">${nom}</div><div class="que_sur_telephone">${court}</div></td><td colspan=3></td><td colspan=3></td><td colspan=3></td><td></td><td></td><td></td></tr>`;
+        const html = `<table class="simulateur"><tr><td colspan=13><h3>Troupes en Garnison (12)</h3></td></tr>
+            <tr><td><strong class="pas_sur_telephone">Unités</strong></td><td colspan=3>Terrain de Chasse</td><td colspan=3><span>Dôme (0)</span></td><td colspan=3><span>Loge (0)</span></td><td>En chasse</td><td>En attaque</td><td>Total</td></tr>
+            <tr align="center"><td><div class="pas_sur_telephone">Jeune Soldate Naine</div><div class="que_sur_telephone">JSN</div></td><td colspan=3></td><td><a>‹</a></td><td><span>1</span></td><td><a>›</a></td><td><a>‹</a></td><td><span>11</span></td><td></td><td>4 040</td><td></td><td>4 052</td></tr>
+            <tr align="center"><td><div class="pas_sur_telephone">Soldate Naine</div><div class="que_sur_telephone">SN</div></td><td colspan=3></td><td colspan=3></td><td colspan=3></td><td>194</td><td></td><td>194</td></tr>
+            ${vide("Naine d’Élite", "NE")}
+            <tr align="center"><td><span>Vie</span></td><td colspan=3><span>0</span></td><td colspan=3><span>11</span></td><td colspan=3><span>140</span></td><td colspan=3></td></tr></table>`;
+        const p = w.Dom.parseHtml(html), gp = TD.garnisons(p);
+        verifier("Compte+ : terrain vide", gp.lieux[0].every((n) => n === 0), gp.lieux[0].join());
+        verifier("Compte+ : 1 JSN au dôme", gp.lieux[1].join() === unite(1).join(), gp.lieux[1].join());
+        verifier("Compte+ : 11 JSN en loge", gp.lieux[2].join() === unite(11).join(), gp.lieux[2].join());
+        verifier("Compte+ : garnison 12 JSN (colonnes ajoutées et lignes de stats ignorées)", gp.garnison.join() === unite(12).join(), gp.garnison.join());
+    }
+    verifier("Armee.php (s4) : garnison par lieu (tout en loge)", g.lieux[2][0] == 122826676 && g.lieux[2][1] == 2569 && g.lieux[0][0] == 0 && g.garnison[0] == 122826676, JSON.stringify(g.lieux.map((l) => l.slice(0, 2))));
+
+    /* ---------- 2. registre : sorties inconnues, liaison par surface, saisie ---------- */
+    TD.synchroniserChasses(chasses, t0);
+    verifier("chasses lancées ailleurs : listées sans composition, hors total", TD.sorties().length == 3 && TD.sorties().every((s) => s.unite === null && s.terrain >= 2000000) && TD.total()[0] == 0);
+    // deux envois de surfaces différentes : chacun retrouve sa ligne, quel que soit l'ordre des ids
+    TD.enregistrerChasse(unite(1000), 1);
+    await pause(5);
+    TD.enregistrerChasse(unite(5000, 20), 300);
+    const t1 = Date.now() + 5;
+    const lignes = [...chasses, {id : 6000001, retour : t1 + 9e6, terrain : 300}, {id : 6000002, retour : t1 + 60000, terrain : 1}];
+    TD.synchroniserChasses(lignes, t1);
+    let s = TD.sorties();
+    verifier("liaison par surface (l'ordre des ids ne suffit pas)", s.find((x) => x.id == 6000002).unite[0] == 1000 && s.find((x) => x.id == 6000001).unite[0] == 5000 && s.find((x) => x.id == 6000001).terrain == 300, JSON.stringify(s));
+    verifier("les chasses déjà affichées avant l'envoi restent inconnues", s.filter((x) => !x.unite).length == 3 && TD.total("chasse")[0] == 6000 && TD.total("chasse")[1] == 20);
+    // envoi dont la surface ne correspond à aucune ligne : jamais lié
+    TD.enregistrerChasse(unite(77), 999);
+    TD.synchroniserChasses(lignes, Date.now() + 10);
+    verifier("envoi sans ligne de même surface : non lié", TD.total("chasse")[0] == 6000);
+    // attaque : liée par la cible
+    TD.enregistrerAttaque(unite(0, 40), "lareine", 3);
+    TD.synchroniserAttaques([{id : 900, retour : Date.now() + 4e6, renfort : false, cible : "Autre"}, {id : 901, retour : Date.now() + 5e6, renfort : false, cible : " Lareine "}], Date.now() + 20);
+    s = TD.sorties();
+    verifier("attaque liée par la cible, lieu gardé ; l'autre attaque inconnue", s.find((x) => x.id == 901).unite[1] == 40 && s.find((x) => x.id == 901).lieu == 3 && s.find((x) => x.id == 900).unite === null && s.find((x) => x.id == 900).cible == "Autre", JSON.stringify(s.filter((x) => x.type == "attaque")));
+    verifier("saisie d'une composition inconnue", TD.completer("chasse", chasses[0].id, unite(250000)) && TD.total("chasse")[0] == 256000 && TD.sorties().find((x) => x.id == chasses[0].id).saisie === true);
+    verifier("saisie vide refusée", !TD.completer("chasse", chasses[1].id, unite(0)));
+
+    /* ---------- 3. journal : retour et annulation ---------- */
+    // la mini-chasse (retour dans 60 s) est rentrée ; la chasse de 300 cm² disparaît bien avant son retour
+    const realNow = Date.now;
+    w.Date.now = () => realNow() + 120000;
+    TD.synchroniserChasses(chasses, w.Date.now());
+    await pause(40);
+    w.Date.now = realNow;
+    let histo = JSON.parse(w.localStorage.getItem(CLE));
+    const j1 = histo.journal.find((x) => x.id == 6000002), j2 = histo.journal.find((x) => x.id == 6000001);
+    verifier("journal : chasse rentrée archivée avec sa composition", j1 && j1.fin == "rentree" && j1.unite[0] == 1000 && j1.terrain == 1, JSON.stringify(histo.journal));
+    verifier("journal : chasse disparue avant son retour = annulée", j2 && j2.fin == "annulee" && j2.unite[0] == 5000);
+    TD.archiver([{type : "chasse", id : 6000002, unite : unite(1), lancee : 1, retour : 2}], "rentree");
+    await pause(20);
+    verifier("journal : une sortie n'est pas archivée deux fois", JSON.parse(w.localStorage.getItem(CLE)).journal.filter((x) => x.id == 6000002).length == 1);
+
+    /* ---------- 4. compter : photo du jour ---------- */
+    const page = (nom) => lirePage(nom);
+    w.$.ajax = ({url}) => Promise.resolve(page(url.split("/").pop() + ".html"));
+    const lu = await TD.compter(true);
+    verifier("compter : l'attaque absente d'Armee.php est retirée (annulée)", lu.attaque[1] == 0 && !lu.sorties.some((x) => x.type == "attaque"));
+    // pour l'affichage : la même lecture, avec une attaque en cours
+    const compte = {...lu, attaque : unite(0, 40), sorties : [...lu.sorties, {type : "attaque", id : 901, unite : unite(0, 40), cible : "lareine", lieu : 3, lancee : Date.now(), retour : Date.now() + 5e6}]};
+    await pause(40);
+    histo = JSON.parse(w.localStorage.getItem(CLE));
+    const jour = w.moment().format("YYYY-MM-DD");
+    verifier("compter : garnison par lieu, sorties, troupes dehors", compte.lieux[2][0] == 122826676 && compte.sorties.length >= 3 && compte.chasse[0] == 250000 && compte.lu > 0, JSON.stringify({c : compte.chasse.slice(0, 2), n : compte.sorties.length}));
+    verifier("photo du jour enregistrée", histo.photos[jour] && histo.photos[jour].loge[0] == 122826676 && histo.photos[jour].chasse[0] == 250000, JSON.stringify(Object.keys(histo.photos)));
+    const tPhoto = histo.photos[jour].t;
+    await TD.compter(true); await pause(40);
+    verifier("photo du jour : pas réécrite avant 10 minutes", JSON.parse(w.localStorage.getItem(CLE)).photos[jour].t == tPhoto);
+
+    /* ---------- 5. VueArmee ---------- */
+    w.$("body").append("<div id='vue'></div>");
+    const vue = w.$("#vue");
+    vue.html(VA.tableau(compte));
+    const cellules = (tr) => w.$(tr).children("td").map((i, td) => w.$(td).text().trim()).get();
+    const ligneJsn = cellules(vue.find("tr").eq(1)), entete = cellules(vue.find("tr").eq(0));
+    verifier("tableau : colonnes Terrain, Dôme, Loge, En chasse, En attaque, Total", entete.join("|") == "Unités|Terrain|Dôme|Loge|En chasse|En attaque|Total", entete.join("|"));
+    verifier("tableau : JSN en loge + en chasse = total", ligneJsn[0] == "Jeune Soldate Naine" && ligneJsn[3].replace(/\D/g, "") == "122826676" && ligneJsn[4].replace(/\D/g, "") == "250000" && ligneJsn[6].replace(/\D/g, "") == "123076676", ligneJsn.join("|"));
+    verifier("tableau : seules les unités possédées sont listées (JSN, SN) + 5 lignes de forces", vue.find("tr").length == 1 + 2 + 5, vue.find("tr").length);
+    const conso = cellules(vue.find("tr").last());
+    // loge 15 % : (122 826 676 × 16 + 2 569 × 20) × 0,15 ; chasse 5 % : 250 000 × 16 × 0,05 ; attaque 5 % : 40 × 20 × 0,05
+    verifier("consommation : 15 % en loge, 5 % dehors", conso[3].replace(/\D/g, "") == String(Math.round((122826676 * 16 + 2569 * 20) * 0.15)) && conso[4].replace(/\D/g, "") == "200000" && conso[5].replace(/\D/g, "") == "40", conso.join("|"));
+    vue.html(VA.sorties(compte.sorties));
+    VA.animer(vue);
+    const texte = vue.text().replace(/\s+/g, " ");
+    verifier("sorties : chasses et attaques, surface, cible, lieu, composition, inconnues", /Chasses en cours \(3\)/.test(texte) && /Chasse de 2 000 000 cm²/.test(texte) && /250 000 JSN/.test(texte) && /Attaque de lareine \(Loge Impériale\)/.test(texte) && /40 SN/.test(texte) && vue.find(".o_ar_saisir").length == 2, texte.slice(0, 400));
+    verifier("sorties : compte à rebours lancé", /\d/.test(vue.find(".o_ar_reste").first().text()), vue.find(".o_ar_reste").first().text());
+    // saisie d'une composition depuis l'écran
+    let resaisi = 0;
+    VA.animer(vue, () => resaisi++);
+    vue.find(".o_ar_saisir").first().click();
+    vue.find(".o_ar_saisie input").val("12 000 jsn, 30 sn");
+    vue.find(".o_ar_valider").click();
+    verifier("saisie à l'écran : composition enregistrée", resaisi == 1 && TD.total("chasse")[0] == 262000 && TD.total("chasse")[1] == 30, JSON.stringify(TD.total("chasse").slice(0, 2)));
+    vue.html(VA.sorties(TD.sorties())); VA.animer(vue, () => resaisi++);
+    vue.find(".o_ar_saisir").first().click(); vue.find(".o_ar_saisie input").val("n'importe quoi"); vue.find(".o_ar_valider").click();
+    verifier("saisie illisible : refusée avec un message", resaisi == 1 && (w.toasts || []).length == 1);
+    verifier("cible échappée (pas de HTML injecté)", !/<img/.test(VA.libelleSortie({type : "attaque", cible : "<img src=x onerror=1>", lieu : 1})));
+    histo = JSON.parse(w.localStorage.getItem(CLE));
+    vue.html(VA.journal(histo.journal));
+    verifier("journal affiché : 4 sorties (2 chasses, 2 attaques), les annulées marquées", vue.find("tr").length == 5 && /annulée/.test(vue.text()) && /1 000 JSN/.test(vue.text()), vue.text().replace(/\s+/g, " ").slice(0, 300));
+    vue.html(VA.journal(histo.journal, "attaque"));
+    verifier("journal filtré par type", vue.find("tr").length == 3 && /Attaque de lareine/.test(vue.text()));
+    vue.html(VA.journal([], "attaque"));
+    verifier("journal vide : message", /Aucune sortie terminée/.test(vue.text()));
+    const series = VA.seriesEvolution({"2026-12-12" : {t : 1, terrain : unite(10), dome : unite(0), loge : unite(100, 5), chasse : unite(50), attaque : unite(0)}, ...histo.photos});
+    verifier("évolution : séries unités / dehors sur les photos", series.length == 5 && series[0].data.length == 2 && series[0].data[0][1] == 165 && series[1].data[0][1] == 50, JSON.stringify(series.map((x) => x.data[0])));
+    verifier("évolution sans photo : aucune série", VA.seriesEvolution({}).length == 0);
+
+    /* ---------- 6. page Armee.php : colonnes ajoutées au tableau du jeu ---------- */
+    const P = contexte(lirePage("Armee.php.html"), "https://s4.fourmizzz.fr/Armee.php"), pw = P.w;
+    pw.Jeu.mouvementsEnCours = () => 0; pw.Jeu.placesRestantes = () => 0;
+    P.charger(["js/page/Armee.js"]);
+    pw.localStorage.setItem("allianzzz_troupesDehors", w.localStorage.getItem("allianzzz_troupesDehors"));
+    pw.$.ajax = ({url}) => Promise.resolve(page(url.split("/").pop() + ".html"));
+    pw.TroupesDehors.surveiller();
+    const pa = new pw.PageArmee({enregistrer(){}});
+    pa.recupererArmees();
+    pa.afficherArmeeComplete();
+    await pause(60);
+    const table = pw.$(".simulateur:first"), l1 = table.find("tr[align=center]").first().children("td");
+    verifier("Armee.php : en-têtes En chasse / En attaque / Total", table.find("strong.pas_sur_telephone").first().closest("tr").children("td").slice(-3).map((i, td) => pw.$(td).text()).get().join("|") == "En chasse|En attaque|Total");
+    verifier("Armee.php : ligne JSN complétée (chasse, attaque, total)", l1.eq(-3).text().replace(/\D/g, "") == "262000" && l1.eq(-2).text() == "" && l1.eq(-1).text().replace(/\D/g, "") == String(122826676 + 262000), l1.slice(-3).map((i, td) => pw.$(td).text()).get().join("|"));
+    verifier("Armee.php : bloc des sorties sous le tableau", pw.$("#o_ar_bloc").length == 1 && /Chasses en cours \(3\)/.test(pw.$("#o_ar_bloc").text()) && /Troupes dehors/.test(pw.$("#o_ar_bloc").text()) && /sans l'extension/.test(pw.$("#o_ar_bloc").text()));
+    verifier("Armee.php : cellules de titre élargies", table.find("td[colspan=10]").length == 0 && table.find("td[colspan=13]").length >= 1);
+    pa.afficherArmeeComplete(); await pause(60);
+    verifier("Armee.php : réaffichage sans doublon", pw.$("#o_ar_bloc").length == 1 && table.find("tr[align=center]").first().children("td.o_ar_ajout").length == 3);
+
+    /* ---------- 7. lignes du jeu annotées (Ressources.php) ---------- */
+    w.VueArmee.annoterLignes();
+    verifier("Ressources.php : composition à côté des chasses connues seulement", w.$(".o_ar_ligne").length == 2 && /250 000 JSN/.test(w.$(".o_ar_ligne").first().text()), w.$(".o_ar_ligne").map((i, e) => e.textContent).get().join("|"));
+
+    /* ---------- 8. formulaires du jeu ---------- */
+    const F = contexte(lirePage("AcquerirTerrain.php.html"), "https://s4.fourmizzz.fr/AcquerirTerrain.php"), fw = F.w;
+    fw.TroupesDehors.surveiller();
+    fw.$("#AcquerirTerrain").val("1"); fw.$("#unite1").val("1 000"); fw.$("#unite2").val("0");
+    fw.$("#formulaireChoixArmee").on("submit", (e) => e.preventDefault()).trigger("submit");
+    let reg = fw.TroupesDehors.charger(), envoi = reg.filter((t) => !t.id);
+    verifier("formulaire de chasse du jeu : un seul envoi, de type chasse, avec la surface (aucune attaque fantôme)", envoi.length == 1 && envoi[0].type == "chasse" && envoi[0].terrain == 1 && envoi[0].unite[0] == 1000 && !reg.some((t) => t.type == "attaque"), JSON.stringify(reg));
+    verifier("AcquerirTerrain.php : les chasses affichées sont lues comme sur Ressources.php", reg.filter((t) => t.id && t.type == "chasse").length == 3);
+    const G = contexte(lirePage("ennemie.php_Attaquer_845_lieu_1.html"), "https://s4.fourmizzz.fr/ennemie.php?Attaquer=845&lieu=1"), gw = G.w;
+    gw.TroupesDehors.surveiller();
+    gw.$("#lieu").val("3"); gw.$("#unite1").val("500"); gw.$("#unite2").val("0");
+    gw.$("#formulaireChoixArmee").on("submit", (e) => e.preventDefault()).trigger("submit");
+    reg = gw.TroupesDehors.charger();
+    verifier("formulaire d'attaque du jeu : cible et lieu gardés", reg.length == 1 && reg[0].type == "attaque" && reg[0].cible == "lareine" && reg[0].lieu == 3 && reg[0].unite[0] == 500, JSON.stringify(reg));
+
+    /* ---------- 9. mini-chasse réelle (s4, 13 déc. 2026) : réponse du jeu à l'envoi de 1 cm² avec 10 JSN ---------- */
+    const REEL = path.join(__dirname, "donnees", "jeu_chasse"), reel = (nom) => fs.readFileSync(path.join(REEL, nom), "utf8");
+    const H = contexte(reel("reponse.html"), "https://s4.fourmizzz.fr/AcquerirTerrain.php"), hw = H.w;
+    // ce que le formulaire enregistre à l'envoi, juste avant que le jeu ne réponde
+    hw.TroupesDehors.enregistrerChasse(unite(10), 1);
+    await pause(5);
+    hw.TroupesDehors.surveiller();
+    const sr = hw.TroupesDehors.sorties(), mini = sr.find((x) => x.id == 5571819);
+    verifier("réponse réelle du jeu : la chasse de 1 cm² est liée à son id dès la page de réponse", mini && mini.unite && mini.unite[0] == 10 && mini.terrain == 1 && sr.length == 4 && sr.filter((x) => !x.unite).length == 3, JSON.stringify(sr));
+    verifier("réponse réelle : le lanceur reconnaît « La chasse est lancée. »", reel("reponse.html").indexOf("La chasse est lancée.") > -1);
+    hw.VueArmee.annoterLignes();
+    verifier("réponse réelle : composition affichée à côté de la ligne du jeu", hw.$(".o_ar_ligne").length == 1 && /10 JSN/.test(hw.$("#chasse_5571819").parent().text()), hw.$(".o_ar_ligne").text());
+    // puis Ressources.php relue : même liaison, total de l'armée = garnison + 10 JSN en chasse
+    hw.$.ajax = ({url}) => Promise.resolve(reel(url.split("/").pop() + ".html"));
+    const cr = await hw.TroupesDehors.compter(true);
+    verifier("pages réelles relues : 10 JSN en chasse, garnison 123 293 001 JSN en loge", cr.chasse[0] == 10 && cr.lieux[2][0] == 123293001 && cr.sorties.length == 4, JSON.stringify({c : cr.chasse[0], l : cr.lieux[2][0]}));
+
+    /* ---------- 10. pertes lues dans les rapports (AnalyseMessagerie → StockageArmee) ---------- */
+    const M = contexte("<!DOCTYPE html><body></body>", "https://s4.fourmizzz.fr/fourmiliere.php"), mw = M.w;
+    M.charger(["js/modele/Combat.js", "js/service/Historique.js", "js/service/AnalyseMessagerie.js"]);
+    const CLEM = "chrome:allianzzz_armee_S4", journalM = () => JSON.parse(mw.localStorage.getItem(CLEM) || '{"journal":[]}').journal;
+    const sousMessage = (id, date, html) => `<tr id="message_${id}"><td class="expe"><span><span>${date}</span></span></td><td class="message">${html}</td></tr>`;
+    const RAPPORT_CHASSE = "Vos chasseuses ont conquis 1 cm². Elles rapportent 5 nourriture.<br>Troupes en attaque : 10 Jeunes Soldates Naines.<br>Troupes en défense : 1 Petite araignée.<br>Vous infligez 50(+ 100) dégâts et tuez 1 ennemie.<br>L'ennemie inflige 13(+ 0) dégâts et en tue 1.<br>- 2 Jeunes Soldates Naines sont devenues Soldates Naines.";
+    const RAPPORT_ATTAQUE = 'Vous attaquez la Loge Impériale de <a href="Membre.php?Pseudo=lareine">lareine</a><br>Troupes en attaque : 500 Jeunes Soldates Naines, 40 Soldates Naines.<br>Troupes en défense : 100 Jeunes Soldates Naines.<br>Vous infligez 2 900(+ 5 800) dégâts et tuez 100 ennemies.<br>L\'ennemie inflige 400(+ 0) dégâts et en tue 120.<br>Vous avez gagné.';
+    const RAPPORT_DEFENSE = '<a href="Membre.php?Pseudo=Bob">Bob</a> attaque votre Loge Impériale<br>Troupes en attaque : 50 Jeunes Soldates Naines.<br>Troupes en défense : 900 Jeunes Soldates Naines.<br>Vous infligez 9 000(+ 0) dégâts et tuez 50 ennemies.<br>L\'ennemie inflige 250(+ 0) dégâts et en tue 25.';
+    const RAPPORT_ECHEC = "Vos chasseuses sont mortes, l'expédition a échoué.<br>Troupes en attaque : 30 Jeunes Soldates Naines.<br>Troupes en défense : 1 Lézard.<br>Vous infligez 150(+ 0) dégâts et tuez 0 ennemie.<br>L'ennemie inflige 700(+ 0) dégâts et en tue 30.";
+    const conversation = `<table>${sousMessage(901, "13/12/26 à 18h11", RAPPORT_CHASSE)}${sousMessage(902, "13/12/26 à 19h05", RAPPORT_ATTAQUE)}${sousMessage(903, "13/12/26 à 19h30", RAPPORT_DEFENSE)}${sousMessage(904, "12/12/26 à 08h00", RAPPORT_ECHEC)}</table>`;
+    const rapports = mw.AnalyseMessagerie.rapportsArmee(mw.Dom.parseHtml(conversation)), rc = rapports.find((r) => r.rapport == "message_901"), ra = rapports.find((r) => r.rapport == "message_902"), re = rapports.find((r) => r.rapport == "message_904");
+    const t1811 = new Date("2026-12-13T18:11:00+01:00").getTime();
+    verifier("rapports : chasses et attaques lues, défense ignorée", rapports.length == 3 && !rapports.some((r) => r.rapport == "message_903"), JSON.stringify(rapports.map((r) => r.rapport)));
+    verifier("rapport de chasse : envoyées, pertes, revenues avec l'expérience, surface, heure de Paris", rc.type == "chasse" && rc.unite[0] == 10 && rc.pertes[0] == 1 && rc.apres[0] == 7 && rc.apres[1] == 2 && rc.terrain == 1 && rc.date == t1811, JSON.stringify(rc));
+    verifier("rapport d'attaque : cible, lieu, pertes sur les plus faibles d'abord", ra.type == "attaque" && ra.cible == "lareine" && ra.lieu == 3 && ra.pertes[0] == 120 && ra.pertes[1] == 0 && ra.apres[0] == 380 && ra.apres[1] == 40, JSON.stringify(ra));
+    verifier("chasse échouée : tout est perdu, marquée en échec", re.echec === true && re.pertes[0] == 30 && re.apres[0] == 0 && !re.terrain, JSON.stringify(re));
+    // la mini-chasse a été archivée par le registre (retour 40 s après la minute du rapport)
+    await mw.StockageArmee.archiver([{type : "chasse", id : 5571819, unite : unite(10), lancee : t1811 - 19 * 86400e3, retour : t1811 + 40000, fin : "rentree", terrain : 1}]);
+    await mw.StockageArmee.ajouterRapports(rapports);
+    let jm = journalM();
+    const mc = jm.find((j) => j.id == 5571819);
+    verifier("rapport rattaché à la sortie archivée : pertes et armée revenue ajoutées, pas de doublon", mc && mc.rapport == "message_901" && mc.pertes[0] == 1 && mc.apres[1] == 2 && jm.filter((j) => j.type == "chasse" && j.terrain == 1).length == 1, JSON.stringify(jm));
+    verifier("rapport sans sortie connue : nouvelle entrée (attaque, chasse échouée)", jm.length == 3 && jm.find((j) => j.rapport == "message_902" && !j.id && j.cible == "lareine" && j.lieu == 3 && j.unite[1] == 40 && j.lancee === null) && jm.find((j) => j.rapport == "message_904" && j.echec), JSON.stringify(jm));
+    await mw.StockageArmee.ajouterRapports(rapports);
+    verifier("rapport déjà lu : ignoré", journalM().length == 3);
+    // l'attaque est archivée par le registre après la lecture du rapport : l'entrée du rapport est complétée
+    await mw.StockageArmee.archiver([{type : "attaque", id : 777, unite : unite(500, 40), lancee : t1811, retour : new Date("2026-12-13T19:05:00+01:00").getTime() + 70000, fin : "rentree", cible : "lareine", lieu : 3}]);
+    jm = journalM();
+    verifier("sortie archivée après son rapport : fusionnée avec l'entrée du rapport", jm.length == 3 && jm.find((j) => j.rapport == "message_902").id == 777 && jm.find((j) => j.id == 777).lancee == t1811, JSON.stringify(jm.filter((j) => j.type == "attaque")));
+    // composition différente : ce n'est pas la même sortie
+    await mw.StockageArmee.archiver([{type : "chasse", id : 5571900, unite : unite(99), lancee : 1, retour : t1811 - 24 * 3600e3 + 30000, fin : "rentree"}]);
+    await mw.StockageArmee.ajouterRapports([{...rc, rapport : "message_905", date : t1811 - 24 * 3600e3, terrain : undefined}]);
+    jm = journalM();
+    verifier("composition différente : rapport non rattaché", jm.find((j) => j.id == 5571900).rapport === undefined && jm.find((j) => j.rapport == "message_905" && !j.id), JSON.stringify(jm.slice(-2)));
+    // le rapport complète une sortie restée sans composition
+    await mw.StockageArmee.archiver([{type : "chasse", id : 5571950, unite : null, lancee : 1, retour : t1811 + 3 * 3600e3 + 20000, fin : "rentree", terrain : 2000000}]);
+    await mw.StockageArmee.ajouterRapports([{...rc, rapport : "message_906", date : t1811 + 3 * 3600e3, terrain : 2000000, unite : unite(250000), pertes : unite(1200), apres : unite(248800)}]);
+    verifier("sortie sans composition : composition reprise du rapport", journalM().find((j) => j.id == 5571950).unite[0] == 250000 && journalM().find((j) => j.id == 5571950).pertes[0] == 1200);
+
+    // intégration : la lecture d'une conversation par l'analyse de la messagerie alimente le journal
+    mw.localStorage.removeItem(CLEM);
+    mw.AnalyseMessagerie._requete = () => Promise.resolve(`<html><body>${conversation}</body></html>`);
+    await new mw.AnalyseMessagerie().recupererDetailMessage("id_55");
+    await pause(30);
+    verifier("analyse de la messagerie : rapports versés au journal de l'armée", journalM().length == 3 && journalM().every((j) => j.pertes), JSON.stringify(journalM().map((j) => j.rapport)));
+    // journal non enregistré ou rapports illisibles : la conversation est signalée à relire (false)
+    const ajouterRapports = mw.StockageArmee.ajouterRapports, lireRapports = mw.AnalyseMessagerie.rapportsArmee;
+    mw.StockageArmee.ajouterRapports = () => Promise.resolve(false);
+    const echecEcriture = await new mw.AnalyseMessagerie().recupererDetailMessage("id_55");
+    mw.StockageArmee.ajouterRapports = ajouterRapports;
+    mw.AnalyseMessagerie.rapportsArmee = () => { throw new Error("classe absente"); };
+    const echecLecture = await new mw.AnalyseMessagerie().recupererDetailMessage("id_55");
+    mw.AnalyseMessagerie.rapportsArmee = lireRapports;
+    const reussite = await new mw.AnalyseMessagerie().recupererDetailMessage("id_55");
+    verifier("journal non enregistré ou rapports illisibles : conversation à relire", echecEcriture === false && echecLecture === false && reussite === undefined, [echecEcriture, echecLecture, reussite].join());
+    let ecritureRatee = null;
+    const set = mw.chrome.storage.local.set;
+    mw.chrome.storage.local.set = () => Promise.reject(new Error("quota"));
+    ecritureRatee = await mw.StockageArmee.ajouterRapports([{...rc, rapport : "message_999"}]);
+    mw.chrome.storage.local.set = set;
+    verifier("échec d'écriture du stockage : ajouterRapports renvoie false, la file continue", ecritureRatee === false && (await mw.StockageArmee.ajouterRapports([])) === true);
+    // relecture unique des conversations déjà connues
+    const liste = `<table id="table_liste_conversations"><tr id="conversation_55" data-type="Chasses"><td class="td_objet"><a>Vos chasseuses ont conquis</a></td></tr></table>`,
+        signature = mw.Texte.empreinte(mw.$(mw.Dom.parseHtml(liste).find("tr")).text().replace(/\s+/g, " ").trim());
+    mw.localStorage.setItem("allianzzz_historique_conversations", JSON.stringify({55 : signature}));
+    let lectures = 0;
+    mw.AnalyseMessagerie.prototype.recupererDetailMessage = async function(){ lectures++; };
+    mw.localStorage.removeItem(mw.AnalyseMessagerie.CLE_RELECTURE_ARMEE);
+    await new mw.AnalyseMessagerie()._analyserListe(mw.Dom.parseHtml(liste));
+    verifier("première analyse : conversation déjà connue relue une fois pour les pertes", lectures == 1 && !!mw.localStorage.getItem(mw.AnalyseMessagerie.CLE_RELECTURE_ARMEE));
+    await new mw.AnalyseMessagerie()._analyserListe(mw.Dom.parseHtml(liste));
+    verifier("analyses suivantes : conversation connue non relue", lectures == 1);
+
+    // affichage
+    const jAff = journalM();
+    mw.$("body").append("<div id='j'></div>");
+    mw.$("#j").html(mw.VueArmee.journal(jAff));
+    const txtJ = mw.$("#j").text().replace(/\s+/g, " ");
+    verifier("journal : colonne Pertes, chasse échouée signalée", /Pertes/.test(txtJ) && /−1 JSN/.test(txtJ) && /−120 JSN/.test(txtJ) && /−30 JSN \(échec\)/.test(txtJ), txtJ.slice(0, 500));
+    verifier("journal : armée revenue au survol des pertes", /Armée revenue : 7 JSN, 2 SN/.test(mw.$("#j .o_ar_perte").first().attr("title") + mw.$("#j .o_ar_perte").map((i, e) => e.title).get().join("|")));
+    mw.$("#j").html(mw.VueArmee.bilanPertes(jAff));
+    const txtB = mw.$("#j").text().replace(/\s+/g, " ");
+    verifier("bilan des pertes : chasses (2 rapports, 31 JSN) et attaques (1 rapport, 120 JSN)", /Chasses \(2 rapports\)\s*31/.test(txtB) && /Attaques \(1 rapport\)\s*120/.test(txtB), txtB);
+    verifier("bilan vide sans rapport lu", mw.VueArmee.bilanPertes([{type : "chasse"}]) === "");
+
+    console.log(`${ok} OK, ${ko} KO`);
+    process.exit(0);
+})().catch((e) => { console.error(e); console.log(`${ok} OK, ${ko + 1} KO`); process.exit(1); });

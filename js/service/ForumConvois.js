@@ -1,0 +1,250 @@
+/*
+ * service/ForumConvois.js
+ * Section des demandes de convois du forum d'alliance : création par un administrateur, lecture des demandes, écriture
+ * des demandes, convois et clôtures (DemandeConvoi).
+ **********************************************************************/
+
+/**
+* La section « Convois Allianzzz » est visible de tous les membres : les demandes et les convois en cours se lisent aussi
+* sur le forum. Elle est créée par l'extension du premier administrateur du forum qui ouvre le forum (les autres membres ne
+* tentent jamais de la créer). Chaque membre retrouve la section par son nom.
+*
+* Lecture : une requête pour la liste des sujets de la section, puis une par demande ouverte dont le sujet a changé
+* depuis la dernière lecture (nombre de réponses et dernier message), l'une après l'autre. Les sujets closes
+* (titre « [Close] ») ne sont pas relus.
+*
+* @class ForumConvois
+* @constructor
+* @param {ForumAlliance} client client du forum (window.forumGlobal par défaut)
+*/
+class ForumConvois
+{
+    constructor(client = null)
+    {
+        this._client = client || window.forumGlobal || new ForumAlliance();
+    }
+    /* ------------------------------------------------------------------ */
+    /* ---- Lecture des réponses du forum (fonctions pures) -------------- */
+    /* ------------------------------------------------------------------ */
+    /**
+    * Sections listées dans une page ou une réponse du forum.
+    *
+    * @param {jQuery} racine document analysé
+    * @return {Array} [{id, nom}]
+    */
+    static lireSections(racine)
+    {
+        const sections = [];
+        racine.find("span[class*='forum']").each((i, span) => {
+            const id = (String($(span).attr("class")).match(/\bforum(\d+)\b/) || [])[1];
+            if(id && !sections.some((s) => s.id === id)) sections.push({id, nom : $(span).text().replace(/\s+/g, " ").trim()});
+        });
+        return sections;
+    }
+    /**
+    * Id de la section des convois parmi des sections, la plus ancienne (plus petit id) si plusieurs portent son nom.
+    *
+    * @return {String|null}
+    */
+    static idSection(sections)
+    {
+        const ids = sections.filter((s) => s.nom === ForumConvois.NOM_SECTION).map((s) => Number(s.id)).sort((a, b) => a - b);
+        return ids.length ? String(ids[0]) : null;
+    }
+    /**
+    * Sujets d'une section (réponse de callGetForum) : chaque sujet occupe deux lignes du tableau.
+    *
+    * @param {jQuery} racine réponse analysée
+    * @return {Array} [{id, titre, auteur, reponses, dernier}] (dernier : auteur et date du dernier message)
+    */
+    static lireListe(racine)
+    {
+        const sujets = [];
+        racine.find("#form_cat a.topic_forum").each((i, lien) => {
+            const ligne = $(lien).closest("tr"), suivante = ligne.next("tr"),
+                id = (String($(lien).attr("onclick") || "").match(/\d+/) || [])[0];
+            if(!id) return;
+            sujets.push({
+                id,
+                titre : $(lien).text().replace(/\s+/g, " ").trim(),
+                auteur : suivante.find("a[href^='Membre.php']").first().text().trim(),
+                reponses : parseInt(suivante.find("strong").first().text()) || 0,
+                dernier : ligne.find("td[rowspan] div").last().text().replace(/\s+/g, " ").trim()
+            });
+        });
+        return sujets;
+    }
+    /**
+    * Sujet (réponse de callGetTopic) : titre, fermé ou non, messages avec leur id, auteur et texte.
+    *
+    * @param {jQuery} racine réponse analysée
+    * @param {String} id id du sujet
+    * @return {Object} {id, titre, ferme, messages : [{id, auteur, texte}]}
+    */
+    static lireSujet(racine, id)
+    {
+        const messages = [];
+        racine.find(".auteurForum").each((i, auteur) => {
+            const contenu = $(auteur).nextAll(".messageForum").first().find("div[id^='editTopic'], div[id^='editMessage']").first();
+            if(!contenu.length) return;
+            const copie = contenu.clone();
+            // crayon « Modifier » que le jeu ajoute dans ses propres messages
+            copie.find("a[onclick*='editMessage'], a[onclick*='editTopic']").closest("span").remove();
+            copie.find("br").replaceWith("\n");
+            messages.push({
+                id : contenu.attr("id").replace(/\D/g, ""),
+                auteur : $(auteur).find("a[href^='Membre.php']").first().text().trim(),
+                texte : copie.text().split("\n").map((l) => l.trim()).join("\n").trim()
+            });
+        });
+        return {id, titre : racine.find("h2").first().text().trim(), ferme : racine.find("img[src*='lock']").length > 0, messages};
+    }
+    /* ------------------------------------------------------------------ */
+    /* ---- Section ----------------------------------------------------- */
+    /* ------------------------------------------------------------------ */
+    /**
+    * Vrai si la page du forum affichée montre les outils d'administration (seul un administrateur peut créer une section).
+    */
+    static peutCreer()
+    {
+        return $("img[src='images/icone/outil.gif']").length > 0;
+    }
+    /**
+    * Sur la page du forum : retient l'id de la section des convois si elle est listée ; sinon, pour un administrateur
+    * seulement, la crée (visible). Un échec n'est pas retenté avant 24 h.
+    *
+    * @return {Promise<String|null>} id de la section
+    */
+    async preparer()
+    {
+        const id = ForumConvois.idSection(ForumConvois.lireSections($("#cat_forum")));
+        if(id){
+            ForumConvois.memoriserSection(id);
+            return id;
+        }
+        const tentee = Number(localStorage.getItem(ForumConvois.CLE_CREATION)) || 0;
+        if(!ForumConvois.peutCreer() || !$("#cat_forum").length || ForumConvois._enCreation || Date.now() - tentee < 24 * 3600 * 1000) return null;
+        ForumConvois._enCreation = true;
+        localStorage.setItem(ForumConvois.CLE_CREATION, String(Date.now()));
+        try{
+            const reponse = await this._client.creerSection(ForumConvois.NOM_SECTION),
+                cree = ForumConvois.idSection(ForumConvois.lireSections(ForumAlliance.contenuReponse(reponse)));
+            if(!cree) throw new Error("section absente de la réponse");
+            ForumConvois.memoriserSection(cree);
+            localStorage.removeItem(ForumConvois.CLE_CREATION);
+            $.toast({...TOAST_SUCCESS, text : `Section « ${ForumConvois.NOM_SECTION} » créée sur le forum : les membres y font leurs demandes de convois.`});
+            return cree;
+        }catch(erreur){
+            console.warn("Allianzzz : section des convois non créée", erreur);
+            return null;
+        }finally{
+            ForumConvois._enCreation = false;
+        }
+    }
+    static memoriserSection(id)
+    {
+        if(localStorage.getItem(ForumConvois.CLE_SECTION) !== id) localStorage.setItem(ForumConvois.CLE_SECTION, id);
+    }
+    /**
+    * Id de la section des convois : retenu, sinon cherché dans la liste des sections du forum.
+    *
+    * @param {Boolean} chercher ignorer l'id retenu
+    * @return {Promise<String|null>}
+    */
+    async section(chercher = false)
+    {
+        const retenu = localStorage.getItem(ForumConvois.CLE_SECTION);
+        if(retenu && !chercher) return retenu;
+        const page = await $.ajax({url : location.origin + "/alliance.php?forum_menu"});
+        let sections = ForumConvois.lireSections(Dom.parseHtml(page));
+        if(!sections.length){
+            // liste des sections chargée par le forum après la page : on la demande avec une section citée dans la page
+            const autre = (String(page).match(/callGetForum\('?(\d+)/) || [])[1];
+            if(autre) sections = ForumConvois.lireSections(ForumAlliance.contenuReponse(await this._client.consulterSection(autre)));
+        }
+        const id = ForumConvois.idSection(sections);
+        if(id) ForumConvois.memoriserSection(id);
+        else localStorage.removeItem(ForumConvois.CLE_SECTION);
+        return id;
+    }
+    /* ------------------------------------------------------------------ */
+    /* ---- Lecture des demandes ---------------------------------------- */
+    /* ------------------------------------------------------------------ */
+    /**
+    * Demandes ouvertes de la section, relues des sujets qui ont changé depuis la dernière lecture.
+    *
+    * @return {Promise<Array|null>} DemandeConvoi, null si la section n'existe pas (ou plus)
+    */
+    async demandes()
+    {
+        let id = await this.section();
+        if(!id) return null;
+        let liste = await this._liste(id);
+        if(!liste){
+            // section retenue supprimée ou renommée : on la cherche à nouveau
+            id = await this.section(true);
+            if(!id) return null;
+            liste = (await this._liste(id)) || [];
+        }
+        const cache = Donnees.lireStockage(ForumConvois.CLE_SUJETS, {}), garde = {}, demandes = [];
+        for(const sujet of liste.filter((s) => s.titre.startsWith(DemandeConvoi.OUVERTE))){
+            const signature = sujet.reponses + "|" + sujet.dernier;
+            let lu = cache[sujet.id] && cache[sujet.id].signature === signature ? cache[sujet.id].sujet : null;
+            if(!lu){
+                lu = ForumConvois.lireSujet(ForumAlliance.contenuReponse(await this._client.consulterSujet(sujet.id)), sujet.id);
+                await new Promise((r) => setTimeout(r, ForumConvois.PAUSE));
+            }
+            garde[sujet.id] = {signature, sujet : lu};
+            const demande = DemandeConvoi.depuisSujet(lu);
+            if(demande && !demande.close) demandes.push(demande);
+        }
+        try{ Donnees.ecrireStockage(ForumConvois.CLE_SUJETS, garde); }catch(e){}
+        return demandes;
+    }
+    /**
+    * Sujets de la section, null si la section n'est pas la nôtre (supprimée, renommée ou inaccessible).
+    */
+    async _liste(id)
+    {
+        const racine = ForumAlliance.contenuReponse(await this._client.consulterSection(id)),
+            active = racine.find(`span.forum${id}`).first().text().replace(/\s+/g, " ").trim();
+        if(ForumAlliance.accesRefuse(racine.text()) || active !== ForumConvois.NOM_SECTION) return null;
+        return ForumConvois.lireListe(racine);
+    }
+    /* ------------------------------------------------------------------ */
+    /* ---- Écriture ---------------------------------------------------- */
+    /* ------------------------------------------------------------------ */
+    /**
+    * Crée le sujet d'une demande du joueur.
+    *
+    * @param {DemandeConvoi} demande nourriture, materiaux, echeance, commentaire
+    * @return {Promise}
+    */
+    async creerDemande(demande)
+    {
+        const id = await this.section();
+        if(!id) throw new Error("Section des convois introuvable : un administrateur du forum doit ouvrir le forum avec Allianzzz.");
+        return this._client.creerSujet(DemandeConvoi.titre(monProfil.pseudo, demande.nourriture, demande.materiaux), DemandeConvoi.messageDemande(demande), id);
+    }
+    /**
+    * Ajoute un message (convoi, annulation, modification, clôture) au sujet d'une demande.
+    */
+    ajouter(demande, message)
+    {
+        return this._client.envoyerMessage(demande.sujet, message);
+    }
+    /**
+    * Titre « [Close] » sur le sujet d'une demande close par le demandeur, avec son premier message inchangé.
+    */
+    renommerClose(demande)
+    {
+        return this._client.modifierSujet(DemandeConvoi.titre(demande.demandeur, demande.nourriture, demande.materiaux, true), demande.texte, demande.sujet);
+    }
+}
+ForumConvois.NOM_SECTION = "Convois Allianzzz";
+ForumConvois.CLE_SECTION = "allianzzz_convoisSection";
+ForumConvois.CLE_SUJETS = "allianzzz_convoisSujets";
+ForumConvois.CLE_CREATION = "allianzzz_convoisCreationTentee";
+// pause entre deux lectures de sujets (ms)
+ForumConvois.PAUSE = 300;
+ForumConvois._enCreation = false;

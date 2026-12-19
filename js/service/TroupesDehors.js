@@ -1,0 +1,488 @@
+/*
+ * service/TroupesDehors.js
+ * Adapté d'un code de GuiEpi (GPL-3.0).
+ **********************************************************************/
+
+/**
+* Champ « uniteN » des formulaires du jeu (chasse, attaque, déplacement d'unités) -> indice d'Armee.unite.
+* Le jeu numérote ses unités dans son propre ordre, pas celui de NOM_UNITE : unite7 est l'Artilleuse (indice 7),
+* unite14 la Concierge d'élite (indice 6)... Seule table de correspondance de l'extension.
+*/
+const CHAMP_UNITE_ARMEE = {1 : 0, 2 : 1, 3 : 2, 4 : 3, 5 : 4, 6 : 5, 7 : 7, 8 : 8, 9 : 9, 10 : 10, 11 : 12, 12 : 13, 13 : 11, 14 : 6};
+
+/**
+* Registre des troupes parties en chasse ou en attaque, pour compter toute l'armée du joueur
+* alors qu'Armee.php ne montre que la garnison.
+*
+* Hors Compte+, aucune page du jeu ne donne la composition des troupes parties : on la mémorise
+* à l'envoi (formulaires du jeu, chasses d'un lanceur tiers relevées par background.js), puis on lie chaque envoi à la ligne
+* que le jeu affiche (Armee.php pour les attaques, Ressources.php et AcquerirTerrain.php pour les chasses) : un envoi récent
+* prend l'id le plus élevé non encore lié. Seules comptent les entrées liées à une ligne que le jeu
+* affiche encore : une entrée disparaît à son heure de retour (arrivée de l'attaque, fin de la chasse),
+* dès que sa ligne n'est plus listée (annulation), et un envoi jamais retrouvé (refusé) est oublié.
+* Une chasse ou une attaque lancée hors de ce navigateur reste listée, sans composition (unite : null),
+* jusqu'à ce que le joueur la saisisse (completer) ; elle ne compte pas dans les totaux d'ici là.
+* Chaque sortie terminée (rentrée ou annulée) est archivée dans le journal de StockageArmee.
+*
+* Entrée : {type : "chasse"|"attaque", id, unite (ordre d'Armee.unite, null si inconnue), lancee, retour, vu,
+*           terrain (cm² d'une chasse), cible (pseudo attaqué), lieu (1 terrain, 2 dôme, 3 loge)}
+*
+* @class TroupesDehors
+*/
+const CLE_TROUPES_DEHORS = "allianzzz_troupesDehors";
+// pages du jeu déjà lues (sessionStorage), gardées DUREE_CACHE_TROUPES secondes
+const CLE_PAGES_TROUPES = "allianzzz_troupesDehorsPages";
+const DUREE_CACHE_TROUPES = 180;
+// délai (s) laissé à un envoi pour apparaître dans la liste du jeu
+const DELAI_LIAISON_TROUPES = 5;
+// au-delà (s), un envoi jamais lié est oublié
+const DUREE_VIE_ENVOI = 3600;
+// une ligne du jeu vue plus de ce délai (s) avant un envoi n'est pas la sienne
+const DELAI_ANTERIORITE_TROUPES = 60;
+// une ligne qui disparaît plus de ce délai (s) avant son retour a été annulée
+const DELAI_ANNULATION_TROUPES = 120;
+
+class TroupesDehors
+{
+    /**
+    * Charge le registre en purgeant les troupes rentrées et les envois trop anciens.
+    */
+    static charger()
+    {
+        let liste = Donnees.lireStockage(CLE_TROUPES_DEHORS, []);
+        if(!Array.isArray(liste)) liste = [];
+        const rentrees = liste.filter((t) => t.id && t.retour <= Date.now());
+        if(rentrees.length){
+            TroupesDehors.archiver(rentrees, "rentree");
+            TroupesDehors.sauvegarder(liste.filter((t) => !rentrees.includes(t)));
+        }
+        return liste.filter((t) => t.id ? t.retour > Date.now() : Date.now() - t.lancee < DUREE_VIE_ENVOI * 1000);
+    }
+    /**
+    * Archive des sorties terminées dans le journal de l'armée (sans attendre l'écriture).
+    *
+    * @param {Array} sorties entrées liées du registre
+    * @param {String} fin "rentree" ou "annulee"
+    */
+    static archiver(sorties, fin)
+    {
+        if(typeof StockageArmee === "undefined" || !sorties.length) return;
+        StockageArmee.archiver(sorties.map((t) => ({...t, fin})));
+    }
+    /**
+    * Informations d'une sortie gardées dans le registre : surface chassée, cible et lieu attaqués.
+    *
+    * @private
+    */
+    static _infos(infos = {})
+    {
+        const retenues = {}, terrain = parseInt(infos.terrain), lieu = parseInt(infos.lieu);
+        if(terrain > 0) retenues.terrain = terrain;
+        if(infos.cible) retenues.cible = String(infos.cible).trim();
+        if(lieu >= 1 && lieu <= 3) retenues.lieu = lieu;
+        return retenues;
+    }
+    /**
+    * Une ligne du jeu peut-elle être celle d'un envoi ? Même surface pour une chasse, même cible pour une attaque
+    * (quand l'envoi et la ligne les donnent).
+    *
+    * @private
+    */
+    static _compatible(envoi, ligne)
+    {
+        if(envoi.terrain && ligne.terrain && Number(envoi.terrain) !== Number(ligne.terrain)) return false;
+        if(envoi.cible && ligne.cible && envoi.cible.toLowerCase() !== String(ligne.cible).trim().toLowerCase()) return false;
+        return true;
+    }
+    static sauvegarder(liste)
+    {
+        try{ Donnees.ecrireStockage(CLE_TROUPES_DEHORS, liste); }catch(e){}
+    }
+    /**
+    * Mémorise un envoi (pas encore lié à une ligne du jeu). Les pages gardées en cache sont
+    * oubliées : elles ne listent pas encore cet envoi.
+    *
+    * @param {String} type "chasse" ou "attaque"
+    * @param {Array} unite nombre par unité, ordre d'Armee.unite
+    * @param {Object} infos {terrain} pour une chasse, {cible, lieu} pour une attaque
+    */
+    static enregistrer(type, unite, infos = {})
+    {
+        if(!Array.isArray(unite) || !unite.some((nb) => nb > 0)) return;
+        const liste = TroupesDehors.charger();
+        liste.push({type, id : null, unite : unite.map((nb) => parseInt(nb) || 0), lancee : Date.now(), retour : null, vu : null, ...TroupesDehors._infos(infos)});
+        TroupesDehors.sauvegarder(liste);
+        try{ sessionStorage.removeItem(CLE_PAGES_TROUPES); }catch(e){}
+    }
+    static enregistrerChasse(unite, terrain = 0)
+    {
+        TroupesDehors.enregistrer("chasse", unite, {terrain});
+    }
+    static enregistrerAttaque(unite, cible = "", lieu = 0)
+    {
+        TroupesDehors.enregistrer("attaque", unite, {cible, lieu});
+    }
+    /**
+    * Met le registre en phase avec les lignes du jeu d'un type (toutes celles en cours) :
+    * liaison des envois aux ids les plus élevés, purge des entrées dont la ligne a disparu
+    * et des envois jamais apparus.
+    *
+    * @param {String} type
+    * @param {Array} lignes [{id, retour (ms)}]
+    * @param {Number} instant moment (ms) où la page a été lue
+    * @return {Array} registre à jour
+    */
+    static synchroniser(type, lignes, instant = Date.now())
+    {
+        lignes = [...lignes].sort((a, b) => a.id - b.id);
+        let liste = TroupesDehors.charger();
+        const duType = liste.filter((t) => t.type === type),
+            // lignes dont la composition n'est pas encore connue
+            libres = lignes.filter((l) => !duType.some((t) => String(t.id) === String(l.id) && t.unite)),
+            // seuls les envois partis avant la lecture de la page peuvent y figurer ; le plus récent d'abord
+            // (à la même milliseconde, le dernier enregistré)
+            envois = duType.filter((t) => !t.id && t.lancee <= instant).reverse().sort((a, b) => b.lancee - a.lancee);
+        envois.forEach((envoi) => {
+            // l'envoi le plus récent prend l'id le plus élevé qui lui correspond (surface, cible)
+            for(let k = libres.length - 1 ; k >= 0 ; k--){
+                const ligne = libres[k], inconnue = duType.find((t) => String(t.id) === String(ligne.id) && !t.unite);
+                // une ligne déjà affichée bien avant l'envoi n'est pas la sienne
+                if(inconnue && inconnue.lancee < envoi.lancee - DELAI_ANTERIORITE_TROUPES * 1000) continue;
+                if(!TroupesDehors._compatible(envoi, ligne)) continue;
+                libres.splice(k, 1);
+                liste = liste.filter((t) => t !== inconnue);
+                Object.assign(envoi, TroupesDehors._infos({...ligne, ...envoi}), {id : ligne.id, retour : ligne.retour, vu : instant});
+                break;
+            }
+        });
+        // sorties que le jeu liste sans envoi connu (lancées ailleurs) : gardées sans composition
+        libres.filter((l) => !liste.some((t) => t.type === type && String(t.id) === String(l.id)))
+            .forEach((l) => liste.push({type, id : l.id, unite : null, lancee : instant, retour : l.retour, vu : instant, ...TroupesDehors._infos(l)}));
+        const disparues = [];
+        liste = liste.filter((t) => {
+            if(t.type !== type) return true;
+            if(!t.id) return t.lancee > instant - DELAI_LIAISON_TROUPES * 1000;
+            const ligne = lignes.find((l) => String(l.id) === String(t.id));
+            if(ligne){
+                t.retour = ligne.retour;
+                t.vu = Math.max(t.vu || 0, instant);
+                Object.assign(t, TroupesDehors._infos({...ligne, ...t}));
+                return true;
+            }
+            // une page lue avant la liaison ne peut pas témoigner de l'annulation
+            if(t.vu != null && t.vu > instant) return true;
+            disparues.push(t);
+            return false;
+        });
+        // ligne disparue bien avant son retour : annulée ; sinon elle vient de rentrer
+        TroupesDehors.archiver(disparues.filter((t) => t.retour - instant > DELAI_ANNULATION_TROUPES * 1000), "annulee");
+        TroupesDehors.archiver(disparues.filter((t) => t.retour - instant <= DELAI_ANNULATION_TROUPES * 1000), "rentree");
+        TroupesDehors.sauvegarder(liste);
+        return liste;
+    }
+    static synchroniserChasses(lignes, instant = Date.now())
+    {
+        return TroupesDehors.synchroniser("chasse", lignes, instant);
+    }
+    static synchroniserAttaques(lignes, instant = Date.now())
+    {
+        return TroupesDehors.synchroniser("attaque", lignes.filter((l) => !l.renfort), instant);
+    }
+    /**
+    * Nombre de chaque unité dehors (ordre d'Armee.unite), entrées liées seulement.
+    *
+    * @param {String} type "chasse", "attaque" ou null pour les deux
+    * @return {Array}
+    */
+    static total(type = null)
+    {
+        return TroupesDehors.charger().filter((t) => t.id && t.unite && (!type || t.type === type))
+            .reduce((total, t) => total.map((nb, i) => nb + (t.unite[i] || 0)), new Array(NB_UNITES).fill(0));
+    }
+    /**
+    * Sorties en cours liées à une ligne du jeu (composition connue ou non), de la plus proche du retour à la plus lointaine.
+    *
+    * @return {Array} entrées du registre
+    */
+    static sorties()
+    {
+        return TroupesDehors.charger().filter((t) => t.id).sort((a, b) => a.retour - b.retour);
+    }
+    /**
+    * Enregistre la composition saisie par le joueur pour une sortie lancée ailleurs.
+    *
+    * @param {String} type
+    * @param {Integer} id
+    * @param {Array} unite nombre par unité, ordre d'Armee.unite
+    * @return {Boolean} composition enregistrée
+    */
+    static completer(type, id, unite)
+    {
+        if(!Array.isArray(unite) || !unite.some((nb) => nb > 0)) return false;
+        const liste = TroupesDehors.charger(), sortie = liste.find((t) => t.type === type && String(t.id) === String(id));
+        if(!sortie) return false;
+        sortie.unite = Array.from({length : NB_UNITES}, (v, i) => parseInt(unite[i]) || 0);
+        sortie.saisie = true;
+        TroupesDehors.sauvegarder(liste);
+        return true;
+    }
+    /* ------------------------------------------------------------------ */
+    /* ---- Lecture des pages du jeu ------------------------------------ */
+    /* ------------------------------------------------------------------ */
+    /**
+    * Secondes du compte à rebours du jeu dans le script voisin : reste(secondes, "...").
+    */
+    static secondesScript(script)
+    {
+        const m = $(script).text().match(/reste\(\s*(\d+)/);
+        return m ? parseInt(m[1]) : NaN;
+    }
+    /**
+    * Chasses en cours listées par Ressources.php.
+    *
+    * @param {jQuery} racine document (ou fragment) de Ressources.php
+    * @param {Number} instant moment (ms) de la lecture
+    * @return {Array} [{id, retour, terrain (cm², 0 si illisible)}]
+    */
+    static extraireChasses(racine = $(document), instant = Date.now())
+    {
+        return TroupesDehors.lignesChasses(racine, instant).map(({id, retour, terrain}) => ({id, retour, terrain}));
+    }
+    /**
+    * Lignes « Vos chasseuses vont conquérir N cm² dans … » d'une page du jeu (Ressources.php, AcquerirTerrain.php).
+    *
+    * @return {Array} [{elt (compteur du jeu), id, secondes, retour (ms), terrain}]
+    */
+    static lignesChasses(racine = $(document), instant = Date.now())
+    {
+        const lignes = [];
+        racine.find("span[id^='chasse_']").each((i, elt) => {
+            const secondes = TroupesDehors.secondesScript($(elt).parent().nextAll("script").first()),
+                id = parseInt(elt.id.split("_")[1]),
+                surface = $(elt).parent().text().match(/([\d\s\u00a0\u202f]+)cm/);
+            if(!isNaN(secondes) && !isNaN(id))
+                lignes.push({elt, id, secondes, retour : instant + secondes * 1000, terrain : surface ? parseInt(surface[1].replace(/\D/g, "")) || 0 : 0});
+        });
+        return lignes;
+    }
+    /**
+    * Attaques en cours (« Vous allez attaquer ») et renforts listés par une page du jeu (Armee.php, ennemie.php),
+    * dans l'ordre de la page. Seul lecteur de ces lignes : extraireAttaques (registre) et PageArmee.suivreAttaques
+    * (affichage du retour, boîte Compte+) s'en servent.
+    *
+    * @param {jQuery} racine document (ou fragment) de la page
+    * @param {Number} instant moment (ms) de la lecture
+    * @return {Array} [{elt (compteur du jeu), id, secondes, retour (ms), renfort, cible (texte, attaque seulement)}]
+    */
+    static lignesAttaques(racine = $(document), instant = Date.now())
+    {
+        const lignes = [];
+        racine.find("span[id^='attaque_']").each((i, elt) => {
+            const secondes = TroupesDehors.secondesScript($(elt).nextAll("script").first()),
+                id = parseInt(elt.id.split("_")[1]),
+                // attaque normale : la cible est un lien juste avant le compteur
+                renfort = !$(elt).prev().find("a").addBack("a").length;
+            if(!isNaN(secondes) && !isNaN(id)) lignes.push({elt, id, secondes, retour : instant + secondes * 1000, renfort, cible : renfort ? null : $(elt).prev().text()});
+        });
+        return lignes;
+    }
+    /**
+    * Attaques en cours et renforts, sous la forme gardée dans le registre et le cache de session.
+    *
+    * @return {Array} [{id, retour, renfort, cible}]
+    */
+    static extraireAttaques(racine = $(document), instant = Date.now())
+    {
+        return TroupesDehors.lignesAttaques(racine, instant).map(({id, retour, renfort, cible}) => ({id, retour, renfort, cible : cible ? cible.trim() : null}));
+    }
+    /**
+    * Indice d'Armee.unite d'un libellé d'unité du jeu (apostrophes ’ ou ').
+    */
+    static indiceUnite(libelle)
+    {
+        const normaliser = (t) => String(t).replace(/[’']/g, "'").trim().toLowerCase();
+        return NOM_UNITE.findIndex((nom) => normaliser(nom) === normaliser(libelle)) - 1;
+    }
+    /**
+    * Armée d'Armee.php, d'un seul lieu si demandé.
+    *
+    * Chaque lieu occupe trois colonnes du tableau (flèche, nombre, flèche ; ou une cellule vide sur trois colonnes) :
+    * un nombre est rattaché au lieu de la colonne où commence sa cellule. La lecture ne dépend ni des id des
+    * cellules ni des flèches, qui changent avec le Compte+ ; les colonnes ajoutées après la loge sont ignorées.
+    *
+    * @param {jQuery} racine document (ou fragment) d'Armee.php
+    * @param {Integer} lieu 0 : tous ; sinon lieu du jeu (1 terrain de chasse, 2 dôme, 3 loge)
+    * @return {Array} nombre par unité, ordre d'Armee.unite
+    */
+    static lireArmee(racine, lieu = 0)
+    {
+        const unite = new Array(NB_UNITES).fill(0);
+        racine.find(".simulateur").first().find("tr[align='center']").each((i, tr) => {
+            const cellules = $(tr).children("td"), indice = TroupesDehors.indiceUnite(cellules.first().find(".pas_sur_telephone").text());
+            if(indice < 0) return;
+            let colonne = 0;
+            cellules.slice(1).each((j, td) => {
+                const lieuCellule = Math.floor(colonne / 3) + 1;
+                colonne += parseInt($(td).attr("colspan")) || 1;
+                if(lieuCellule > 3 || (lieu && lieuCellule !== lieu)) return;
+                unite[indice] += parseInt($(td).text().replace(/[^0-9]/g, "")) || 0;
+            });
+        });
+        return unite;
+    }
+    /**
+    * Unités saisies dans un formulaire du jeu (champs unite1 à unite14, cf. CHAMP_UNITE_ARMEE).
+    *
+    * @param {jQuery} formulaire
+    * @return {Array|null} ordre d'Armee.unite, null si le formulaire n'a pas ces champs
+    */
+    static uniteFormulaire(formulaire)
+    {
+        return TroupesDehors.uniteChamps((champ) => {
+            const input = formulaire.find(`[name='unite${champ}']`);
+            return input.length ? input.val() : undefined;
+        });
+    }
+    /**
+    * Unités d'un envoi d'après ses champs « uniteN » (cf. CHAMP_UNITE_ARMEE).
+    *
+    * @param {Function} valeur numéro de champ -> valeur saisie, undefined si le champ est absent
+    * @return {Array|null} ordre d'Armee.unite, null si aucun champ d'unité
+    */
+    static uniteChamps(valeur)
+    {
+        const unite = new Array(NB_UNITES).fill(0);
+        let trouve = false;
+        for(const champ in CHAMP_UNITE_ARMEE){
+            const texte = valeur(champ);
+            if(texte === undefined) continue;
+            trouve = true;
+            unite[CHAMP_UNITE_ARMEE[champ]] = Math.max(0, Math.floor(numeral(texte).value() || 0));
+        }
+        return trouve ? unite : null;
+    }
+    /**
+    * Lit les pages du jeu nécessaires (une requête par page, l'une après l'autre), ou les
+    * garde de la session si elles ont moins de DUREE_CACHE_TROUPES secondes.
+    *
+    * @param {Boolean} forcer relire toutes les pages
+    * @return {Promise<Object>} {armee : {t, garnison, attaques}, ressources : {t, chasses}}
+    */
+    static async lirePages(forcer = false)
+    {
+        let cache = {};
+        try{ cache = JSON.parse(sessionStorage.getItem(CLE_PAGES_TROUPES)) || {}; }catch(e){}
+        const frais = (cle) => !forcer && cache[cle] && Date.now() - cache[cle].t < DUREE_CACHE_TROUPES * 1000,
+            lire = async (cle, url, extraire) => {
+                if(frais(cle)) return;
+                try{
+                    const html = await $.ajax({url : location.origin + url}), t = Date.now();
+                    cache[cle] = {t, ...extraire(Dom.parseHtml(html), t)};
+                }catch(e){
+                    delete cache[cle];
+                }
+            };
+        await lire("armee", "/Armee.php", (page, t) => ({...TroupesDehors.garnisons(page), attaques : TroupesDehors.extraireAttaques(page, t)}));
+        await lire("ressources", "/Ressources.php", (page, t) => ({chasses : TroupesDehors.extraireChasses(page, t)}));
+        TroupesDehors.memoriserPages(cache);
+        return cache;
+    }
+    /**
+    * Garnison d'Armee.php : au total et par lieu (terrain de chasse, dôme, loge).
+    *
+    * @return {Object} {garnison, lieux : [terrain, dôme, loge]}
+    */
+    static garnisons(page)
+    {
+        return {garnison : TroupesDehors.lireArmee(page), lieux : [1, 2, 3].map((lieu) => TroupesDehors.lireArmee(page, lieu))};
+    }
+    static memoriserPages(cache)
+    {
+        try{ sessionStorage.setItem(CLE_PAGES_TROUPES, JSON.stringify(cache)); }catch(e){}
+    }
+    /**
+    * Armée complète : garnison d'Armee.php et troupes dehors du registre.
+    *
+    * La photo du jour est gardée dans l'historique de l'armée (StockageArmee).
+    *
+    * @return {Promise<Object|null>} {garnison, lieux : [terrain, dôme, loge], chasse, attaque, dehors, sorties, lu (ms)}
+    */
+    static async compter(forcer = false)
+    {
+        const pages = await TroupesDehors.lirePages(forcer);
+        if(pages.armee) TroupesDehors.synchroniserAttaques(pages.armee.attaques, pages.armee.t);
+        if(pages.ressources) TroupesDehors.synchroniserChasses(pages.ressources.chasses, pages.ressources.t);
+        const compte = {
+            garnison : pages.armee ? pages.armee.garnison : null,
+            lieux : pages.armee && pages.armee.lieux ? pages.armee.lieux : null,
+            chasse : TroupesDehors.total("chasse"),
+            attaque : TroupesDehors.total("attaque"),
+            dehors : TroupesDehors.total(),
+            sorties : TroupesDehors.sorties(),
+            lu : Math.min(...["armee", "ressources"].map((cle) => pages[cle] ? pages[cle].t : 0))
+        };
+        if(compte.lieux && pages.ressources && typeof StockageArmee !== "undefined")
+            StockageArmee.photographier({terrain : compte.lieux[0], dome : compte.lieux[1], loge : compte.lieux[2], chasse : compte.chasse, attaque : compte.attaque});
+        return compte;
+    }
+    /* ------------------------------------------------------------------ */
+    /* ---- Suivi sur les pages du jeu ---------------------------------- */
+    /* ------------------------------------------------------------------ */
+    /**
+    * À appeler sur chaque page : synchronise le registre avec les listes affichées
+    * (Armee.php, Ressources.php) et mémorise les envois faits avec les formulaires du jeu.
+    */
+    static surveiller()
+    {
+        const t = Date.now();
+        let cache = null;
+        try{ cache = JSON.parse(sessionStorage.getItem(CLE_PAGES_TROUPES)) || {}; }catch(e){ cache = {}; }
+        if(location.pathname === "/Armee.php" && $(".simulateur tr[align='center']").length){
+            const attaques = TroupesDehors.extraireAttaques($(document), t);
+            TroupesDehors.synchroniserAttaques(attaques, t);
+            cache.armee = {t, ...TroupesDehors.garnisons($(document)), attaques};
+            TroupesDehors.memoriserPages(cache);
+        }
+        // AcquerirTerrain.php liste les mêmes chasses que Ressources.php, y compris dans sa réponse à un envoi
+        if((location.pathname === "/Ressources.php" && $("#boite_tdc").length) || (location.pathname === "/AcquerirTerrain.php" && $("#formulaireChoixArmee").length)){
+            const chasses = TroupesDehors.extraireChasses($(document), t);
+            TroupesDehors.synchroniserChasses(chasses, t);
+            cache.ressources = {t, chasses};
+            TroupesDehors.memoriserPages(cache);
+        }
+        // chasse envoyée en arrière-plan (lanceur tiers) : composition lue dans la requête par background.js
+        if(typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage)
+            chrome.runtime.onMessage.addListener((message) => {
+                if(!message || message.type !== "o_chasseEnvoyee" || !message.unites) return;
+                TroupesDehors.enregistrerChasse(TroupesDehors.uniteChamps((champ) => message.unites[champ]), numeral(message.terrain).value());
+            });
+        // formulaire d'attaque du jeu : les unités saisies partent telles quelles (le formulaire de chasse porte le même id)
+        $(document).on("submit.o_troupesDehors", "#formulaireChoixArmee", (e) => {
+            const formulaire = $(e.currentTarget), unite = TroupesDehors.uniteFormulaire(formulaire);
+            if(String(formulaire.attr("action")).indexOf("AcquerirTerrain") > -1) return;
+            if(unite) TroupesDehors.enregistrerAttaque(unite, formulaire.find("[name='pseudoCible']").val(), formulaire.find("[name='lieu']").val());
+        });
+        // formulaire de chasse du jeu : avec les champs d'unités on les lit, sinon (hors Compte+) le jeu
+        // envoie toute l'armée du terrain de chasse, relue juste avant l'envoi puis le formulaire est
+        // renvoyé tel quel, quoi qu'il arrive à la lecture
+        $("form[action='AcquerirTerrain.php']").each((i, form) => {
+            let relue = false;
+            $(form).on("submit.o_troupesDehors", (e) => {
+                if(relue || !(numeral($(form).find("#AcquerirTerrain").val()).value() > 0)) return;
+                const unite = TroupesDehors.uniteFormulaire($(form)), terrain = numeral($(form).find("#AcquerirTerrain").val()).value();
+                if(unite){
+                    TroupesDehors.enregistrerChasse(unite, terrain);
+                    return;
+                }
+                if(typeof form.requestSubmit !== "function") return;
+                e.preventDefault();
+                relue = true;
+                const bouton = e.originalEvent && e.originalEvent.submitter;
+                Promise.resolve($.ajax({url : location.origin + "/Armee.php", timeout : 4000}))
+                    .then((html) => TroupesDehors.enregistrerChasse(TroupesDehors.lireArmee(Dom.parseHtml(html), 1), terrain))
+                    .catch(() => {})
+                    .finally(() => form.requestSubmit(bouton || undefined));
+            });
+        });
+    }
+}

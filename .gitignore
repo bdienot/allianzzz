@@ -1,0 +1,9 @@
+# Fichiers temporaires
+*~
+
+# Paquet de distribution
+*.zip
+
+# Tests : dépendances et pages réelles du jeu (données personnelles)
+tests/node_modules/
+tests/donnees/

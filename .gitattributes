@@ -1,0 +1,4 @@
+# Fins de ligne LF pour tous les fichiers texte, quel que soit le réglage de Git sur la machine
+* text=auto eol=lf
+*.png binary
+*.gif binary
