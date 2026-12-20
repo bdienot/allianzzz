@@ -205,58 +205,30 @@
     vertical-align: middle;
     margin-right: 5px;
 }
-.o_mini_icone_ressources, .o_mini_icone_info {width: 25px;height: 30px;}
-.o_mini_icone_ponte, .o_mini_icone_construction, .o_mini_icone_recherche {width: 24px;height: 26px;}
+.o_mini_icone_ressources, .o_mini_icone_info, .o_mini_icone_ponte, .o_mini_icone_construction, .o_mini_icone_recherche {width: 25px;height: 30px;}
 .o_mini_icone_ressources {background-position: 0px -30px;}     /* pomme : première icône, deuxième ligne */
 .o_mini_icone_info {background-position: -50px -120px;}        /* info : troisième icône, cinquième ligne */
-.o_mini_icone_ponte {background-position: 0px -2px;}           /* fourmilière */
-.o_mini_icone_construction {background-position: -75px -182px;} /* Compte+ / construction */
-.o_mini_icone_recherche {background-position: -25px -242px;}   /* alliance / recherche */
+/* mêmes positions que les icônes de la boîte Compte+ du jeu (mini_icone_*, design7.css) */
+.o_mini_icone_ponte {background-position: 0px 0px;}
+.o_mini_icone_construction {background-position: 0px -60px;}
+.o_mini_icone_recherche {background-position: 0px -90px;}
 
 /***********************************************************************
  *  3. Boîtes d'Allianzzz
  **********************************************************************/
 
 /* Compte+ */
-#boiteComptePlus .o_mini_icone_ponte, #boiteComptePlus .o_mini_icone_construction, #boiteComptePlus .o_mini_icone_recherche,
-#boiteComptePlus .o_mini_icone_attaque, #boiteComptePlus .o_mini_icone_convoi, #boiteComptePlus .o_mini_icone_chasse
+/* lignes de la boîte, sur le modèle de la boîte Compte+ du jeu (icônes : classes mini_icone_* du jeu) */
+.o_cpLigne td {vertical-align:middle;padding:2px 0;}
+.o_cpIcone {width:35px;}
+.o_cpLibelle {text-align:center;}
+.o_cpTemps {width:55px;text-align:right;white-space:nowrap;}
+.o_cpLibelle a, .o_cpTemps a {display:block;}
+.o_labelBoite {line-height:1.15;}
+.o_cpProgress
 {
-    display:block;
-    position:relative;
-    z-index:100;
-}
-.o_ligneBoite
-{
-    position:relative;
-    height:27px;
-    padding-left:5px;
-}
-.o_labelBoite
-{
-    position:absolute;
-    left:40px;
-    top:3px;
-    white-space:nowrap;
-}
-.o_ellipse
-{
-    max-width:110px;
-    text-overflow:ellipsis;
-    overflow:hidden;
-    white-space:nowrap;
-}
-.o_labelTempsBoite
-{
-    position:absolute;
-    right:10px;
-    top:3px;
-}
-#o_progressUnite, #o_progressConstruction, #o_progressRecherche, #o_progressAttaque, #o_progressConvoi, #o_progressChasse
-{
-    width : 94%;
-    position : absolute;
-    top : 18px;
-    height : 4px;
+    height : 3px;
+    margin : 3px 4px 0;
     border : 1px solid #454738;
     background : #676b51;
 }
@@ -292,8 +264,7 @@
 .o_membreTechno {font-size:9px;float:right;text-align:right;}
 .o_membreIcones {float:right;text-align:right;}
 .o_membreColo::before {content:"\26D3";}
-.o_membreDef::before {content:"\1F6E1\FE0F";}
-.o_membreAtt::before {content:"\2694\FE0F";}
+.o_membreIcone {vertical-align:middle;margin-left:2px;}
 .o_membreTerrain {font-weight:bolder;font-size:12px;color:black;}
 .o_membreAttaque .o_membreTerrain {color:red;}
 .o_membreMoi .o_membrePseudo, .o_membreMoi .o_membreTerrain {color:blue;}

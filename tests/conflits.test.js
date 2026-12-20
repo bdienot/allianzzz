@@ -30,7 +30,9 @@ verifier("chaque classe o_ du CSS est employée dans le code", inconnues.length 
 const ANCIENNES = "green red red_light centre left right small reduce souligne gras cursor cursor_copy clear f_error highlight_error highlight_success group mini_icone_ressources mini_icone_info mini_icone_ponte mini_icone_construction mini_icone_recherche mini_icone_attaque mini_icone_chasse mini_icone_convoi".split(" ");
 const restes = [];
 for(const m of code.matchAll(/class=(["'])([^"']*)\1/g)) for(const c of m[2].split(/\s+/)) if(ANCIENNES.includes(c)) restes.push(c);
-for(const m of code.matchAll(/["'`](mini_icone_\w+|highlight_\w+|cursor_copy|red_light|f_error)["'`]/g)) restes.push(m[1]);
+// exception : icônes de la boîte Compte+ recréée, classes du jeu lui-même (design7.css), employées telles quelles
+const ICONES_JEU = ["mini_icone_ponte", "mini_icone_construction", "mini_icone_recherche", "mini_icone_chasse", "mini_icone_attaque", "mini_icone_convoi"];
+for(const m of code.matchAll(/["'`](mini_icone_\w+|highlight_\w+|cursor_copy|red_light|f_error)["'`]/g)) if(!ICONES_JEU.includes(m[1])) restes.push(m[1]);
 verifier("plus aucune ancienne classe sans préfixe", restes.length === 0, restes.join(" "));
 
 /* ---- gestionnaires ---- */

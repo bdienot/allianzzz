@@ -143,8 +143,9 @@ class BoiteComptePlus
     afficher()
     {
         if(!Jeu.comptePlus){
-            // une ligne par évolution suivie : lien vers sa page, icône, libellé, temps restant et barre de progression
-            const ligne = ([titre, page, icone, suffixe, libelle]) => `<tr class='lien' title='${titre}'><td><a href='${page}'><div class='o_ligneBoite'><div class='${icone}'></div><div id='o_reste${suffixe}' class='o_labelBoite'>${libelle}</div><div id='o_temps${suffixe}' class='o_labelTempsBoite'></div><div id='o_progress${suffixe}'></div></div></a></td></tr>`;
+            // une ligne par évolution suivie, comme la boîte du Compte+ du jeu : icône du jeu (classes mini_icone_* de
+            // sa feuille de style), libellé centré, temps restant à droite ; barre de progression sous le libellé
+            const ligne = ([titre, page, icone, suffixe, libelle]) => `<tr class='lien o_cpLigne' title='${titre}'><td class='o_cpIcone'><a href='${page}'><div class='${icone}'></div></a></td><td class='o_cpLibelle'><a href='${page}'><div id='o_reste${suffixe}' class='o_labelBoite'>${libelle}</div><div id='o_progress${suffixe}' class='o_cpProgress'></div></a></td><td class='o_cpTemps'><a href='${page}' id='o_temps${suffixe}' class='o_labelTempsBoite'></a></td></tr>`;
             $("#boiteComptePlus").replaceWith("<div id='boiteComptePlus' class='boite_compte_plus'><div class='titre_colonne_cliquable'><span class='titre_compte_plus'>Allianzzz " + VERSION.substring(0, 2) + "<span class='o_reduce'>" + VERSION.substring(2) + "</span></span></div><div class='contenu_boite_compte_plus'><table>"
                 + BoiteComptePlus.LIGNES.map(ligne).join("")
                 // Formulaire de recherche
@@ -204,7 +205,7 @@ class BoiteComptePlus
             $("#o_progress" + suffixe).removeClass("o_highlight_success");
         }
         if(actif){
-            $("#o_reste" + suffixe).text(libelle).addClass("o_ellipse");
+            $("#o_reste" + suffixe).text(libelle);
             BoiteComptePlus.progression(suffixe, (moment().valueOf() - moment(debut).valueOf()) * 100 / (moment(fin).valueOf() - moment(debut).valueOf()));
             if(titre) $("#boiteComptePlus table tr:eq(" + rang + ")").attr("title", titre);
             let tempsR = moment(fin).diff(moment()) / 1000;
@@ -362,7 +363,7 @@ class BoiteComptePlus
                             [T:${Texte.echapper(Texte.texteDe(membre.technologie) || "?")} | F:${Texte.echapper(Texte.texteDe(membre.fourmiliere) || "?")}]
                         </span>
                     </span><br>
-                    <span class="o_membreIcones">${membre.defense ? "<span class='o_membreDef'></span>" : ""}${membre.attaque ? "<span class='o_membreAtt'></span>" : ""}</span>
+                    <span class="o_membreIcones">${membre.attaque ? BoiteComptePlus.IMG_ATTAQUABLE : ""}${membre.defense ? BoiteComptePlus.IMG_MENACE : ""}</span>
                     ${Texte.echapper(Texte.texteDe(membre.rang))}<br>
                     <span class="o_membreTerrain">
                         ${Texte.echapper(Texte.texteDe(membre.terrain) || "?")} cm²
@@ -380,13 +381,16 @@ BoiteComptePlus.CLES_SAUVEGARDE = ["ponte", "startPonte", "construction", "expCo
 BoiteComptePlus.LISTES = ["ponte", "attaque", "convoi", "chasse"];
 // lignes du tableau : [infobulle, page, icône, suffixe des id, libellé initial] ; l'ordre fixe le rang utilisé par majLigne
 BoiteComptePlus.LIGNES = [
-    ["Aller sur Reine", "Reine.php", "o_mini_icone_ponte", "Unite", ""],
-    ["Aller sur Construction", "construction.php", "o_mini_icone_construction", "Construction", "Aucune construction"],
-    ["Aller sur Laboratoire", "laboratoire.php", "o_mini_icone_recherche", "Recherche", "Aucune recherche"],
-    ["Aller sur Ressource", "Ressources.php", "o_mini_icone_chasse", "Chasse", ""],
-    ["Aller sur Armée", "Armee.php", "o_mini_icone_attaque", "Attaque", ""],
-    ["Aller sur Convoi", "commerce.php", "o_mini_icone_convoi", "Convoi", ""]
+    ["Aller sur Reine", "Reine.php", "mini_icone_ponte", "Unite", ""],
+    ["Aller sur Construction", "construction.php", "mini_icone_construction", "Construction", "Aucune construction"],
+    ["Aller sur Laboratoire", "laboratoire.php", "mini_icone_recherche", "Recherche", "Aucune recherche"],
+    ["Aller sur Ressource", "Ressources.php", "mini_icone_chasse", "Chasse", ""],
+    ["Aller sur Armée", "Armee.php", "mini_icone_attaque", "Attaque", ""],
+    ["Aller sur Convoi", "commerce.php", "mini_icone_convoi", "Convoi", ""]
 ];
+// icônes de portée des membres : celles de la page des membres de l'alliance du jeu
+BoiteComptePlus.IMG_ATTAQUABLE = "<img src='images/icone/icone_degat_attaque.gif' class='o_membreIcone' alt='Attaquable' title='Attaquable : à votre portée' width='14' height='14'/>";
+BoiteComptePlus.IMG_MENACE = "<img src='images/icone/icone_degat_defense.gif' class='o_membreIcone' alt='Peut vous attaquer' title='Peut vous attaquer : vous êtes à sa portée' width='14' height='14'/>";
 // bordure des membres selon leur état
 BoiteComptePlus.CLASSES_ETAT = {"Actif" : "o_etatActif", "Inactif depuis 3 jours" : "o_etatInactif3", "Inactif depuis 10 jours" : "o_etatInactif10", "Vacances" : "o_etatVacances", "Bannie" : "o_etatBannie"};
 // accesseurs publics : boiteComptePlus.attaque, .startAttaque… lisent et écrivent _attaque, _startAttaque…
