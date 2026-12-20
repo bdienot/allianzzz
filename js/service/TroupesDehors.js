@@ -41,6 +41,11 @@ const DUREE_VIE_ENVOI = 3600;
 const DELAI_ANTERIORITE_TROUPES = 60;
 // une ligne qui disparaît plus de ce délai (s) avant son retour a été annulée
 const DELAI_ANNULATION_TROUPES = 120;
+// un même envoi vu par la page et par le service d'arrière-plan à moins de ce délai (s) n'est compté qu'une fois
+const DELAI_DOUBLON_TROUPES = 30;
+// envois relevés par background.js (chrome.storage.local), et moment (ms) du dernier repris sur ce serveur
+const CLE_ENVOIS_TROUPES = "allianzzz_envois";
+const CLE_ENVOIS_REPRIS = "allianzzz_envoisRepris";
 
 class TroupesDehors
 {
@@ -78,21 +83,30 @@ class TroupesDehors
     {
         const retenues = {}, terrain = parseInt(infos.terrain), lieu = parseInt(infos.lieu);
         if(terrain > 0) retenues.terrain = terrain;
-        if(infos.cible) retenues.cible = String(infos.cible).trim();
+        // la ligne du jeu écrit « Pseudo(TAG) » : seul le pseudo est gardé
+        if(infos.cible) retenues.cible = TroupesDehors.pseudoCible(infos.cible);
         if(lieu >= 1 && lieu <= 3) retenues.lieu = lieu;
         return retenues;
     }
     /**
-    * Une ligne du jeu peut-elle être celle d'un envoi ? Même surface pour une chasse, même cible pour une attaque
-    * (quand l'envoi et la ligne les donnent).
+    * Une ligne du jeu peut-elle être celle d'un envoi ? Même surface pour une chasse, même cible pour une attaque,
+    * alliance de la ligne mise à part (quand l'envoi et la ligne les donnent).
     *
     * @private
     */
     static _compatible(envoi, ligne)
     {
         if(envoi.terrain && ligne.terrain && Number(envoi.terrain) !== Number(ligne.terrain)) return false;
-        if(envoi.cible && ligne.cible && envoi.cible.toLowerCase() !== String(ligne.cible).trim().toLowerCase()) return false;
+        const pseudo = (cible) => TroupesDehors.pseudoCible(cible).toLowerCase();
+        if(envoi.cible && ligne.cible && pseudo(envoi.cible) !== pseudo(ligne.cible)) return false;
         return true;
+    }
+    /**
+    * Pseudo d'une cible, sans l'alliance que la ligne du jeu y ajoute : « Pseudo(TAG) » → « Pseudo ».
+    */
+    static pseudoCible(cible)
+    {
+        return String(cible == null ? "" : cible).trim().replace(/\s*\([^()]*\)$/, "").trim();
     }
     static sauvegarder(liste)
     {
@@ -105,22 +119,55 @@ class TroupesDehors
     * @param {String} type "chasse" ou "attaque"
     * @param {Array} unite nombre par unité, ordre d'Armee.unite
     * @param {Object} infos {terrain} pour une chasse, {cible, lieu} pour une attaque
+    * @param {Number} lancee moment (ms) de l'envoi
+    * @return {Boolean} enregistré (false : composition vide, ou envoi déjà connu)
     */
-    static enregistrer(type, unite, infos = {})
+    static enregistrer(type, unite, infos = {}, lancee = Date.now())
     {
-        if(!Array.isArray(unite) || !unite.some((nb) => nb > 0)) return;
-        const liste = TroupesDehors.charger();
-        liste.push({type, id : null, unite : unite.map((nb) => parseInt(nb) || 0), lancee : Date.now(), retour : null, vu : null, ...TroupesDehors._infos(infos)});
+        if(!Array.isArray(unite) || !unite.some((nb) => nb > 0)) return false;
+        const liste = TroupesDehors.charger(), envoi = {type, id : null, unite : unite.map((nb) => parseInt(nb) || 0), lancee, retour : null, vu : null, ...TroupesDehors._infos(infos)};
+        // le même envoi vu deux fois (formulaire de la page et service d'arrière-plan) n'est gardé qu'une fois
+        const identique = (t) => t.type === type && Array.isArray(t.unite) && t.unite.join() === envoi.unite.join()
+            && Math.abs((t.lancee || 0) - lancee) < DELAI_DOUBLON_TROUPES * 1000
+            && String(t.cible || "").toLowerCase() === String(envoi.cible || "").toLowerCase() && (t.terrain || 0) === (envoi.terrain || 0);
+        if(liste.some(identique)) return false;
+        liste.push(envoi);
         TroupesDehors.sauvegarder(liste);
         try{ sessionStorage.removeItem(CLE_PAGES_TROUPES); }catch(e){}
+        return true;
+    }
+    /**
+    * Reprend les envois relevés par le service d'arrière-plan (background.js) pour ce serveur et pas encore
+    * repris : composition des chasses et attaques parties d'une page qui a changé aussitôt, ou d'un autre outil.
+    *
+    * @return {Promise<Integer>} nombre d'envois enregistrés
+    */
+    static async reprendreEnvois()
+    {
+        if(typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return 0;
+        let envois = [];
+        try{ envois = (await chrome.storage.local.get(CLE_ENVOIS_TROUPES))[CLE_ENVOIS_TROUPES] || []; }catch(e){ return 0; }
+        let repris = 0;
+        try{ repris = parseInt(localStorage.getItem(CLE_ENVOIS_REPRIS)) || 0; }catch(e){}
+        let n = 0, dernier = repris;
+        envois.filter((e) => e && e.hote === location.host && e.lancee > repris && (e.type === "chasse" || e.type === "attaque"))
+            .sort((a, b) => a.lancee - b.lancee)
+            .forEach((e) => {
+                dernier = Math.max(dernier, e.lancee);
+                const unite = TroupesDehors.uniteChamps((champ) => e.unites ? e.unites[champ] : undefined),
+                    infos = e.type === "chasse" ? {terrain : numeral(e.terrain).value()} : {cible : e.cible, lieu : e.lieu};
+                if(TroupesDehors.enregistrer(e.type, unite, infos, e.lancee)) n++;
+            });
+        try{ localStorage.setItem(CLE_ENVOIS_REPRIS, String(dernier)); }catch(e){}
+        return n;
     }
     static enregistrerChasse(unite, terrain = 0)
     {
-        TroupesDehors.enregistrer("chasse", unite, {terrain});
+        return TroupesDehors.enregistrer("chasse", unite, {terrain});
     }
     static enregistrerAttaque(unite, cible = "", lieu = 0)
     {
-        TroupesDehors.enregistrer("attaque", unite, {cible, lieu});
+        return TroupesDehors.enregistrer("attaque", unite, {cible, lieu});
     }
     /**
     * Met le registre en phase avec les lignes du jeu d'un type (toutes celles en cours) :
@@ -158,6 +205,14 @@ class TroupesDehors
         // sorties que le jeu liste sans envoi connu (lancées ailleurs) : gardées sans composition
         libres.filter((l) => !liste.some((t) => t.type === type && String(t.id) === String(l.id)))
             .forEach((l) => liste.push({type, id : l.id, unite : null, lancee : instant, retour : l.retour, vu : instant, ...TroupesDehors._infos(l)}));
+        // composition affichée par le jeu : elle fait foi (sorties lancées ailleurs comprises)
+        liste.forEach((t) => {
+            const ligne = t.type === type && t.id ? lignes.find((l) => String(l.id) === String(t.id)) : null;
+            if(ligne && Array.isArray(ligne.unite) && ligne.unite.some((nb) => nb > 0)){
+                t.unite = Array.from({length : NB_UNITES}, (v, i) => parseInt(ligne.unite[i]) || 0);
+                delete t.saisie;
+            }
+        });
         const disparues = [];
         liste = liste.filter((t) => {
             if(t.type !== type) return true;
@@ -272,7 +327,9 @@ class TroupesDehors
     *
     * @param {jQuery} racine document (ou fragment) de la page
     * @param {Number} instant moment (ms) de la lecture
-    * @return {Array} [{elt (compteur du jeu), id, secondes, retour (ms), renfort, cible (texte, attaque seulement)}]
+    * @return {Array} [{elt (compteur du jeu), id, secondes, retour (ms), renfort, cible (texte, attaque seulement),
+    *     unite (composition affichée par le jeu, ordre d'Armee.unite ; null si la ligne n'en donne pas),
+    *     lieu (1 terrain de chasse, 2 fourmilière, 3 loge ; 0 si la ligne ne le donne pas)}]
     */
     static lignesAttaques(racine = $(document), instant = Date.now())
     {
@@ -282,18 +339,96 @@ class TroupesDehors
                 id = parseInt(elt.id.split("_")[1]),
                 // attaque normale : la cible est un lien juste avant le compteur
                 renfort = !$(elt).prev().find("a").addBack("a").length;
-            if(!isNaN(secondes) && !isNaN(id)) lignes.push({elt, id, secondes, retour : instant + secondes * 1000, renfort, cible : renfort ? null : $(elt).prev().text()});
+            if(!isNaN(secondes) && !isNaN(id))
+                lignes.push({elt, id, secondes, retour : instant + secondes * 1000, renfort, cible : renfort ? null : $(elt).prev().text(), unite : TroupesDehors.compositionLigne(elt), lieu : TroupesDehors.lieuLigne(elt)});
         });
         return lignes;
     }
     /**
+    * Texte qui suit le compteur d'une sortie dans la page, jusqu'à la sortie suivante. Sur Armee.php, le jeu
+    * y écrit la composition de l'attaque :
+    *   - Vous allez attaquer <span>cible</span> (lieu) dans <span id="attaque_N">…</span><script>reste(…)</script>
+    *   <br><small><em>Troupes en attaques : 1 590 Jeunes Soldates Naines, 305 Soldates Naines.<br>Arrivée …</em></small>
+    * Si une autre extension range chaque ligne dans son propre bloc, on remonte d'un niveau au plus.
+    *
+    * @private
+    * @param {Element} elt compteur du jeu (span#attaque_…)
+    * @return {String}
+    */
+    static texteLigne(elt)
+    {
+        const SORTIE = "span[id^='attaque_'], span[id^='chasse_']",
+            // textes séparés par une espace : deux blocs voisins ne collent pas
+            lire = (noeud) => noeud.nodeType === 3 ? noeud.nodeValue : noeud.nodeType === 1 && !$(noeud).is("script, style") ? [...noeud.childNodes].map(lire).join(" ") : "",
+            suite = (depart) => {
+                let texte = "";
+                for(let noeud = depart.nextSibling, n = 0 ; noeud && n < 30 ; noeud = noeud.nextSibling, n++){
+                    if(noeud.nodeType === 1 && ($(noeud).is(SORTIE) || $(noeud).find(SORTIE).length)) return {texte, borne : true};
+                    texte += " " + lire(noeud);
+                }
+                return {texte, borne : false};
+            };
+        let lu = suite(elt);
+        const parent = elt.parentElement;
+        if(!/Troupes en/i.test(lu.texte) && !lu.borne && parent && !$(parent).is("body, td, center") && $(parent).find(SORTIE).length === 1)
+            lu = {texte : lu.texte + " " + suite(parent).texte};
+        return lu.texte;
+    }
+    /**
+    * Lieu d'une attaque écrit par le jeu juste avant son compteur : « … (Terrain de chasse) dans <compteur> ».
+    *
+    * @param {Element} elt compteur du jeu
+    * @return {Integer} 1 terrain de chasse, 2 fourmilière (dôme), 3 loge impériale ; 0 si absent
+    */
+    static lieuLigne(elt)
+    {
+        let texte = "";
+        // nœuds précédents de la même ligne : jusqu'au saut de ligne ou à la sortie précédente
+        for(let noeud = elt.previousSibling, n = 0 ; noeud && n < 6 ; noeud = noeud.previousSibling, n++){
+            if(noeud.nodeType === 1 && ($(noeud).is("br, hr, span[id^='attaque_'], span[id^='chasse_']") || $(noeud).find("span[id^='attaque_'], span[id^='chasse_']").length)) break;
+            texte = (noeud.nodeType === 3 ? noeud.nodeValue : noeud.nodeType === 1 ? noeud.textContent : "") + " " + texte;
+        }
+        const m = texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/\(\s*(terrain de chasse|fourmiliere|dome|loge imperiale)\s*\)/i);
+        return m ? (/^terrain/i.test(m[1]) ? 1 : /^loge/i.test(m[1]) ? 3 : 2) : 0;
+    }
+    /**
+    * Composition d'une sortie affichée par le jeu après son compteur.
+    *
+    * @param {Element} elt compteur du jeu
+    * @return {Array|null} ordre d'Armee.unite
+    */
+    static compositionLigne(elt)
+    {
+        return TroupesDehors.lireComposition(TroupesDehors.texteLigne(elt));
+    }
+    /**
+    * Composition écrite par le jeu : « Troupes en attaques : 1 590 Jeunes Soldates Naines, 305 Soldates Naines. »
+    * (noms au singulier ou au pluriel, ou abréviations JSN, SN… ; séparateurs : virgule, « et »).
+    *
+    * @param {String} texte
+    * @return {Array|null} nombre par unité, ordre d'Armee.unite ; null si le texte n'en contient pas
+    */
+    static lireComposition(texte)
+    {
+        const m = String(texte || "").match(/Troupes en [^:]{1,20}:\s*([^.\n]+)/i);
+        if(!m) return null;
+        const unite = new Array(NB_UNITES).fill(0);
+        m[1].split(/,|\bet\b/).forEach((morceau) => {
+            const p = morceau.trim().match(/^(\d[\d\s\u00a0\u202f.]*?)\s*([^\d\s].*)$/);
+            if(!p) return;
+            const libelle = p[2].trim(), rac = NOM_RAC_UNITE.indexOf(libelle), indice = (rac > 0 ? rac : indiceNomUnite(libelle)) - 1;
+            if(indice >= 0) unite[indice] += parseInt(p[1].replace(/\D/g, "")) || 0;
+        });
+        return unite.some((nb) => nb > 0) ? unite : null;
+    }
+    /**
     * Attaques en cours et renforts, sous la forme gardée dans le registre et le cache de session.
     *
-    * @return {Array} [{id, retour, renfort, cible}]
+    * @return {Array} [{id, retour, renfort, cible (pseudo seul), unite, lieu}]
     */
     static extraireAttaques(racine = $(document), instant = Date.now())
     {
-        return TroupesDehors.lignesAttaques(racine, instant).map(({id, retour, renfort, cible}) => ({id, retour, renfort, cible : cible ? cible.trim() : null}));
+        return TroupesDehors.lignesAttaques(racine, instant).map(({id, retour, renfort, cible, unite, lieu}) => ({id, retour, renfort, cible : cible ? TroupesDehors.pseudoCible(cible) : null, unite, lieu}));
     }
     /**
     * Indice d'Armee.unite d'un libellé d'unité du jeu (cf. indiceNomUnite) : -1 pour l'ouvrière, -2 si inconnu.
@@ -408,6 +543,7 @@ class TroupesDehors
     */
     static async compter(forcer = false)
     {
+        await TroupesDehors.reprendreEnvois();
         const pages = await TroupesDehors.lirePages(forcer);
         if(pages.armee) TroupesDehors.synchroniserAttaques(pages.armee.attaques, pages.armee.t);
         if(pages.ressources) TroupesDehors.synchroniserChasses(pages.ressources.chasses, pages.ressources.t);
@@ -433,6 +569,20 @@ class TroupesDehors
     */
     static surveiller()
     {
+        // envois relevés par le service d'arrière-plan d'abord, pour que la page les lie à ses lignes
+        TroupesDehors.reprendreEnvois().then(() => TroupesDehors.synchroniserPage(), () => TroupesDehors.synchroniserPage());
+        // envoi fait par requête depuis cette page (outil tiers) : repris dès que le service l'a noté
+        if(typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged)
+            chrome.storage.onChanged.addListener((changements, zone) => {
+                if(zone === "local" && changements[CLE_ENVOIS_TROUPES]) TroupesDehors.reprendreEnvois();
+            });
+        TroupesDehors.suivreFormulaires();
+    }
+    /**
+    * Synchronise le registre avec la liste de la page affichée (Armee.php, Ressources.php, AcquerirTerrain.php).
+    */
+    static synchroniserPage()
+    {
         const t = Date.now();
         let cache = null;
         try{ cache = JSON.parse(sessionStorage.getItem(CLE_PAGES_TROUPES)) || {}; }catch(e){ cache = {}; }
@@ -449,12 +599,13 @@ class TroupesDehors
             cache.ressources = {t, chasses};
             TroupesDehors.memoriserPages(cache);
         }
-        // chasse envoyée en arrière-plan (lanceur tiers) : composition lue dans la requête par background.js
-        if(typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage)
-            chrome.runtime.onMessage.addListener((message) => {
-                if(!message || message.type !== "o_chasseEnvoyee" || !message.unites) return;
-                TroupesDehors.enregistrerChasse(TroupesDehors.uniteChamps((champ) => message.unites[champ]), numeral(message.terrain).value());
-            });
+    }
+    /**
+    * Mémorise les envois faits avec les formulaires du jeu (en plus du service d'arrière-plan, qui ne voit pas
+    * la composition d'une chasse sans champs d'unités).
+    */
+    static suivreFormulaires()
+    {
         // formulaire d'attaque du jeu : les unités saisies partent telles quelles (le formulaire de chasse porte le même id)
         $(document).on("submit.o_troupesDehors", "#formulaireChoixArmee", (e) => {
             const formulaire = $(e.currentTarget), unite = TroupesDehors.uniteFormulaire(formulaire);

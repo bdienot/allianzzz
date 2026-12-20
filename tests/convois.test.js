@@ -33,6 +33,9 @@ const sections = F.lireSections(U.parseHtml(dump.page));
 verifier("page du forum : 23 sections lues, dont Convois (673)", sections.length === 23 && sections.some((s) => s.id === "673" && s.nom === "Convois"), JSON.stringify(sections.slice(0, 3)));
 verifier("pas encore de section « Convois Allianzzz »", F.idSection(sections) === null);
 verifier("deux sections du même nom : la plus ancienne", F.idSection([{id : "900", nom : "Convois Allianzzz"}, {id : "12", nom : "Convois Allianzzz"}, {id : "5", nom : "Convois"}]) === "12");
+// forum de s4 (déc. 2026) : section d'une version précédente (« Alianzzz ») avec les demandes, et section vide créée ensuite
+verifier("ancien nom « Convois Alianzzz » reconnu : la plus ancienne section, celle des demandes", F.idSection([{id : "52473", nom : "Général"}, {id : "52474", nom : "Convois Alianzzz"}, {id : "52477", nom : "Convois Allianzzz"}]) === "52474");
+verifier("ancien nom seul : reconnu", F.idSection([{id : "52474", nom : "Convois Alianzzz"}]) === "52474" && F.estSection("Convois Alianzzz") && !F.estSection("Convois"));
 const brut673 = dump.sections.find((s) => s.id === "673").brut;
 const liste = F.lireListe(FA.contenuReponse(docXml(brut673)));
 verifier("section Convois : 7 sujets", liste.length === 7, liste.length);
@@ -186,10 +189,31 @@ const decoder = (o) => {
     reponses = 10; appels = [];
     await fc.demandes();
     verifier("sujet changé (nouvelle réponse) : relu", appels.join() === "S950,T500", appels.join());
+    // id retenu revérifié une fois par session : une section plus ancienne retrouvée remplace la récente
+    w.sessionStorage.removeItem(F.CLE_VERIFIEE); w.localStorage.setItem(F.CLE_SECTION, "960"); appels = [];
+    demandes = await fc.demandes();
+    verifier("nouvelle session : id retenu revérifié dans la liste des sections, la bonne retenue", appels.slice(0, 2).join() === "GET,S950" && w.localStorage.getItem(F.CLE_SECTION) === "950" && demandes.length === 1, appels.join());
+    appels = [];
+    await fc.demandes();
+    verifier("même session : pas de nouvelle vérification", appels[0] === "S950", appels.join());
     // section retenue disparue : nouvelle recherche
     w.localStorage.setItem(F.CLE_SECTION, "673"); appels = [];
     demandes = await fc.demandes();
     verifier("section retenue qui n'est pas la bonne : recherchée à nouveau", appels.slice(0, 3).join() === "S673,GET,S950" && w.localStorage.getItem(F.CLE_SECTION) === "950" && demandes.length === 1, appels.join());
+    // page du forum sans la liste des sections (s4, déc. 2026 : le jeu la charge ensuite par callGetForum(), sans argument)
+    const pageSansListe = pageForum;
+    pageForum = "<html><body><div id='alliance'></div><script>callGetForum();</script></body></html>";
+    w.sessionStorage.removeItem(F.CLE_VERIFIEE); w.localStorage.setItem(F.CLE_SECTION, "950"); appels = [];
+    demandes = await fc.demandes();
+    verifier("liste des sections absente de la page : demandée au forum sans argument", appels.slice(0, 3).join() === "GET,Sundefined,S950" && w.localStorage.getItem(F.CLE_SECTION) === "950" && demandes.length === 1, appels.join());
+    // forum qui ne renvoie aucune section : l'id retenu n'est pas oublié
+    const consulter = faux.consulterSection;
+    faux.consulterSection = (id) => id === undefined ? (appels.push("S?"), Promise.resolve(docXml(xml("")))) : consulter(id);
+    w.sessionStorage.removeItem(F.CLE_VERIFIEE); appels = [];
+    demandes = await fc.demandes();
+    verifier("aucune section lue : section retenue gardée et lue", w.localStorage.getItem(F.CLE_SECTION) === "950" && demandes.length === 1 && appels.includes("S950"), appels.join());
+    faux.consulterSection = consulter;
+    pageForum = pageSansListe;
     // aucune section
     pageForum = "<html><body><div id='alliance'><span class='forum673 categorie_forum'>Convois</span></div></body></html>";
     w.localStorage.clear(); appels = [];

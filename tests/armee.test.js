@@ -81,6 +81,28 @@ const CLE = "chrome:allianzzz_armee_S4";
     TD.synchroniserAttaques([{id : 900, retour : Date.now() + 4e6, renfort : false, cible : "Autre"}, {id : 901, retour : Date.now() + 5e6, renfort : false, cible : " Lareine "}], Date.now() + 20);
     s = TD.sorties();
     verifier("attaque liée par la cible, lieu gardé ; l'autre attaque inconnue", s.find((x) => x.id == 901).unite[1] == 40 && s.find((x) => x.id == 901).lieu == 3 && s.find((x) => x.id == 900).unite === null && s.find((x) => x.id == 900).cible == "Autre", JSON.stringify(s.filter((x) => x.type == "attaque")));
+    // composition affichée par le jeu après chaque attaque (balisage relevé sur Armee.php, s5, déc. 2026)
+    const lc = (texte) => { const u = TD.lireComposition(texte); return u ? u.join(",") : null; };
+    verifier("composition lue : noms au pluriel", lc("Troupes en attaques : 1 590 Jeunes Soldates Naines, 305 Soldates Naines. Arrivée demain à 04h57") === unite(1590, 305).join(","), lc("Troupes en attaques : 1 590 Jeunes Soldates Naines, 305 Soldates Naines."));
+    verifier("composition lue : singulier, élites, « et », abréviations", lc("Troupes en attaque : 1 Tank d’Élite, 12\u00a0000 Tanks et 3 SE.") === Object.assign(new Array(14).fill(0), {9 : 3, 10 : 12000, 11 : 1}).join(","), lc("Troupes en attaque : 1 Tank d’Élite, 12\u00a0000 Tanks et 3 SE."));
+    verifier("pas de composition sans « Troupes en … : »", lc("- Vous allez attaquer Bob (Terrain de chasse) dans 16 heures 12 minutes") === null);
+    const ligneAttaque = (html) => { const d = w.document.createElement("div"); d.innerHTML = html; return TD.lignesAttaques(w.$(d), 1000); };
+    const ligneJeu = (id, cible, compo, secondes, lieu = "Terrain de chasse") => `- Vous allez attaquer <span class="gras"><a href="#">${cible}</a>(<a href="#">TAG</a>)</span> (${lieu}) dans <span id="attaque_${id}" class="gras">16 heures</span><script>reste(${secondes}, "attaque_${id}")</script><br><small><em>Troupes en attaques : ${compo}.<br>Arrivée demain à 04h57</em></small><br><br>`;
+    // page du jeu : les lignes se suivent dans un même bloc
+    let la = ligneAttaque(`<center>${ligneJeu(77, "Alice", "1 590 Jeunes Soldates Naines, 305 Soldates Naines", 58350)}${ligneJeu(78, "Bob", "7 Soldates", 3600, "Loge Impériale")}</center>`);
+    verifier("Armee.php : composition de chaque attaque, lignes à la suite", la.length === 2 && la[0].unite && la[0].unite.join(",") === unite(1590, 305).join(",") && la[1].unite && la[1].unite[4] === 7 && la[1].unite.reduce((a, b) => a + b) === 7 && la[0].cible === "Alice(TAG)", JSON.stringify(la.map((l) => [l.cible, l.unite])));
+    verifier("Armee.php : lieu de chaque attaque lu dans sa ligne", la[0].lieu === 1 && la[1].lieu === 3, JSON.stringify(la.map((l) => l.lieu)));
+    // même page avec une autre extension (Optizzz) qui range chaque ligne dans un bloc et ajoute l'heure de fin
+    la = ligneAttaque(`<center><div class="optizzz-attacks-game">${ligneJeu(79, "Alice", "1 590 Jeunes Soldates Naines, 305 Soldates Naines", 58350).replace("</span><script>", "</span><span class=\"optizzz-end-time\">· fin demain 4 h 57</span><script>")}</div><div class="optizzz-attacks-game">${ligneJeu(80, "Bob", "20 Concierges", 7200, "Fourmilière")}</div></center>`);
+    verifier("Armee.php avec Optizzz : composition de chaque attaque", la.length === 2 && la[0].unite.join(",") === unite(1590, 305).join(",") && la[1].unite[5] === 20 && la[1].unite[3] === 0 && la[0].lieu === 1 && la[1].lieu === 2, JSON.stringify(la.map((l) => [l.lieu, l.unite])));
+    la = ligneAttaque(`<p>- Vous allez attaquer <a href="#">Bob</a><span id="attaque_82">1H</span><script>reste(3600, "attaque_82")</script></p>`);
+    verifier("ligne sans composition ni lieu : unite null, lieu 0", la.length === 1 && la[0].unite === null && la[0].lieu === 0 && la[0].cible === "Bob");
+    verifier("cible enregistrée sans l'alliance de la ligne du jeu", TD.pseudoCible(" oOTristanOo(GDD) ") === "oOTristanOo" && TD.pseudoCible("Bob") === "Bob");
+    // la composition du jeu complète une attaque lancée ailleurs et corrige celle d'un envoi
+    TD.synchroniserAttaques([{id : 900, retour : Date.now() + 4e6, renfort : false, cible : "Autre(GDD)", unite : unite(1590, 305), lieu : 2}, {id : 901, retour : Date.now() + 5e6, renfort : false, cible : "Lareine", unite : unite(0, 41)}], Date.now() + 25);
+    s = TD.sorties();
+    verifier("composition du jeu : attaque lancée ailleurs complétée, envoi corrigé", s.find((x) => x.id == 900).unite[0] === 1590 && s.find((x) => x.id == 900).unite[1] === 305 && s.find((x) => x.id == 901).unite[1] === 41 && s.find((x) => x.id == 901).lieu == 3, JSON.stringify(s.filter((x) => x.type == "attaque")));
+    verifier("lieu et cible du jeu : gardés pour l'attaque lancée ailleurs, celui de l'envoi conservé", s.find((x) => x.id == 900).lieu === 2 && s.find((x) => x.id == 900).cible === "Autre" && s.find((x) => x.id == 901).lieu === 3, JSON.stringify(s.filter((x) => x.type == "attaque")));
     verifier("saisie d'une composition inconnue", TD.completer("chasse", chasses[0].id, unite(250000)) && TD.total("chasse")[0] == 256000 && TD.sorties().find((x) => x.id == chasses[0].id).saisie === true);
     verifier("saisie vide refusée", !TD.completer("chasse", chasses[1].id, unite(0)));
 
@@ -180,7 +202,8 @@ const CLE = "chrome:allianzzz_armee_S4";
 
     /* ---------- 7. formulaires du jeu ---------- */
     const F = contexte(lirePage("AcquerirTerrain.php.html"), "https://s4.fourmizzz.fr/AcquerirTerrain.php"), fw = F.w;
-    fw.TroupesDehors.surveiller();
+    // la liste de la page est lue après la reprise (asynchrone) des envois du service d'arrière-plan
+    fw.TroupesDehors.surveiller(); await pause(10);
     fw.$("#AcquerirTerrain").val("1"); fw.$("#unite1").val("1 000"); fw.$("#unite2").val("0");
     fw.$("#formulaireChoixArmee").on("submit", (e) => e.preventDefault()).trigger("submit");
     let reg = fw.TroupesDehors.charger(), envoi = reg.filter((t) => !t.id);
@@ -199,7 +222,7 @@ const CLE = "chrome:allianzzz_armee_S4";
     // ce que le formulaire enregistre à l'envoi, juste avant que le jeu ne réponde
     hw.TroupesDehors.enregistrerChasse(unite(10), 1);
     await pause(5);
-    hw.TroupesDehors.surveiller();
+    hw.TroupesDehors.surveiller(); await pause(10);
     const sr = hw.TroupesDehors.sorties(), mini = sr.find((x) => x.id == 5571819);
     verifier("réponse réelle du jeu : la chasse de 1 cm² est liée à son id dès la page de réponse", mini && mini.unite && mini.unite[0] == 10 && mini.terrain == 1 && sr.length == 4 && sr.filter((x) => !x.unite).length == 3, JSON.stringify(sr));
     verifier("réponse réelle : le lanceur reconnaît « La chasse est lancée. »", reel("reponse.html").indexOf("La chasse est lancée.") > -1);

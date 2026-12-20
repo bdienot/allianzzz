@@ -64,6 +64,10 @@ class PageArmee
                 note = inconnues ? `<p class="o_ar_note">${inconnues > 1 ? inconnues + " sorties ont été lancées" : "Une sortie a été lancée"} sans l'extension ou depuis un autre navigateur : sa composition est inconnue et ne compte pas dans les totaux tant qu'elle n'est pas saisie.</p>` : "";
             table.after(`<div id="o_ar_bloc" class="simulateur o_ar_ajout o_ar_bloc"><h3>Sorties en cours</h3>${VueArmee.sorties(compte.sorties)}${resume}${note}
                 <p class="o_ar_pied"><a href="fourmiliere.php#armee">Synthèse et historique de l'armée</a> · <button type="button" id="o_ar_actualiser" class="o_button">Actualiser</button></p></div>`);
+            // même largeur que le tableau de la garnison (qui prend celle de son contenu), centré comme lui
+            const caler = () => $("#o_ar_bloc").css({boxSizing : "border-box", width : table.outerWidth() + "px", marginLeft : "auto", marginRight : "auto"});
+            caler();
+            $(window).off("resize.o_ar").on("resize.o_ar", caler);
             VueArmee.animer($("#o_ar_bloc"), () => this.afficherArmeeComplete());
             $("#o_ar_actualiser").click(() => this.afficherArmeeComplete(true));
         }).catch((erreur) => console.warn("Allianzzz : armée complète non affichée", erreur));

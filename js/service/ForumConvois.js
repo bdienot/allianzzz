@@ -42,13 +42,21 @@ class ForumConvois
         return sections;
     }
     /**
-    * Id de la section des convois parmi des sections, la plus ancienne (plus petit id) si plusieurs portent son nom.
+    * Une section porte-t-elle le nom de la section des convois (nom actuel ou nom d'une version précédente) ?
+    */
+    static estSection(nom)
+    {
+        return nom === ForumConvois.NOM_SECTION || ForumConvois.ANCIENS_NOMS.includes(nom);
+    }
+    /**
+    * Id de la section des convois parmi des sections, la plus ancienne (plus petit id) si plusieurs portent son nom
+    * ou un ancien nom : c'est celle où les demandes ont commencé, que tous les membres retrouvent.
     *
     * @return {String|null}
     */
     static idSection(sections)
     {
-        const ids = sections.filter((s) => s.nom === ForumConvois.NOM_SECTION).map((s) => Number(s.id)).sort((a, b) => a - b);
+        const ids = sections.filter((s) => ForumConvois.estSection(s.nom)).map((s) => Number(s.id)).sort((a, b) => a - b);
         return ids.length ? String(ids[0]) : null;
     }
     /**
@@ -156,15 +164,22 @@ class ForumConvois
     async section(chercher = false)
     {
         const retenu = localStorage.getItem(ForumConvois.CLE_SECTION);
-        if(retenu && !chercher) return retenu;
+        // l'id retenu est revérifié une fois par session : une section plus ancienne a pu être retrouvée
+        let verifiee = false;
+        try{ verifiee = sessionStorage.getItem(ForumConvois.CLE_VERIFIEE) === "1"; }catch(e){}
+        if(retenu && !chercher && verifiee) return retenu;
         const page = await $.ajax({url : location.origin + "/alliance.php?forum_menu"});
         let sections = ForumConvois.lireSections(Dom.parseHtml(page));
         if(!sections.length){
-            // liste des sections chargée par le forum après la page : on la demande avec une section citée dans la page
+            // liste des sections chargée par le forum après la page, comme le fait le jeu : callGetForum(), avec la
+            // section citée dans la page s'il y en a une, sans argument sinon
             const autre = (String(page).match(/callGetForum\('?(\d+)/) || [])[1];
-            if(autre) sections = ForumConvois.lireSections(ForumAlliance.contenuReponse(await this._client.consulterSection(autre)));
+            sections = ForumConvois.lireSections(ForumAlliance.contenuReponse(await this._client.consulterSection(autre)));
         }
+        // aucune section lue (forum injoignable, page inattendue) : rien n'est conclu, l'id retenu reste
+        if(!sections.length) return chercher ? null : retenu;
         const id = ForumConvois.idSection(sections);
+        try{ sessionStorage.setItem(ForumConvois.CLE_VERIFIEE, "1"); }catch(e){}
         if(id) ForumConvois.memoriserSection(id);
         else localStorage.removeItem(ForumConvois.CLE_SECTION);
         return id;
@@ -210,7 +225,7 @@ class ForumConvois
     {
         const racine = ForumAlliance.contenuReponse(await this._client.consulterSection(id)),
             active = racine.find(`span.forum${id}`).first().text().replace(/\s+/g, " ").trim();
-        if(ForumAlliance.accesRefuse(racine) || active !== ForumConvois.NOM_SECTION) return null;
+        if(ForumAlliance.accesRefuse(racine) || !ForumConvois.estSection(active)) return null;
         return ForumConvois.lireListe(racine);
     }
     /* ------------------------------------------------------------------ */
@@ -270,6 +285,10 @@ class ForumConvois
     }
 }
 ForumConvois.NOM_SECTION = "Convois Allianzzz";
+// noms donnés à la section par des versions précédentes de l'extension
+ForumConvois.ANCIENS_NOMS = ["Convois Alianzzz"];
+// sessionStorage : id retenu déjà revérifié pendant cette session
+ForumConvois.CLE_VERIFIEE = "allianzzz_convoisSectionVerifiee";
 ForumConvois.CLE_SECTION = "allianzzz_convoisSection";
 ForumConvois.CLE_SUJETS = "allianzzz_convoisSujets";
 ForumConvois.CLE_CREATION = "allianzzz_convoisCreationTentee";

@@ -20,7 +20,7 @@ L'extension n'agit que sur les pages `https://*.fourmizzz.fr`. Ses permissions :
 | Permission | Usage |
 |---|---|
 | `storage`, `unlimitedStorage` | conserver l'historique TDC et l'historique de l'armée sans limite de taille |
-| `webRequest` | lire la composition des chasses envoyées en arrière-plan par un outil tiers (requêtes vers `AcquerirTerrain.php` seulement, observées sans être bloquées ni modifiées) |
+| `webRequest` | retenir la composition des chasses et des attaques envoyées, par le formulaire du jeu ou par un outil tiers (requêtes vers `AcquerirTerrain.php` et `ennemie.php` seulement, observées sans être bloquées ni modifiées) |
 
 Chrome n'affiche aucun avertissement pour ces permissions.
 
@@ -64,7 +64,8 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
 - **Historique TDC** : lecture des rapports de la messagerie (attaques, invasions, butins, chasses, rébellions),
   graphique d'évolution, statistiques et filtres ; historique conservé sans limite, uniquement sur votre ordinateur.
 - **Armée** : colonnes « En chasse », « En attaque » et « Total » ajoutées au tableau du jeu, et sorties en cours
-  sous le tableau.
+  sous le tableau. La composition et le lieu de chaque sortie sont retenus à l'envoi (formulaire du jeu ou outil
+  tiers) ; pour une attaque, ils sont aussi lus dans la ligne que le jeu affiche, même lancée depuis un autre appareil.
 
 ### Vos données et le jeu ###
 - **Rien ne quitte votre navigateur**, sauf les demandes de convois, écrites sur le forum de votre alliance.
