@@ -24,5 +24,12 @@ verifier("entête illisible : repli sur le terrain du profil", w.Alliance.monTer
 w.eval("monProfil.terrain = -1;");
 verifier("aucun terrain connu : 0, aucune icône", w.Alliance.monTerrain() === 0 && !w.Alliance.analyserMembres(table).Proche.defense);
 
+/* ---------- membre colonisé : icône « Colonisé » dans sa propre cellule, après celle de l'état (s5, déc. 2026) ---------- */
+w.eval("monProfil.terrain = 1000000;");
+const colo = w.Alliance.analyserMembres(w.$(`<div><table id="tabMembresAlliance"><tr><th>Pseudo</th><th>Terrain</th><th>Etat</th><th></th></tr>
+    <tr><td><a href="Membre.php?Pseudo=Dragonox">Dragonox</a></td><td>581 735</td><td><img src="/images/icone/1rondvert.gif" title="Actif cette semaine"></td><td><img src="images/attention.gif" title="Colonisé"></td></tr>
+    <tr><td><a href="Membre.php?Pseudo=Libre">Libre</a></td><td>500 000</td><td><img src="/images/icone/1rondvert.gif" title="Actif cette semaine"></td><td></td></tr></table></div>`));
+verifier("membre colonisé repéré, son état gardé ; les autres non colonisés", colo.Dragonox && colo.Dragonox.colo === true && colo.Dragonox.etat === "Actif" && colo.Libre && colo.Libre.colo === false && colo.Libre.etat === "Actif", JSON.stringify(colo));
+
 console.log(`\n${ok} OK, ${ko} KO`);
 process.exit(ko ? 1 : 0);

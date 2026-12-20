@@ -40,5 +40,6 @@ chk('élément suivant à plus d\'une heure : temps affiché fixe, ancien compte
 clearInterval(w.Temps._intervalleComptes);
 // icônes reprises du jeu (relevées sur s5, déc. 2026) : boîte Compte+ (classes mini_icone_* de design7.css) et page des membres
 chk('boîte recréée : les six icônes de la boîte Compte+ du jeu', B.LIGNES.map((l)=>l[2]).join()==='mini_icone_ponte,mini_icone_construction,mini_icone_recherche,mini_icone_chasse,mini_icone_attaque,mini_icone_convoi');
+chk('membres : icône « Colonisé » de la page des membres du jeu', B.IMG_COLONISE.includes('images/attention.gif') && B.IMG_COLONISE.includes('Colonisé'));
 chk('membres : icônes de portée de la page des membres du jeu', B.IMG_ATTAQUABLE.includes('images/icone/icone_degat_attaque.gif') && B.IMG_MENACE.includes('images/icone/icone_degat_defense.gif'));
 console.log(`\n${ok} OK, ${ko} KO`);

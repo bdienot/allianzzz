@@ -358,7 +358,7 @@ class BoiteComptePlus
             html += `
                 <button title="${Texte.echapper(pseudo)}" data-o-href="Membre.php?Pseudo=${encodeURIComponent(pseudo)}" class="${classes}">
                     <span class="o_membrePseudo">
-                        ${membre.colo ? "<span class='o_membreColo' title='Colonisé'></span> " : ""}${Texte.echapper(pseudo.toUpperCase())}
+                        ${membre.colo ? BoiteComptePlus.IMG_COLONISE : ""}${Texte.echapper(pseudo.toUpperCase())}
                         <span class="o_membreTechno">
                             [T:${Texte.echapper(Texte.texteDe(membre.technologie) || "?")} | F:${Texte.echapper(Texte.texteDe(membre.fourmiliere) || "?")}]
                         </span>
@@ -390,6 +390,8 @@ BoiteComptePlus.LIGNES = [
 ];
 // icônes de portée des membres : celles de la page des membres de l'alliance du jeu
 BoiteComptePlus.IMG_ATTAQUABLE = "<img src='images/icone/icone_degat_attaque.gif' class='o_membreIcone' alt='Attaquable' title='Attaquable : à votre portée' width='14' height='14'/>";
+// membre colonisé : icône d'alerte de la page des membres du jeu
+BoiteComptePlus.IMG_COLONISE = "<img src='images/attention.gif' class='o_membreColo' alt='Colonisé' title='Colonisé' width='12' height='12'/>";
 BoiteComptePlus.IMG_MENACE = "<img src='images/icone/icone_degat_defense.gif' class='o_membreIcone' alt='Peut vous attaquer' title='Peut vous attaquer : vous êtes à sa portée' width='14' height='14'/>";
 // bordure des membres selon leur état
 BoiteComptePlus.CLASSES_ETAT = {"Actif" : "o_etatActif", "Inactif depuis 3 jours" : "o_etatInactif3", "Inactif depuis 10 jours" : "o_etatInactif10", "Vacances" : "o_etatVacances", "Bannie" : "o_etatBannie"};

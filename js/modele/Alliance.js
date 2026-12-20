@@ -58,7 +58,7 @@ class Alliance
                 rang: joueur.grade || "",
                 terrain: joueur.field,
                 etat: joueur.isBanned ? "Bannie" : (joueur.onHoliday ? "Vacances" : ""),
-                colo: joueur.masterPlayerId ? "<span title='Colonisé'>⛓</span> " : "",
+                colo: !!joueur.masterPlayerId,
                 technologie: joueur.technologyScore,
                 fourmiliere: joueur.buildingScore,
                 defense: false,
@@ -140,15 +140,15 @@ class Alliance
 
         trElements.each(function(rowIndex, row) {
             const arrayItem = {};
-            arrayItem.colo = "";
+            arrayItem.colo = false;
 
             $('td', $(row)).each(function(index, item) {
                 const cont = $(item).html();
                 const text = $(item).text();
 
-                if (cont.match(/Colonisé/)) {
-                    arrayItem.colo = cont;
-                } else if (cont.match(/Actif/)) {
+                // l'icône « Colonisé » peut partager la cellule de l'état : les deux sont lus
+                if (cont.match(/Colonisé/)) arrayItem.colo = true;
+                if (cont.match(/Actif/)) {
                     arrayItem.etat = "Actif";
                 } else if (cont.match(/Inactif depuis 3 jours/)) {
                     arrayItem.etat = "Inactif depuis 3 jours";

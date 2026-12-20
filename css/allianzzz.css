@@ -253,7 +253,7 @@
 .o_membres {width:95%;padding:5px;}
 .o_membresTitre {width:100%;background-color:rgb(54, 52, 52);color:white;height:24px;margin-top:7px;cursor:pointer;border-radius:4px;}
 .o_membresListe {max-height:200px;overflow-y:auto;border-radius:4px;padding:3px;}
-.o_membre {border-radius:6px;border:0px solid black;border-left:solid 6px #666;font-size:10px;text-align:left;width:95%;cursor:pointer;margin-bottom:2px;}
+.o_membre {position:relative;border-radius:6px;border:0px solid black;border-left:solid 6px #666;font-size:10px;text-align:left;width:95%;cursor:pointer;margin-bottom:2px;}
 .o_membre.o_etatActif {border-left-color:#2EBF23;}
 .o_membre.o_etatInactif3 {border-left-color:#FFA500;}
 .o_membre.o_etatInactif10 {border-left-color:#FF6B6B;}
@@ -263,8 +263,9 @@
 .o_membrePseudo {font-size:12px;font-weight:bold;}
 .o_membreTechno {font-size:9px;float:right;text-align:right;}
 .o_membreIcones {float:right;text-align:right;}
-.o_membreColo::before {content:"\26D3";}
 .o_membreIcone {vertical-align:middle;margin-left:2px;}
+/* « Colonisé » : à cheval sur la bordure d'état (6 px), hors du flux pour ne pas décaler le pseudo */
+.o_membreColo {position:absolute;left:-9px;width:12px;height:12px;margin-top:1px;}
 .o_membreTerrain {font-weight:bolder;font-size:12px;color:black;}
 .o_membreAttaque .o_membreTerrain {color:red;}
 .o_membreMoi .o_membrePseudo, .o_membreMoi .o_membreTerrain {color:blue;}
