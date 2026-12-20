@@ -253,6 +253,11 @@
 .o_membres {width:95%;padding:5px;}
 .o_membresTitre {width:100%;background-color:rgb(54, 52, 52);color:white;height:24px;margin-top:7px;cursor:pointer;border-radius:4px;}
 .o_membresListe {max-height:200px;overflow-y:auto;border-radius:4px;padding:3px;}
+/* barre de défilement fine, du gris clair des membres, sur un rail discret */
+.o_membresListe::-webkit-scrollbar {width:6px;}
+.o_membresListe::-webkit-scrollbar-track {background:rgba(255, 255, 255, 0.15);border-radius:3px;}
+.o_membresListe::-webkit-scrollbar-thumb {background:rgb(240, 240, 240);border-radius:3px;}
+.o_membresListe::-webkit-scrollbar-thumb:hover {background:#fff;}
 .o_membre {position:relative;border-radius:6px;border:0px solid black;border-left:solid 6px #666;font-size:10px;text-align:left;width:95%;cursor:pointer;margin-bottom:2px;}
 .o_membre.o_etatActif {border-left-color:#2EBF23;}
 .o_membre.o_etatInactif3 {border-left-color:#FFA500;}
@@ -264,6 +269,8 @@
 .o_membreTechno {font-size:9px;float:right;text-align:right;}
 .o_membreIcones {float:right;text-align:right;}
 .o_membreIcone {vertical-align:middle;margin-left:2px;}
+.o_membreAttaquer {cursor:pointer;}
+.o_membreAttaquer:hover .o_membreIcone {filter:brightness(1.3);}
 /* « Colonisé » : à cheval sur la bordure d'état (6 px), hors du flux pour ne pas décaler le pseudo */
 .o_membreColo {position:absolute;left:-9px;width:12px;height:12px;margin-top:1px;}
 .o_membreTerrain {font-weight:bolder;font-size:12px;color:black;}

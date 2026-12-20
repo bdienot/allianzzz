@@ -27,9 +27,18 @@ verifier("aucun terrain connu : 0, aucune icône", w.Alliance.monTerrain() === 0
 /* ---------- membre colonisé : icône « Colonisé » dans sa propre cellule, après celle de l'état (s5, déc. 2026) ---------- */
 w.eval("monProfil.terrain = 1000000;");
 const colo = w.Alliance.analyserMembres(w.$(`<div><table id="tabMembresAlliance"><tr><th>Pseudo</th><th>Terrain</th><th>Etat</th><th></th></tr>
-    <tr><td><a href="Membre.php?Pseudo=Dragonox">Dragonox</a></td><td>581 735</td><td><img src="/images/icone/1rondvert.gif" title="Actif cette semaine"></td><td><img src="images/attention.gif" title="Colonisé"></td></tr>
+    <tr><td><a href="Membre.php?Pseudo=Dragonox">Dragonox</a></td><td>581 735</td><td><img src="/images/icone/1rondvert.gif" title="Actif cette semaine"></td><td><img src="images/attention.gif" title="Colonisé"></td><td><a href="ennemie.php?Attaquer=4242&amp;lieu=1"><img src="images/icone/icone_degat_attaque.gif" title="Attaquer cette Fourmilière"></a></td></tr>
     <tr><td><a href="Membre.php?Pseudo=Libre">Libre</a></td><td>500 000</td><td><img src="/images/icone/1rondvert.gif" title="Actif cette semaine"></td><td></td></tr></table></div>`));
 verifier("membre colonisé repéré, son état gardé ; les autres non colonisés", colo.Dragonox && colo.Dragonox.colo === true && colo.Dragonox.etat === "Actif" && colo.Libre && colo.Libre.colo === false && colo.Libre.etat === "Actif", JSON.stringify(colo));
+
+verifier("lien d'attaque du jeu relevé ; aucun lien sans icône", colo.Dragonox.lienAttaque === "ennemie.php?Attaquer=4242&lieu=1" && colo.Libre.lienAttaque === "", JSON.stringify(colo));
+
+/* ---------- liste enregistrée sans lien d'attaque (version précédente) : relue sans attendre l'heure ---------- */
+w.eval("var STOCKAGE = {ALLIANCE : 'a'}; var cacheAlliance; var Donnees = {lireStockage : () => cacheAlliance, ecrireStockage(){}}; var appelsPage = 0;"
+    + "$.post = function(){ appelsPage++; return {fail(){ return this; }}; };");
+const relue = (membres, source) => { w.eval("appelsPage = 0"); w.cacheAlliance = {membres, timestamp : new Date().toISOString(), source}; w.Alliance.recupererMembres(); return w.appelsPage === 1; };
+verifier("cache récent sans lien d'attaque : relu ; avec liens, ou venu de l'API : gardé",
+    relue({A : {attaque : true}}) && !relue({A : {attaque : true, lienAttaque : "ennemie.php?Attaquer=1&lieu=1"}}) && !relue({A : {attaque : false}}) && !relue({A : {attaque : true}}, "api"));
 
 console.log(`\n${ok} OK, ${ko} KO`);
 process.exit(ko ? 1 : 0);

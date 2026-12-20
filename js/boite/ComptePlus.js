@@ -349,7 +349,7 @@ class BoiteComptePlus
 
         let html = `
             <div class="o_membres">
-            <button class='o_membresTitre' data-o-href='alliance.php?Membres'>Membres de l'alliance</button>
+            <button class='o_membresTitre' data-o-href='alliance.php?Membres'>${Texte.echapper(("Alliance " + Jeu.alliance.trim()).trim())}</button>
             <div class="o_membresListe">
         `;
 
@@ -363,7 +363,7 @@ class BoiteComptePlus
                             [T:${Texte.echapper(Texte.texteDe(membre.technologie) || "?")} | F:${Texte.echapper(Texte.texteDe(membre.fourmiliere) || "?")}]
                         </span>
                     </span><br>
-                    <span class="o_membreIcones">${membre.attaque ? BoiteComptePlus.IMG_ATTAQUABLE : ""}${membre.defense ? BoiteComptePlus.IMG_MENACE : ""}</span>
+                    <span class="o_membreIcones">${membre.attaque ? BoiteComptePlus.iconeAttaquable(membre) : ""}${membre.defense ? BoiteComptePlus.IMG_MENACE : ""}</span>
                     ${Texte.echapper(Texte.texteDe(membre.rang))}<br>
                     <span class="o_membreTerrain">
                         ${Texte.echapper(Texte.texteDe(membre.terrain) || "?")} cm²
@@ -391,6 +391,13 @@ BoiteComptePlus.LIGNES = [
 // icônes de portée des membres : celles de la page des membres de l'alliance du jeu
 BoiteComptePlus.IMG_ATTAQUABLE = "<img src='images/icone/icone_degat_attaque.gif' class='o_membreIcone' alt='Attaquable' title='Attaquable : à votre portée' width='14' height='14'/>";
 // membre colonisé : icône d'alerte de la page des membres du jeu
+/**
+ * Icône « Attaquable » : comme sur la page des membres, un clic ouvre l'attaque de ce membre
+ * (lien relevé sur la page des membres ; sans lui, l'icône reste une simple image).
+ */
+BoiteComptePlus.iconeAttaquable = (membre) => /^ennemie\.php\?Attaquer=\d+&lieu=\d+$/.test(membre.lienAttaque || "")
+    ? `<span class='o_membreAttaquer' data-o-href='${membre.lienAttaque}' title='Attaquer cette Fourmilière'>${BoiteComptePlus.IMG_ATTAQUABLE.replace(/ title='[^']*'/, "")}</span>`
+    : BoiteComptePlus.IMG_ATTAQUABLE;
 BoiteComptePlus.IMG_COLONISE = "<img src='images/attention.gif' class='o_membreColo' alt='Colonisé' title='Colonisé' width='12' height='12'/>";
 BoiteComptePlus.IMG_MENACE = "<img src='images/icone/icone_degat_defense.gif' class='o_membreIcone' alt='Peut vous attaquer' title='Peut vous attaquer : vous êtes à sa portée' width='14' height='14'/>";
 // bordure des membres selon leur état

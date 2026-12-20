@@ -67,7 +67,9 @@ function brancherGestionnaires()
 */
 function demarrerServices()
 {
-    Alliance.recupererMembres().catch((erreur) => console.warn("Allianzzz : impossible de charger les membres d'alliance :", erreur));
+    // liste relue après l'affichage de la boîte : redessinée pour montrer tout de suite les nouvelles données
+    Alliance.recupererMembres().then(() => window.boiteComptePlus?.afficherMembresAlliance?.())
+        .catch((erreur) => console.warn("Allianzzz : impossible de charger les membres d'alliance :", erreur));
     window.historiqueGlobal = new Historique();
     window.historiqueGlobal.analyserMessagerie(location.pathname === "/messagerie.php").catch((erreur) => console.warn("Allianzzz : impossible de charger l'historique TDC :", erreur));
     // une seule instance du client du forum pour toutes les pages

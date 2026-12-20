@@ -42,4 +42,14 @@ clearInterval(w.Temps._intervalleComptes);
 chk('boîte recréée : les six icônes de la boîte Compte+ du jeu', B.LIGNES.map((l)=>l[2]).join()==='mini_icone_ponte,mini_icone_construction,mini_icone_recherche,mini_icone_chasse,mini_icone_attaque,mini_icone_convoi');
 chk('membres : icône « Colonisé » de la page des membres du jeu', B.IMG_COLONISE.includes('images/attention.gif') && B.IMG_COLONISE.includes('Colonisé'));
 chk('membres : icônes de portée de la page des membres du jeu', B.IMG_ATTAQUABLE.includes('images/icone/icone_degat_attaque.gif') && B.IMG_MENACE.includes('images/icone/icone_degat_defense.gif'));
+// icône « Attaquable » cliquable, comme sur la page des membres ; lien douteux ou absent : simple image
+const icA=(l)=>w.$('<div>'+B.iconeAttaquable({lienAttaque:l})+'</div>');
+chk('membres : icône « Attaquable » ouvre l\'attaque du membre', icA('ennemie.php?Attaquer=4242&lieu=1').find('.o_membreAttaquer').attr('data-o-href')==='ennemie.php?Attaquer=4242&lieu=1' && icA('ennemie.php?Attaquer=4242&lieu=1').find('img[src*="icone_degat_attaque"]').length===1);
+chk('membres : sans lien sûr, icône « Attaquable » non cliquable', [undefined,'','javascript:x','ennemie.php?Attaquer=1&lieu=1\' onclick=\'x'].every((l)=>!icA(l).find('[data-o-href]').length && icA(l).find('img').length===1));
+// titre de la liste des membres : « Alliance » suivi du tag lu dans l'entête du jeu (#tag_alliance)
+w.eval("var Alliance = {chargerMembres : () => ({Bob : {etat : 'Actif', terrain : 1000}})}; var monProfil = {pseudo : 'Moi'};");
+const titreMembres=(tag)=>{w.document.body.innerHTML=(tag===null?'':'<span id="tag_alliance">'+tag+'</span>')+'<div id="o_membresAlliance"></div>';
+    B.prototype.afficherMembresAlliance.call({afficherRappelConvois(){return this;}}); return w.$('.o_membresTitre').text();};
+chk('membres : titre « Alliance GDD », simplement « Alliance » sans tag, tag échappé',
+    titreMembres('GDD')==='Alliance GDD' && titreMembres(null)==='Alliance' && titreMembres('&lt;b&gt;')==='Alliance <b>' && !w.$('.o_membresTitre b').length);
 console.log(`\n${ok} OK, ${ko} KO`);

@@ -21,7 +21,9 @@ class Alliance
         if (!forcer) {
             try {
                 const cache = Donnees.lireStockage(STOCKAGE.ALLIANCE, {});
-                if (cache.membres && cache.timestamp && Date.now() - new Date(cache.timestamp).getTime() < 3600 * 1000) {
+                // liste lue sur la page avant que le lien d'attaque soit relevé : relue sans attendre l'heure
+                const sansLiens = cache.source !== "api" && Object.values(cache.membres || {}).some((m) => m && m.attaque && m.lienAttaque === undefined);
+                if (cache.membres && cache.timestamp && !sansLiens && Date.now() - new Date(cache.timestamp).getTime() < 3600 * 1000) {
                     defer.resolve(cache.membres);
                     return defer.promise();
                 }
@@ -141,6 +143,9 @@ class Alliance
         trElements.each(function(rowIndex, row) {
             const arrayItem = {};
             arrayItem.colo = false;
+            // lien « Attaquer cette Fourmilière » du jeu : seul endroit de la page où figure l'identifiant du joueur
+            const attaque = ($(row).find("a[href*='ennemie.php?Attaquer=']").attr("href") || "").match(/ennemie\.php\?Attaquer=(\d+)(?:&(?:amp;)?lieu=(\d+))?/);
+            arrayItem.lienAttaque = attaque ? `ennemie.php?Attaquer=${attaque[1]}&lieu=${attaque[2] || 1}` : "";
 
             $('td', $(row)).each(function(index, item) {
                 const cont = $(item).html();
@@ -174,6 +179,7 @@ class Alliance
                 terrain: ligne.Terrain,
                 etat: ligne.etat,
                 colo: ligne.colo,
+                lienAttaque: ligne.lienAttaque,
                 technologie: ligne.Technologie,
                 fourmiliere: ligne.Fourmiliere,
                 defense: false,
