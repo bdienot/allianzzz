@@ -8,9 +8,9 @@ const T = (j, h, m, s) => ((j * 24 + h) * 60 + m) * 60 + s;
 
 const ctx = {Math, console, Date, URLSearchParams, URL};
 vm.createContext(ctx);
-vm.runInContext(lire('js/donnees/couts.js') + lire('js/modele/Trajet.js') + lire('js/modele/Joueur.js')
-    + '\n;this.Couts = Couts; this.Trajet = Trajet; this.Joueur = Joueur;', ctx);
-const {Couts, Trajet, Joueur} = ctx;
+vm.runInContext(lire('js/donnees/couts.js') + lire('js/modele/Joueur.js')
+    + '\n;this.Couts = Couts; this.Joueur = Joueur;', ctx);
+const {Couts, Joueur} = ctx;
 
 console.log('--- Champignonnière ---');
 chk('production niveau 7 = 2 954', Couts.productionChampignonniere(7) === 2954, Couts.productionChampignonniere(7));
@@ -30,24 +30,12 @@ chk('palier 38 : × 1,12', Math.abs(brut(38) / brut(37) - 1.12) < 1e-9);
 chk('niveau 23 : × 1,6', Math.abs(brut(23) / brut(22) - 1.6) < 1e-9);
 chk('niveau 1 = temps de base', brut(1) === 120);
 
-console.log('--- Trajet ---');
-const exact = (va, d) => Math.pow(0.9, va) * 637200 * (1 - Math.exp(-d / 350));
-let tronque = true;
-for (const va of [0, 3, 7, 12]) for (const d of [1, 10, 57, 300, 1000]) if (Trajet.tempsDistance(va, d) !== Math.floor(exact(va, d))) tronque = false;
-chk('temps de trajet tronqué (arrondi inférieur)', tronque);
-chk('distance nulle : 0 s', Trajet.tempsDistance(5, 0) === 0);
-
 console.log('--- Portée ---');
 chk('50 % inclus', Joueur.estAPortee(1000, 500) === true);
 chk('moins de 50 % exclu', Joueur.estAPortee(1000, 499) === false);
 chk('terrain impair : 50 % exact inclus (1001 → 500,5)', Joueur.estAPortee(1001, 501) === true && Joueur.estAPortee(1001, 500) === false);
 chk('300 % exclu', Joueur.estAPortee(1000, 3000) === false);
 chk('juste sous 300 % inclus', Joueur.estAPortee(1000, 2999) === true);
-chk('Attaquer : plus de simulation de flood (hors du périmètre de l\'extension)', !lire('js/page/Attaquer.js').includes('tdcCible'));
-
-console.log('--- Synchronisation ---');
-chk('départ synchronisé retiré (hors du périmètre de l\'extension)', Joueur.prototype.attenteSynchro === undefined && Joueur.MARGE_SYNCHRO === undefined
-    && !lire('js/page/Attaquer.js').includes('lancerSynchro'));
 
 console.log(`\n${ok} OK, ${ko} KO`);
 process.exit(ko ? 1 : 0);

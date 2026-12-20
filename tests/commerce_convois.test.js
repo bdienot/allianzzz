@@ -124,6 +124,26 @@ const forum = {
     appels.length = 0;
     w.$("#o_formDemande").trigger("submit"); await attendre(); await attendre();
     verifier("publication : demande créée puis liste relue", appels[0] === "creer:400000/0/2026-12-25/ponte" && appels[1] === "lire", appels.join());
+    // envoi parti mais forum non relu : pas de second clic possible avant relecture, liste relue
+    const creer = forum.creerDemande, avecErreur = (code) => Object.assign(new Error("erreur " + code), {code});
+    forum.creerDemande = (d, o = {}) => { appels.push("creer" + (o.doublon ? "+doublon" : "")); return Promise.reject(avecErreur("incertain")); };
+    w.$("#o_nouvelleDemande").click(); w.$("#o_demandeN").val("400k");
+    appels.length = 0;
+    const boutonAvant = w.$("#o_publierDemande")[0];
+    w.$("#o_formDemande").trigger("submit"); await attendre(); await attendre();
+    verifier("envoi non vérifié : bouton pas réactivé, liste relue", appels.join() === "creer,lire" && (boutonAvant.disabled || !w.document.contains(boutonAvant)), appels.join());
+    // demande identique déjà ouverte : confirmation avant d'en publier une autre
+    let doublonAccepte = false;
+    forum.creerDemande = (d, o = {}) => { appels.push("creer" + (o.doublon ? "+doublon" : "")); return o.doublon ? Promise.resolve() : Promise.reject(avecErreur("doublon")); };
+    w.confirm = () => doublonAccepte;
+    w.$("#o_nouvelleDemande").click(); w.$("#o_demandeN").val("400k");
+    appels.length = 0;
+    w.$("#o_formDemande").trigger("submit"); await attendre(); await attendre();
+    verifier("demande identique, confirmation refusée : rien de republié", appels.join() === "creer" && !w.$("#o_publierDemande").prop("disabled"), appels.join());
+    doublonAccepte = true; appels.length = 0;
+    w.$("#o_formDemande").trigger("submit"); await attendre(); await attendre();
+    verifier("demande identique, confirmation acceptée : publiée", appels.join() === "creer,creer+doublon,lire", appels.join());
+    forum.creerDemande = creer;
 
     // clôture : message posté, titre refusé sans bloquer
     appels.length = 0;

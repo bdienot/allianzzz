@@ -198,6 +198,11 @@ class BoiteComptePlus
     */
     majLigne(suffixe, {actif, libelle, debut, fin, rang = -1, titre = "", vide = null})
     {
+        // l'élément précédent de la ligne n'est plus suivi : son compte à rebours et sa surbrillance s'arrêtent
+        if(actif || vide !== null){
+            Temps.arreterCompte("o_temps" + suffixe);
+            $("#o_progress" + suffixe).removeClass("o_highlight_success");
+        }
         if(actif){
             $("#o_reste" + suffixe).text(libelle).addClass("o_ellipse");
             BoiteComptePlus.progression(suffixe, (moment().valueOf() - moment(debut).valueOf()) * 100 / (moment(fin).valueOf() - moment(debut).valueOf()));

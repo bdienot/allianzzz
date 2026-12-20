@@ -55,13 +55,6 @@ class Joueur
         this._parametre["boiteHide"] = new Parametre("boiteHide", "Effet disparition des boites", "select", 0, EFFET);
         // parametres utilitaires
         this._parametre["rappelConvois"] = new Parametre("rappelConvois", "Rappel des demandes de convois sous les membres", "checkbox", true);
-        // parametres armée
-        this._parametre["uniteSonde"] = new Parametre("uniteSonde", "Sonde vers l'ennemi", "number", 0);
-        // parametre divers
-        this._parametre["couleurChat"] = new Parametre("couleurChat", "Couleur chat", "color", "#000000");
-        this._parametre["couleurMessagerie"] = new Parametre("couleurMessagerie", "Couleur messagerie", "color", "#000000");
-        this._parametre["affectationRessource"] = new Parametre("affectationRessource", "Affectation des ressources", "select", 0, ["Non", "Materiaux", "Nourriture", "Ratio"]);
-        this._parametre["ratioRecolte"] = new Parametre("ratioRecolte", "Part en nourriture (%) pour le ratio", "number", 50);
         return this;
 
     }
@@ -96,32 +89,6 @@ class Joueur
     {
         return {id : this._id, pseudo : this._pseudo, x : this._x, y : this._y, terrain : this._terrain, mv : this._mv, niveauConstruction : this._niveauConstruction, niveauRecherche : this._niveauRecherche};
     }
-    estJoueurCourant()
-    {
-        return this._pseudo === monProfil.pseudo;
-    }
-    /**
-    * Icône d'attaque cliquable vers la page d'attaque d'un joueur (comme en Compte+).
-    * Le lien mène au profil ; le clic résout l'identifiant via l'API (voir activerLiensAttaque).
-    */
-    static lienAttaque(pseudo)
-    {
-        return `<a href="Membre.php?Pseudo=${encodeURIComponent(pseudo)}" class="o_lienAttaque" data-pseudo="${Texte.echapper(pseudo)}" title="Attaquer cette fourmilière">${IMG_ATT}</a>`;
-    }
-    /**
-    * Clic sur une icône de Joueur.lienAttaque : identifiant lu dans l'export de l'API, puis navigation
-    * par un vrai lien (que le jeu complète). En cas d'échec, le lien mène au profil.
-    */
-    static activerLiensAttaque()
-    {
-        $(document).off("click.o_lienAttaque").on("click.o_lienAttaque", ".o_lienAttaque", (e) => {
-            e.preventDefault();
-            const lien = e.currentTarget;
-            ApiFourmizzz.joueur($(lien).attr("data-pseudo")).then((joueur) => {
-                Jeu.naviguer(joueur && joueur.id ? `ennemie.php?Attaquer=${joueur.id}&lieu=1` : lien.getAttribute("href"));
-            }, () => Jeu.naviguer(lien.getAttribute("href")));
-        });
-    }
     /**
     * Règle de portée du jeu : un joueur peut attaquer une cible dont le terrain est compris
     * entre la moitié du sien plus 1 et le triple du sien moins 1 (bornes incluses).
@@ -136,34 +103,9 @@ class Joueur
         // de 50 % (inclus) à 300 % (exclu) du terrain de l'attaquant
         return terrainCible * 2 >= terrainAttaquant && terrainCible < terrainAttaquant * 3;
     }
-    /**
-    * Le joueur courant peut attaquer ce joueur.
-    */
-    estAttaquable()
-    {
-        return Joueur.estAPortee(Jeu.terrain, this._terrain);
-    }
-    /**
-    * Ce joueur peut attaquer le joueur courant.
-    */
-    estAttaquant()
-    {
-        return Joueur.estAPortee(this._terrain, Jeu.terrain);
-    }
     getTDP()
     {
         return this._niveauConstruction[CONSTR.COUVEUSE] + this._niveauConstruction[CONSTR.SOLARIUM] + this._niveauRecherche[RECH.PONTE];
-    }
-    getTempsParcours(x = monProfil.x, y = monProfil.y)
-    {
-        return Trajet.temps(this._niveauRecherche[RECH.VITESSE_ATTAQUE], this._x, this._y, x, y);
-    }
-    /**
-    * Temps de trajet vers un joueur (ou tout objet {x, y}).
-    */
-    getTempsParcours2(joueur)
-    {
-        return this.getTempsParcours(joueur.x, joueur.y);
     }
     getParametre()
     {

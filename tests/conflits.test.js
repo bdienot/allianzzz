@@ -1,5 +1,5 @@
 // Tests : rien de ce qu'ajoute Allianzzz ne déborde sur le jeu ou sur une autre extension
-// (styles et classes préfixés « o_ », pas de onclick écrit dans le HTML, pont vers le jeu limité, menu Synthèse ajouté sans toucher au menu Aide).
+// (styles et classes préfixés « o_ », pas de onclick écrit dans le HTML, aucun script dans la page du jeu, menu Synthèse ajouté sans toucher au menu Aide).
 const {JSDOM} = require("jsdom"), fs = require("fs"), path = require("path");
 const repo = process.argv[2] || path.join(__dirname, "..");
 let ok = 0, ko = 0;
@@ -15,7 +15,7 @@ const decouper = (liste) => { const morceaux = []; let niveau = 0, debut = 0; [.
 const selecteurs = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@(keyframes|font-face)[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "").matchAll(/(?:^|\}|\{)\s*([^{}@]+)\{/g)]
     .flatMap((m) => decouper(m[1])).map((s) => s.trim()).filter(Boolean);
 // Règles qui visent volontairement un élément du jeu (documentées dans la feuille)
-const EXCEPTIONS = [/^#boiteComptePlus\b/, /^#tabChoixArmee$/, /^\.ligneAmelioration$/, /^input\[id\^="input_cout_nombre"\]$/];
+const EXCEPTIONS = [/^#boiteComptePlus\b/];
 const propres = ["css/allianzzz.css", "css/armee.css", "css/historique.css"];
 for(const feuille of propres){
     const libres = selecteurs(lire(feuille)).filter((s) => !/[.#]o_|\[id\^="o_/.test(s) && !EXCEPTIONS.some((e) => e.test(s)));
@@ -37,24 +37,9 @@ verifier("plus aucune ancienne classe sans préfixe", restes.length === 0, reste
 const inline = scripts.filter((f) => /\son\w+\s*=\s*(["'])[^"']*\(/.test(fs.readFileSync(f, "utf8").replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "")) || /attr\(\s*["']on\w+["']\s*,/.test(fs.readFileSync(f, "utf8")));
 verifier("aucun gestionnaire écrit dans le HTML (onclick=…)", inline.length === 0, inline.map((f) => path.basename(f)).join(" "));
 
-/* ---- pont vers les fonctions du jeu ---- */
+/* ---- aucun script dans la page du jeu ---- */
 const manifeste = JSON.parse(lire("manifest.json"));
-const pont = manifeste.content_scripts.filter((cs) => cs.world === "MAIN");
-verifier("un seul script dans la page (monde MAIN) : js/pont.js", pont.length === 1 && pont[0].js.join() === "js/pont.js", JSON.stringify(pont));
-const appels = new Set([...code.replace(lire("js/pont.js"), "").matchAll(/data-o-jeu='\["(\w+)"/g)].map((m) => m[1]));
-const dom = new JSDOM(`<body><a id="a" href="#x" data-o-jeu='["maxNourriture"]'><img id="img"></a><span id="b" data-o-jeu='["miseEnForme","message","gras"]'></span>
-    <span id="c" data-o-jeu='["alert","x"]'></span><span id="d" data-o-jeu='pas du json'></span><span id="e" data-o-jeu='["eval","1"]'></span></body>`, {runScripts : "outside-only"});
-const w = dom.window, journal = [];
-w.maxNourriture = (...a) => journal.push(["maxNourriture", ...a]);
-w.miseEnForme = (...a) => journal.push(["miseEnForme", ...a]);
-w.alert = (...a) => journal.push(["alert", ...a]);
-w.eval(lire("js/pont.js"));
-const cliquer = (id) => { const e = new w.MouseEvent("click", {bubbles : true, cancelable : true}); w.document.getElementById(id).dispatchEvent(e); return e.defaultPrevented; };
-const annule = cliquer("img");
-cliquer("b"); cliquer("c"); cliquer("d"); cliquer("e");
-verifier("pont : fonction du jeu appelée avec ses arguments, y compris depuis un élément enfant", JSON.stringify(journal) === '[["maxNourriture"],["miseEnForme","message","gras"]]' && annule, JSON.stringify(journal));
-const autorisees = (lire("js/pont.js").match(/FONCTIONS_AUTORISEES = \[([^\]]*)\]/) || [])[1].match(/\w+/g);
-verifier("pont : seules les fonctions employées par l'extension sont autorisées", [...appels].sort().join() === [...autorisees].sort().join(), [...appels].sort().join() + " / " + autorisees);
+verifier("aucun script dans la page (monde MAIN), aucun appel aux fonctions du jeu", !manifeste.content_scripts.some((cs) => cs.world === "MAIN") && !/data-o-jeu/.test(code));
 
 /* ---- menu Synthèse ---- */
 const page = new JSDOM(`<body><ul id="menuFourmiliere"><li><a class="boutonMaFourmiliere" href="fourmiliere.php">Ma Fourmilière</a></li></ul><ul id="boutonAide"><li id="aide">Aide</li></ul></body>`, {runScripts : "outside-only"});

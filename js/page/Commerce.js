@@ -23,41 +23,20 @@ class PageCommerce
     {
         // convois en cours (pour la boîte Compte+), lus avant toute modification de la page
         this._convois = PageCommerce.lireConvois();
-        // ajout d'information
-        const capacite = Couts.chargeOuvriere(), ouvrieres = PageCommerce.ouvrieresDisponibles(),
-            dispo = ouvrieres ? `<br/>Ouvrières disponibles : <strong>${numeral(ouvrieres.disponibles).format()}</strong> (${numeral(ouvrieres.total).format()} − ${numeral(ouvrieres.terrain).format()} sur le terrain de chasse), soit <strong>${numeral(Math.floor(ouvrieres.disponibles * capacite)).format()}</strong> ressources transportables.` : "";
-        $("form table").append(`<tr class='o_centre'><td colspan=6>Info : Niveau d'étable <strong>${monProfil.niveauConstruction[CONSTR.ETABLE_PUCERONS]}</strong>, 1 ouvrière peut transporter : <strong>${numeral(capacite).format("0[.]0")}</strong> ressources.${dispo}</td></tr>`);
-        // ajout des boutons pour arrondir les quantités (nourriture ou matériaux), puis mise à jour des ouvrières
-        const arrondir = (champ, autre) => {
-            const valeur = Texte.arrondiQuantite(Math.floor($("#" + champ).val())), nbOuvrieres = Math.ceil((valeur + Math.floor($("#" + autre).val())) / capacite); // comme le jeu : une ouvrière entamée compte
-            $("#input_" + champ).val(numeral(valeur).format());
-            $("#" + champ).val(valeur);
-            $("#input_nbOuvriere").val(numeral(nbOuvrieres).format());
-            $("#nbOuvriere").val(nbOuvrieres);
-            return false;
-        };
-        $("#bouton_nourriture_max").html(`Nourriture donnée <span id="o_arrondirNou" class="o_gras o_small">arrondir...</span>`);
-        $("#o_arrondirNou").click(() => arrondir("nbNourriture", "nbMateriaux"));
-        $("#bouton_materiaux_max").html(`Matériaux donnés <span id="o_arrondirMat" class="o_gras o_small">arrondir...</span>`);
-        $("#o_arrondirMat").click(() => arrondir("nbMateriaux", "nbNourriture"));
-        // option c+
+        // convois en cours enregistrés pour la boîte Compte+ (sans le Compte+ du jeu)
         if(!Jeu.comptePlus) this.plus();
         // demandes de convois de l'alliance (forum)
         new CommerceConvois(this._convois).executer();
         return this;
     }
     /**
-    * Affiche les retours, et sauvegarde les convois en cours pour la boite compte plus.
+    * Sauvegarde les convois en cours pour la boîte Compte+.
     *
     * @private
     * @method plus
     */
     plus()
     {
-        // autocomplete sur le champs pseudo
-        Autocompletion.attacher("#pseudo_convoi", {
-            source : (terme) => Joueur.rechercher(terme).then((data) => Dom.extraitRecherche(data, true, false))
-        });
         // sauvegarde des convois pour la boîte Compte+
         const listeConvoi = this._convois.map((c) => ({cible : c.joueur, sens : c.sens, nou : c.nourriture, mat : c.materiaux, exp : c.fin}));
         listeConvoi.sort((a, b) => moment(a.exp).diff(moment(b.exp)));

@@ -27,4 +27,15 @@ w.document.body.innerHTML='<span id="c"></span>';
 w.Temps.decreaseTime(5,'c'); w.Temps.decreaseTime(7,'c');
 chk('decreaseTime : un seul compte par élément', w.Temps._comptes.size===1 && w.document.getElementById('c').textContent.length>0);
 clearInterval(w.Temps._intervalleComptes);
+// ligne Compte+ : l'élément suivi change ou disparaît, l'ancien compte à rebours et la surbrillance s'arrêtent
+w.document.body.innerHTML='<span id="o_resteX"></span><span id="o_tempsX"></span><div id="o_progressX"></div>';
+const ligne=(o)=>B.prototype.majLigne.call({},'X',o), maintenant=m();
+ligne({actif:true,libelle:'Attaque sur A',debut:maintenant.clone().subtract(30,'m'),fin:maintenant.clone().add(5,'m')});
+const suivi=w.Temps._comptes.has('o_tempsX') && w.$('#o_progressX').hasClass('o_highlight_success');
+ligne({actif:false,vide:'Aucune attaque'}); w.Temps._majComptes();
+chk('ligne vidée : plus de compte à rebours ni de surbrillance', suivi && !w.Temps._comptes.has('o_tempsX') && w.$('#o_tempsX').text()==='' && !w.$('#o_progressX').hasClass('o_highlight_success'));
+ligne({actif:true,libelle:'Attaque sur A',debut:maintenant.clone().subtract(30,'m'),fin:maintenant.clone().add(5,'m')});
+ligne({actif:true,libelle:'Attaque sur B',debut:maintenant.clone(),fin:maintenant.clone().add(3,'h')}); w.Temps._majComptes();
+chk('élément suivant à plus d\'une heure : temps affiché fixe, ancien compte arrêté', !w.Temps._comptes.has('o_tempsX') && w.$('#o_tempsX').text()===w.Temps.shortcutTime(m(maintenant).add(3,'h').diff(m())/1000) && !w.$('#o_progressX').hasClass('o_highlight_success'));
+clearInterval(w.Temps._intervalleComptes);
 console.log(`\n${ok} OK, ${ko} KO`);

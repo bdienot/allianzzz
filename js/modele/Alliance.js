@@ -1,107 +1,16 @@
 /*
  * modele/Alliance.js
- * Modèle d'une alliance : membres, terrain et portée d'attaque des membres.
+ * Membres de l'alliance (page alliance.php, à défaut l'API) et leur portée d'attaque, pour la boîte Compte+.
  * Hraesvelg
  **********************************************************************/
 
 /**
-* Classe pour creer et gérer une alliance
+* Membres de l'alliance du joueur (méthodes statiques)
 *
 * @class Alliance
 */
 class Alliance
 {
-    constructor(parametres)
-    {
-        /**
-        * tag de l'alliance
-        */
-        this._tag = parametres["tag"];
-        /**
-        * nom de l'alliance
-        */
-        this._nom = parametres["nom"] || "";
-        /**
-        * terrain globale de l'alliance
-        */
-        this._terrain = parametres["terrain"] || -1;
-        this._fourmiliere = parametres["fourmiliere"] || -1;
-        this._technologie = parametres["technologie"] || -1;
-        /**
-        * liste des joueurs
-        */
-        this._joueurs = {};
-        if(parametres.hasOwnProperty("joueurs"))
-            for(let pseudo in parametres["joueurs"])
-                this._joueurs[pseudo] = new Joueur(parametres["joueurs"][pseudo]);
-    }
-    get tag() { return this._tag; }
-    set tag(newTag) { this._tag = newTag; }
-    get nom() { return this._nom; }
-    set nom(newNom) { this._nom = newNom; }
-    get terrain() { return this._terrain; }
-    set terrain(newTerrain) { this._terrain = newTerrain; }
-    get joueurs() { return this._joueurs; }
-    set joueurs(newJoueurs) { this._joueurs = newJoueurs; }
-    calculTerrain()
-    {
-        this._terrain = Object.keys(this._joueurs).reduce((acc, key) => {return acc + this._joueurs[key].terrain;}, 0);
-        return this._terrain;
-    }
-    calculTechnologie()
-    {
-        this._technologie = Object.keys(this._joueurs).reduce((acc, key) => {return acc + this._joueurs[key].technologie;}, 0);
-        return this._technologie;
-    }
-    calculFourmiliere()
-    {
-        this._fourmiliere = Object.keys(this._joueurs).reduce((acc, key) => {return acc + this._joueurs[key].fourmiliere;}, 0);
-        return this._fourmiliere;
-    }
-    /**
-    * Lit les membres du tableau #tabMembresAlliance de la page (alliance.php?Membres ou classementAlliance.php)
-    * et, sans Compte+, remplace le terrain des joueurs attaquables par un lien d'attaque et marque ceux qui peuvent nous attaquer.
-    * Colonnes à partir de celle du pseudo : pseudo, défense, terrain, attaque, technologie, fourmilière.
-    *
-    * @param {Integer} colonnePseudo indice de la colonne du pseudo (3 sur alliance.php, 2 sur classementAlliance.php)
-    */
-    lireTableauMembres(colonnePseudo)
-    {
-        const joueurs = {};
-        $("#tabMembresAlliance tr:gt(0)").each((i, elt) => {
-            const cellule = (decalage) => $(elt).find(`td:eq(${colonnePseudo + decalage})`), pseudo = cellule(0).text();
-            if(!pseudo) return;
-            joueurs[pseudo] = new Joueur({
-                pseudo : pseudo,
-                terrain : Alliance.entier(cellule(2).text()),
-                fourmiliere : Alliance.entier(cellule(5).text()),
-                technologie : Alliance.entier(cellule(4).text())
-            });
-            if(!Jeu.comptePlus && !joueurs[pseudo].estJoueurCourant()){
-                if(joueurs[pseudo].estAttaquable())
-                    cellule(3).html(Joueur.lienAttaque(pseudo));
-                if(joueurs[pseudo].estAttaquant())
-                    cellule(1).html(IMG_DEF);
-            }
-        });
-        this._joueurs = joueurs;
-        Joueur.activerLiensAttaque();
-        return this;
-    }
-    /**
-    * Nombre entier affiché par le jeu, séparateurs de milliers compris (« 12 345 », « 1.234 », espace insécable) ;
-    * 0 si la cellule n'en contient pas.
-    *
-    * @static
-    */
-    static entier(texte)
-    {
-        return parseInt(String(texte == null ? "" : texte).replace(/\D/g, ""), 10) || 0;
-    }
-    toJSON()
-    {
-        return {tag : this._tag, joueurs : this._joueurs, terrain : this._terrain, technologie : this._technologie, fourmiliere : this._fourmiliere};
-    }
     /**
      * Récupère les membres de l'alliance depuis alliance.php
      */
@@ -126,6 +35,16 @@ class Alliance
     }
 
     /**
+     * Terrain du joueur courant : celui de l'entête du jeu (toujours à jour), à défaut celui du profil enregistré ;
+     * 0 s'il est inconnu (le profil vaut -1 tant qu'il n'a pas été chargé depuis l'API).
+     */
+    static monTerrain()
+    {
+        const entete = Jeu.terrain, profil = typeof monProfil !== "undefined" && monProfil ? Number(monProfil.terrain) : 0;
+        return entete > 0 ? entete : (profil > 0 ? profil : 0);
+    }
+
+    /**
      * Récupère les membres de l'alliance depuis l'export public de l'API (sans l'activité des membres).
      */
     static async recupererMembresApi()
@@ -145,7 +64,7 @@ class Alliance
                 defense: false,
                 attaque: false
             };
-            const terrainJoueur = parseInt(monProfil.terrain);
+            const terrainJoueur = Alliance.monTerrain();
             if (terrainJoueur > 0) {
                 membre.defense = Joueur.estAPortee(joueur.field, terrainJoueur);
                 membre.attaque = Joueur.estAPortee(terrainJoueur, joueur.field);
@@ -262,10 +181,10 @@ class Alliance
             };
 
             // Calculer les possibilités d'attaque/défense
-            if (ligne.Terrain && monProfil.terrain) {
+            const terrainJoueur = Alliance.monTerrain();
+            if (ligne.Terrain && terrainJoueur > 0) {
                 // cellule HTML « 12 345 » : texte lu avec numeral (parseInt s'arrêtait à l'espace : 12)
                 const terrainMembre = numeral(Texte.texteDe(ligne.Terrain)).value();
-                const terrainJoueur = parseInt(monProfil.terrain);
                 membre.defense = Joueur.estAPortee(terrainMembre, terrainJoueur);
                 membre.attaque = Joueur.estAPortee(terrainJoueur, terrainMembre);
             }

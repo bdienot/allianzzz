@@ -25,18 +25,13 @@
 .o_centre {text-align:center;}
 .o_left {text-align:left;}
 .o_right {text-align:right;}
-.o_small {font-size:0.8em;}
 .o_reduce {font-size:0.9em!important;}
-.o_souligne:hover {text-decoration:underline;}
 .o_gras {font-weight:bold!important;}
 .o_nowrap {white-space:nowrap;}
 
 /* mise en page */
 .o_marginT15{margin-top:15px!important;}
 .o_maxWidth {width:100%;}
-.o_cursor {cursor:pointer;}
-.o_cursor_copy {cursor:copy;}
-td.o_ecartG {padding-left:10px;}
 
 /* champs de formulaire */
 /* limités aux boîtes et aux blocs d'Allianzzz (éléments dont l'id commence par « o_ »), jamais aux champs du jeu */
@@ -50,14 +45,6 @@ td.o_ecartG {padding-left:10px;}
 /***********************************************************************
  *  2. Composants communs
  **********************************************************************/
-
-/* message d'erreur */
-.o_f_error
-{
-    color: #a94442;
-    background-color: #f2dede;
-    border-color: #ebccd1;
-}
 
 /* effets de surbrillance */
 .o_highlight_error
@@ -81,15 +68,6 @@ td.o_ecartG {padding-left:10px;}
     50% {box-shadow : 0px 0px 1px 0px #9bff79;}
     100% {box-shadow : none;}
 }
-
-/* boutons groupés */
-.o_groupeBouton
-{
-    display : inline-block;
-    position : relative;
-    border : 1px solid #665832;
-}
-.o_groupeBouton > span:not(:last-child) {border-right:solid 1px #A98D43;}
 
 /* formulaires (champ à étiquette flottante) */
 .o_group
@@ -479,72 +457,13 @@ td.o_ecartG {padding-left:10px;}
 
 /* Préférences */
 #o_boiteParametre {min-width:40%;}
-#o_tabsParametre1, #o_tabsParametre2, #o_tabsParametre3 {max-height: 50vh;overflow-y:auto;}
+#o_tabsParametre2, #o_tabsParametre3 {max-height: 50vh;overflow-y:auto;}
 
 
 
 /***********************************************************************
  *  4. Pages du jeu
  **********************************************************************/
-
-/* boîte d'infos (toutes les pages) : heure du jeu, adapté d'un code de GuiEpi */
-#o_horlogeJeu {
-    height: 14px;
-    line-height: 14px;
-    padding: 2px 0;
-    margin: 0 8px 3px;
-    overflow: hidden;
-    white-space: nowrap;
-    border-bottom: 1px dashed color-mix(in srgb, currentColor 35%, transparent);
-}
-
-/* boîte d'infos (toutes les pages) : infobulle des stocks */
-#o_boiteInfoTooltip {position:absolute;z-index:99999;pointer-events:none;}
-#o_boiteInfoTooltip .o_alerte {color:#c0392b;}
-#o_boiteInfoTooltip .o_libre {color:#27ae60;}
-
-
-/* Reine.php */
-/* (input_cout_nombre : champ du jeu, aligné sur les deux champs ajoutés à côté) */
-input[id^="input_cout_nombre"], input[id^="o_coutTemps"], input[id^="o_coutNourriture"] {border-width : 2px;}
-
-/* construction.php et laboratoire.php */
-.ligneAmelioration {border: none!important}
-#o_coutsControles input[type="number"] {width:4.5em;}
-#o_coutsGraphConstruction, #o_coutsGraphRecherche {height:380px;margin-top:15px;}
-
-
-/* Ressources.php : répartition des ouvrières */
-#o_ratioRecolteCurseur {width:150px;margin:6px 0;vertical-align:middle;accent-color:#676b51;}
-#o_affectationPrete {margin-top:6px;padding:4px 6px;border-radius:3px;}
-
-/* Ressources.php : part en nourriture (affectation par ratio) */
-.o_sliderValeur {
-    width: 48px;
-    text-align: right;
-    font-weight: bold;
-}
-
-/* ennemie.php?Attaquer=… : sonde */
-#o_btnSonde, #o_btnLancer{display:inline-block;}
-#o_btnLancer{float:right;}
-#o_sonder{margin-top:10px;}
-#o_tableStatArmee td:nth-child(2){padding-left:10px;padding-right:10px}
-#tabChoixArmee {width:100%;}
-
-/* chat */
-#o_couleurChat {padding:2px;width:46px;height:26px;}
-.o_groupeBoutonChat {margin-left : 6px;background: linear-gradient(to bottom, rgba(215,195,132,1) 0%, rgba(201,173,99,1) 49%, rgba(215,195,132,1) 50%, rgba(215,195,132,1) 100%);}
-.o_groupeBoutonChat span {padding : 4px 10px;background-color:var(--o-couleur1);} /* couleur de fond du thème */
-.o_groupeBoutonChat span:hover {background: linear-gradient(to bottom, rgba(215,195,132,1) 0%, rgba(215,195,132,1) 50%, rgba(201,173,99,1) 51%, rgba(215,195,132,1) 100%);}
-
-/* messagerie.php */
-.o_groupeBoutonMess {position:relative;float:right;border:1px solid #bd8d46;margin-top:10px;border-radius:2px;padding:2px 12px;}
-
-/* alliance.php : membres */
-/* (tableau du jeu, seulement une fois transformé en tableau triable sur classementAlliance.php) */
-#tabMembresAlliance.o_tableauAlliance thead th, #tabMembresAlliance.o_tableauAlliance thead td {padding:10px;}
-center > div > #tabMembresAlliance.o_tableauAlliance {width:calc(100% - 20px);}
 
 /* fourmiliere.php : synthèse et onglet historique TDC */
 .o_fm_onglets {margin:10px 0;border-bottom:2px solid var(--o-couleur3, #dee2e6);}

@@ -102,19 +102,19 @@ const ext = (w, cle) => JSON.parse(w.localStorage.getItem("chrome:" + cle));
     wp.eval(`var EFFET = ["Blind", "Fade", "Slide"]; var STOCKAGE = {PARAMETRE : "parametre"}; var Donnees = {lireStockage : () => window.__prefs};`
         + lire("js/modele/Parametre.js") + lire("js/modele/Joueur.js") + "\nwindow.Joueur = Joueur; window.Parametre = Parametre;");
     const prefs = (valeurs) => { wp.__prefs = valeurs; const j = new wp.Joueur({pseudo : "moi"}); j.getParametre(); return j.parametre; };
-    const pIllisibles = prefs({boiteShow : 99, boiteHide : "1", dockPosition : -1, affectationRessource : 1.5, dockVisible : "oui", rappelConvois : "false",
-        uniteSonde : "abc", ratioRecolte : 250, couleur1 : "rouge", couleur2 : "#ABC", couleur3 : "#12345", couleurTexte : {a : 1}, inconnue : 3});
+    const pIllisibles = prefs({boiteShow : 99, boiteHide : "1", dockPosition : -1, dockVisible : "oui", rappelConvois : "false",
+        couleur1 : "rouge", couleur2 : "#ABC", couleur3 : "#12345", couleurTexte : {a : 1}, inconnue : 3});
     verifier("préférences : choix hors liste ignoré, indice en texte accepté",
-        pIllisibles.boiteShow.valeur === 0 && pIllisibles.boiteHide.valeur === 1 && pIllisibles.dockPosition.valeur === 0 && pIllisibles.affectationRessource.valeur === 0,
-        [pIllisibles.boiteShow.valeur, pIllisibles.boiteHide.valeur, pIllisibles.dockPosition.valeur, pIllisibles.affectationRessource.valeur].join());
-    verifier("préférences : cases à cocher et nombres illisibles ignorés",
-        pIllisibles.dockVisible.valeur === true && pIllisibles.rappelConvois.valeur === false && pIllisibles.uniteSonde.valeur === 0 && pIllisibles.ratioRecolte.valeur === 50);
+        pIllisibles.boiteShow.valeur === 0 && pIllisibles.boiteHide.valeur === 1 && pIllisibles.dockPosition.valeur === 0,
+        [pIllisibles.boiteShow.valeur, pIllisibles.boiteHide.valeur, pIllisibles.dockPosition.valeur].join());
+    verifier("préférences : cases à cocher illisibles ignorées, préférence inconnue ignorée",
+        pIllisibles.dockVisible.valeur === true && pIllisibles.rappelConvois.valeur === false && !("inconnue" in pIllisibles));
     verifier("préférences : couleurs illisibles ignorées, « #ABC » vaut « #aabbcc »",
         pIllisibles.couleur1.valeur === "#d7c384" && pIllisibles.couleur2.valeur === "#aabbcc" && pIllisibles.couleur3.valeur === "#bd8d46" && pIllisibles.couleurTexte.valeur === "#000000",
         [pIllisibles.couleur1.valeur, pIllisibles.couleur2.valeur, pIllisibles.couleur3.valeur].join());
-    const pBonnes = prefs({boiteShow : 2, uniteSonde : 5, ratioRecolte : 30, dockVisible : false, couleur1 : "#102030"});
-    verifier("préférences : valeurs valables reprises", pBonnes.boiteShow.valeur === 2 && pBonnes.uniteSonde.valeur === 5 && pBonnes.ratioRecolte.valeur === 30 && pBonnes.dockVisible.valeur === false && pBonnes.couleur1.valeur === "#102030");
-    verifier("préférences : enregistrement illisible (tableau, nul) sans effet", prefs([1, 2]).boiteShow.valeur === 0 && prefs(null).uniteSonde.valeur === 0);
+    const pBonnes = prefs({boiteShow : 2, dockVisible : false, couleur1 : "#102030"});
+    verifier("préférences : valeurs valables reprises", pBonnes.boiteShow.valeur === 2 && pBonnes.dockVisible.valeur === false && pBonnes.couleur1.valeur === "#102030");
+    verifier("préférences : enregistrement illisible (tableau, nul) sans effet", prefs([1, 2]).boiteShow.valeur === 0 && prefs(null).dockPosition.valeur === 0);
     verifier("couleur saisie : « #fff » vaut « #ffffff », saisie incomplète refusée",
         wp.Parametre.couleur("#fff") === "#ffffff" && wp.Parametre.couleur("#ffff") === undefined && wp.Parametre.couleur("#a1B2c3") === "#a1b2c3" && wp.Parametre.couleur("") === undefined);
 

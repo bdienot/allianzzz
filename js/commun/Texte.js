@@ -57,16 +57,6 @@ class Texte
         return h.toString(16);
     }
     /**
-    * Arrondit une quantité selon les seuils (bouton « arrondir » de la page commerce).
-    */
-    static arrondiQuantite(val)
-    {
-        if(val > 10000000000) return Math.floor(val / 1000000000) * 1000000000;
-        if(val > 10000000) return Math.floor(val / 1000000) * 1000000;
-        if(val > 1000) return Math.floor(val / 1000) * 1000;
-        return val;
-    }
-    /**
     * Analyse et parse un nombre avec suffixes k/m/g/t
     * @param {String|Number} nombre - Le nombre à analyser
     * @return {Number} Le nombre parsé

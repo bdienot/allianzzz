@@ -53,6 +53,15 @@ class Temps
         }
     }
     /**
+    * Arrête le compte à rebours d'un élément (son texte n'est plus réécrit chaque seconde).
+    *
+    * @param {String} id
+    */
+    static arreterCompte(id)
+    {
+        if(Temps._comptes) Temps._comptes.delete(id);
+    }
+    /**
     * Formate un nombre entier en temps.
     *
     * @static

@@ -14,12 +14,6 @@ function fenetre(fichiers)
     return w;
 }
 (async () => {
-    // 1. Alliance : sujets créés un par un, 2 s entre deux, arrêt à la première erreur
-    const w = fenetre(['js/commun/Texte.js', 'js/commun/Temps.js', 'js/commun/Dom.js', 'js/commun/Jeu.js', 'js/boite/ComptePlus.js', 'js/service/ForumAlliance.js', 'js/page/Forum.js', 'js/page/Alliance.js']);
-    // grades de l'utilitaire retirés : plus de création de sujets de membres
-    chk('alliance : « Actualiser l\'alliance » et grades de l\'utilitaire retirés', typeof w.PageAlliance.prototype._actualiserAlliance === 'undefined'
-        && typeof w.PageAlliance.prototype.traitementUtilitaire === 'undefined' && typeof w.PageAlliance.prototype.actualiserMembre === 'undefined');
-
     // 2. Capacité des entrepôts (page/Fourmiliere.js)
     // L5 : calculs passés de PageFourmiliere (calculerCapacite…) à SyntheseFourmiliere (capacite…)
     const f = fenetre(['js/commun/Texte.js', 'js/commun/Temps.js', 'js/commun/Dom.js', 'js/commun/Jeu.js', 'js/donnees/couts.js', 'js/service/SyntheseFourmiliere.js', 'js/page/Fourmiliere.js']);

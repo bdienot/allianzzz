@@ -42,26 +42,6 @@ class Dom
         return resultats;
     }
     /**
-    * Appelle callback({target : noeud}) pour chaque élément ajouté dans les éléments du sélecteur.
-    * Remplace l'évènement "DOMNodeInserted", supprimé de Chrome.
-    */
-    static surAjout(selecteur, callback)
-    {
-        $(selecteur).each((i, conteneur) => {
-            new MutationObserver((mutations) => {
-                for(const mutation of mutations)
-                    for(const noeud of mutation.addedNodes)
-                        if(noeud.nodeType === Node.ELEMENT_NODE && noeud.isConnected){
-                            try{
-                                callback({target : noeud, currentTarget : conteneur});
-                            }catch(erreur){
-                                console.warn("Allianzzz : erreur en traitant un élément ajouté à la page", erreur);
-                            }
-                        }
-            }).observe(conteneur, {childList : true, subtree : true});
-        });
-    }
-    /**
     * Extrait les paramétres d'une URL.
     *
     * @static
@@ -91,35 +71,5 @@ class Dom
             for(const a of data.alliances.slice(0, cptA))
                 element.push({value : a.name, value_avec_html : `<span class="o_nowrap"><strong>${Texte.echapper(a.tag)}</strong> ${Texte.echapper(a.name)}</span>`, tag : a.tag, url : "classementAlliance.php?alliance=" + encodeURIComponent(a.tag)});
         return element;
-    }
-    /**
-    * Options communes des tableaux DataTables d'Allianzzz (sans pagination ni ligne d'information,
-    * boutons colonnes / copie / CSV / Excel, textes en français).
-    *
-    * @static
-    * @method optionsDataTable
-    * @param {String} aucunResultat texte affiché quand le filtre ne trouve rien
-    * @param {Object} options options propres au tableau (columnDefs, order, stripeClasses...), prioritaires
-    * @return {Object} options à passer à DataTable()
-    */
-    static optionsDataTable(aucunResultat, options = {})
-    {
-        return {
-            bInfo : false,
-            bPaginate : false,
-            bAutoWidth : false,
-            dom : "Bfrti",
-            buttons : ["colvis", "copyHtml5", "csvHtml5", "excelHtml5"],
-            order : [],
-            responsive : true,
-            language : {
-                zeroRecords : aucunResultat,
-                infoEmpty : "Aucun enregistrement",
-                infoFiltered : "(Filtré par _MAX_ enregistrements)",
-                search : "Rechercher : ",
-                buttons : {colvis : "Colonnes", copy : "Copier", copyTitle : "Copié dans le presse-papiers", copySuccess : {_ : "%d lignes copiées", 1 : "1 ligne copiée"}}
-            },
-            ...options
-        };
     }
 }

@@ -1,8 +1,8 @@
 # Allianzzz
 
-Allianzzz est une extension Chrome pour le jeu [Fourmizzz](https://www.fourmizzz.fr). Elle ajoute aux pages du jeu
-des outils pour jouer en alliance : demandes de convois, suivi de l'armée, historique du terrain de chasse (TDC),
-synthèse de la fourmilière. Version actuelle : **1.0.0**.
+Allianzzz est une extension Chrome pour le jeu [Fourmizzz](https://www.fourmizzz.fr). Elle ajoute au jeu des
+outils pour jouer en alliance : membres de l'alliance dans la boîte Compte+, demandes de convois, suivi de l'armée,
+historique du terrain de chasse (TDC), synthèse de la fourmilière. Version actuelle : **1.0.0**.
 
 Dépôt : <https://github.com/bdienot/allianzzz>
 
@@ -52,29 +52,26 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
   demandes ouvertes.
 - **Armée** : armée complète (terrain, dôme, loge, chasses, attaques) et sorties en cours.
 - **Historique TDC** : terrain actuel, variation sur 24 heures, 7 et 30 jours, derniers événements.
-- **Préférences** : réglages généraux, alliance, apparence, export et import des données, nouveautés de la version.
+- **Préférences** : alliance (section des convois), apparence (position et affichage du bandeau, couleurs, effet
+  d'ouverture des fenêtres), export et import des données.
 
 ### Pages du jeu ###
+- **Compte+** : liste des membres de l'alliance (état, portée d'attaque et de défense) sous la boîte du jeu, suivie
+  du rappel des demandes de convois. Sans Compte+, l'extension recrée la boîte : pontes, constructions, recherches,
+  attaques, convois et chasses en cours, relevés au passage sur les pages du jeu.
 - **Synthèse** de la fourmilière (ressources, reine, constructions, recherches, armée, historique TDC), par l'entrée
   « Synthèse » ajoutée au menu « Fourmilière » du jeu.
 - **Historique TDC** : lecture des rapports de la messagerie (attaques, invasions, butins, chasses, rébellions),
   graphique d'évolution, statistiques et filtres ; historique conservé sans limite, uniquement sur votre ordinateur.
-- **Reine** : unités en garnison, en chasse et en attaque.
-- **Construction** et **Laboratoire** : onglet « Coûts » avec les courbes par niveau.
-- **Ressources** : affectation des ouvrières (nourriture, matériaux ou ratio) préparée dans le formulaire du jeu, à
-  valider par son bouton ; annulation, l'une après l'autre, des chasses que le jeu propose d'annuler.
-- **Messagerie** : vols et invasions faits par un membre de l'alliance en vert.
-- **Boîte d'infos** : heure du jeu, infobulles des stocks (capacité, place libre, production, entrepôt plein).
-- **Liste ennemie** : temps de trajet jusqu'à chaque ennemi.
-- **Membres de l'alliance** : effectifs par état et totaux, sous le tableau du jeu, qui n'est pas modifié.
-- **Compte+** : liste des membres de l'alliance dans la boîte du jeu.
+- **Armée** : colonnes « En chasse », « En attaque » et « Total » ajoutées au tableau du jeu, et sorties en cours
+  sous le tableau.
 
 ### Vos données et le jeu ###
 - **Rien ne quitte votre navigateur**, sauf les demandes de convois, écrites sur le forum de votre alliance.
 - **Données publiques** : les profils et les alliances viennent de l'[API officielle de Fourmizzz](https://www.fourmizzz.fr/developer.php),
   avec une copie locale téléchargée une fois par publication.
-- **Respect des protections du jeu** : une action est envoyée à la fois, avec le jeton du formulaire relu à chaque
-  fois, au moins 2 secondes entre deux envois, une confirmation, et un arrêt au premier refus.
+- **Aucune action de jeu automatique** : « Livrer » remplit le formulaire de convoi du jeu, et le convoi ne part
+  qu'à votre clic. Les seuls envois de l'extension sont les messages du forum des convois.
 
 ## Organisation du code ##
 
@@ -82,19 +79,17 @@ Pas de bundler : les scripts sont chargés dans l'ordre du `manifest.json` et pa
 
 | Dossier | Contenu |
 |---|---|
-| `js/lib/` | bibliothèques (jQuery, Chart.js, DataTables, moment, numeral) |
+| `js/lib/` | bibliothèques (jQuery, Chart.js, moment, numeral) |
 | `js/donnees/` | constantes du jeu (`constantes.js`), coûts (`couts.js`) |
 | `js/commun/` | outils partagés : `Donnees` (stockage), `Texte`, `Temps`, `Dom`, `Interface` (notifications, infobulles, autocomplétion, onglets, déplacement et effets des boîtes), `Jeu` (lecture de la page du jeu) |
-| `js/modele/` | objets du jeu : joueur, alliance, armée, combat, trajet, préférence, demande de convoi |
+| `js/modele/` | objets du jeu : joueur, alliance, armée, combat, préférence, demande de convoi |
 | `js/service/` | lecture et enregistrement : API du jeu, forum d'alliance, messagerie, historiques, troupes dehors, synthèse |
 | `js/vue/` | affichages partagés par plusieurs pages : armée, historique TDC, graphiques (`Graphique`, seul fichier qui appelle Chart.js), entrée de menu « Synthèse » |
 | `js/boite/` | fenêtres ouvertes depuis le bandeau, et boîte Compte+ |
 | `js/page/` | enrichissement de chaque page du jeu (une classe par page) |
 | `js/content.js` | démarrage et table des routes (page du jeu → classe de page) |
-| `js/pont.js` | seul script exécuté dans la page du jeu : appelle, au clic, quatre fonctions du jeu autorisées |
-| `css/` | `allianzzz.css` (rangée en sections, avec un sommaire en tête), `historique.css` |
+| `css/` | `allianzzz.css` (rangée en sections, avec un sommaire en tête), `historique.css`, `armee.css` |
 | `tests/` | tests automatiques (Node.js et jsdom), hors de l'extension chargée par Chrome |
-| `outils/` | `limiter-css.js` : limite la feuille de style de DataTables aux éléments de l'extension |
 
 Conventions : indentation de 4 espaces (voir `.editorconfig`), textes en français, identifiants et classes CSS
 préfixés `o_` en camelCase, en-tête de chaque fichier « chemin / rôle / origine », fins de ligne LF.
@@ -104,10 +99,8 @@ Comparaisons strictes (`===`, seul `== null` est admis), messages de console ré
 Cohabitation avec le jeu et les autres extensions :
 
 - tout ce que l'extension ajoute à la page porte le préfixe `o_` (identifiants, classes, animations) ;
-- la feuille de DataTables ne s'applique qu'aux éléments marqués `o_dt` (marquage automatique dans
-  `js/content.js`) ; après une mise à jour de cette feuille, relancer `node outils/limiter-css.js css/datatables.css o_dt` ;
-- aucun gestionnaire n'est écrit dans le HTML (`onclick=…`) ; pour appeler une fonction du jeu, un élément porte
-  `data-o-jeu='["fonction", "argument"]'` et `js/pont.js` fait l'appel ;
+- aucun gestionnaire n'est écrit dans le HTML (`onclick=…`), aucun script n'est exécuté dans la page du jeu et
+  aucune fonction du jeu n'est appelée ;
 - les rares règles CSS qui visent un élément du jeu sont listées dans `tests/conflits.test.js`.
 
 ### Bibliothèques ###
@@ -117,17 +110,13 @@ Les fichiers de `js/lib/` ne portent pas de numéro de version dans leur nom ; l
 | Fichier | Bibliothèque | Version | Licence |
 |---|---|---|---|
 | `jquery.min.js` | jQuery | 4.1.0 | MIT |
-| `datatables.min.js` | DataTables 3.1.8, Buttons 4.1.4 (colonnes, copie, CSV, Excel), Responsive 4.1.1, JSZip 3.10.2 | voir ci-contre | MIT (JSZip : MIT ou GPL-3.0) |
 | `moment.min.js`, `moment-locale-fr.js` | Moment.js | 2.31.0 | MIT |
 | `moment-duration-format.js` | moment-duration-format | 2.3.2 | MIT |
 | `numeral.js`, `numeral-locale-fr.js` | Numeral.js | 2.0.6 | MIT |
 | `chart.min.js` | Chart.js | 4.6.3 | MIT |
 
 Pour mettre à jour une bibliothèque : remplacer le fichier par celui du paquet npm du même nom, mettre le tableau à
-jour, puis lancer les tests. `datatables.min.js` est la suite, dans cet ordre, des fichiers `jszip.min.js`,
-`dataTables.min.js`, `dataTables.buttons.min.js`, `buttons.colVis.min.js`, `buttons.html5.min.js` et
-`dataTables.responsive.min.js` ; `css/datatables.css` est la suite des trois feuilles `*.dataTables.min.css`
-(DataTables, Buttons, Responsive), passée ensuite dans `outils/limiter-css.js`.
+jour, puis lancer les tests.
 
 ### Données enregistrées ###
 

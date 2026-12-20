@@ -32,26 +32,6 @@ class Armee
     get unite() { return this._unite; }
     set unite(newUnite) { this._unite = newUnite; }
     /**
-    * Récupére l'armée du joueur via un appel ajax.
-    *
-    * @private
-    * @method getArmee
-    */
-    getArmee()
-    {
-        return $.ajax({url : location.origin + "/Armee.php"});
-    }
-    chargeData(html)
-    {
-        // page HTML (analysée sans charger ses images) ou document déjà analysé
-        (typeof html === "string" ? Dom.parseHtml(html) : $(html)).find(`.simulateur tr[align='center']:lt(${NB_UNITES})`).each((i, elt) => {
-            const indice = indiceNomUnite($(elt).find(".pas_sur_telephone").text()) - 1;
-            if(indice >= 0)
-                $(elt).find("td span").each((i2, elt2) => {this._unite[indice] += parseInt($(elt2).text().replace(/[^0-9]/g, '')) || 0;});
-        });
-        return this;
-    }
-    /**
     * Donne le compte rendu de l'armée.
     *
     * @private
@@ -157,13 +137,6 @@ class Armee
         return this._unite.reduce((acc, val, i) => {return acc + (val * TEMPS_UNITE[i + 1] * Math.pow(0.9, tdp))}, 0);
     }
     /**
-    * Unités « non XP » (numéros de NOM_UNITE) : JSN et unités de base, avant leur passage en élite.
-    */
-    static get UNITES_NON_XP()
-    {
-        return [1, 2, 4, 5, 6, 8, 11, 13];
-    }
-    /**
     * Somme d'une caractéristique sur les unités de l'armée, toutes ou seulement celles d'une liste.
     *
     * @private
@@ -210,27 +183,18 @@ class Armee
     * Points de vie totaux : base, Bouclier, et dôme ou loge.
     */
     getTotalVie(bonus, lieu = LIEU.TERRAIN, bonusLieu = 0) { return this.getBaseVie() + this.getBonusVie(bonus) + this.getBonusLieuVie(bonusLieu, lieu); }
-    getNonXpBaseVie() { return this._somme(VIE_UNITE, Armee.UNITES_NON_XP); }
-    getNonXPBonusVie(bonus) { return this._bonus(this.getNonXpBaseVie(), bonus); }
-    getNonXpTotalVie(bonus) { return this.getNonXpBaseVie() + this.getNonXPBonusVie(bonus); }
     /**
-    * Points d'attaque : base, bonus Armes, total ; puis les mêmes pour les unités non XP.
+    * Points d'attaque : base, bonus Armes, total.
     */
     getBaseAtt() { return this._somme(ATT_UNITE); }
     getBonusAtt(bonus) { return this._bonus(this.getBaseAtt(), bonus); }
     getTotalAtt(bonus) { return this.getBaseAtt() + this.getBonusAtt(bonus); }
-    getNonXpBaseAtt() { return this._somme(ATT_UNITE, Armee.UNITES_NON_XP); }
-    getNonXPBonusAtt(bonus) { return this._bonus(this.getNonXpBaseAtt(), bonus); }
-    getNonXpTotalAtt(bonus) { return this.getNonXpBaseAtt() + this.getNonXPBonusAtt(bonus); }
     /**
-    * Points de défense : base, bonus Armes, total ; puis les mêmes pour les unités non XP.
+    * Points de défense : base, bonus Armes, total.
     */
     getBaseDef() { return this._somme(DEF_UNITE); }
     getBonusDef(bonus) { return this._bonus(this.getBaseDef(), bonus); }
     getTotalDef(bonus) { return this.getBaseDef() + this.getBonusDef(bonus); }
-    getNonXpBaseDef() { return this._somme(DEF_UNITE, Armee.UNITES_NON_XP); }
-    getNonXPBonusDef(bonus) { return this._bonus(this.getNonXpBaseDef(), bonus); }
-    getNonXpTotalDef(bonus) { return this.getNonXpBaseDef() + this.getNonXPBonusDef(bonus); }
     /**
     * calcul la consommation en nourriture de l'armée.
     *

@@ -144,24 +144,6 @@ class VueArmee
         });
     }
     /**
-    * Ajoute la composition connue à côté des lignes « chasse en cours » et « attaque en cours » que la page du jeu affiche.
-    *
-    * @param {jQuery} racine
-    */
-    static annoterLignes(racine = $(document))
-    {
-        const sorties = TroupesDehors.sorties();
-        if(!sorties.length) return;
-        racine.find(".o_ar_ligne").remove();
-        [["chasse", TroupesDehors.lignesChasses(racine)], ["attaque", TroupesDehors.lignesAttaques(racine)]].forEach(([type, lignes]) => lignes.forEach((ligne) => {
-            const sortie = sorties.find((s) => s.type === type && String(s.id) === String(ligne.id));
-            if(!sortie || !sortie.unite) return;
-            // après le compteur du jeu et, s'il existe, le retour ajouté par l'extension
-            const ancre = $(ligne.elt).nextAll("span.o_small").first();
-            (ancre.length ? ancre : $(ligne.elt)).after(`<span class="o_small o_ar_ligne"> — ${VueArmee.composition(sortie.unite)}</span>`);
-        }));
-    }
-    /**
     * Pertes d'une sortie lues dans son rapport : « −120 JSN » (armée revenue au survol), ou un tiret sans rapport.
     *
     * @return {String} HTML

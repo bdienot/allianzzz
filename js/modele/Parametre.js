@@ -63,7 +63,7 @@ class Parametre
             case "number" : {
                 const nombre = typeof valeur === "string" && valeur.trim() !== "" ? Number(valeur) : valeur;
                 if(typeof nombre !== "number" || !Number.isFinite(nombre) || nombre < 0) return undefined;
-                return this._id === "ratioRecolte" && nombre > 100 ? undefined : nombre;
+                return nombre;
             }
             case "checkbox" :
                 return typeof valeur === "boolean" ? valeur : valeur === "true" ? true : valeur === "false" ? false : undefined;
@@ -106,7 +106,7 @@ class Parametre
                 break;
             case "number" :
                 // champ caché « o_input » : garde le libellé en haut, comme pour un champ rempli
-                html += `<input class="o_input" type="text" value="0" style="display:none;" required/><span class="o_number"><input id="${this._id}" type="number" min="0"${this._id === "ratioRecolte" ? ' max="100"' : ""} step="1" value="${Texte.echapper(this._valeur)}"/></span>`;
+                html += `<input class="o_input" type="text" value="0" style="display:none;" required/><span class="o_number"><input id="${this._id}" type="number" min="0" step="1" value="${Texte.echapper(this._valeur)}"/></span>`;
                 break;
             case "input" :
                 html += `<input id="${this._id}" class="o_input" type="text" value="${Texte.echapper(this._valeur)}" required/>`;

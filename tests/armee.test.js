@@ -161,7 +161,6 @@ const CLE = "chrome:allianzzz_armee_S4";
 
     /* ---------- 6. page Armee.php : colonnes ajoutées au tableau du jeu ---------- */
     const P = contexte(lirePage("Armee.php.html"), "https://s4.fourmizzz.fr/Armee.php"), pw = P.w;
-    pw.Jeu.mouvementsEnCours = () => 0; pw.Jeu.placesRestantes = () => 0;
     P.charger(["js/page/Armee.js"]);
     pw.localStorage.setItem("allianzzz_troupesDehors", w.localStorage.getItem("allianzzz_troupesDehors"));
     pw.$.ajax = ({url}) => Promise.resolve(page(url.split("/").pop() + ".html"));
@@ -179,11 +178,7 @@ const CLE = "chrome:allianzzz_armee_S4";
     pa.afficherArmeeComplete(); await pause(60);
     verifier("Armee.php : réaffichage sans doublon", pw.$("#o_ar_bloc").length == 1 && table.find("tr[align=center]").first().children("td.o_ar_ajout").length == 3);
 
-    /* ---------- 7. lignes du jeu annotées (Ressources.php) ---------- */
-    w.VueArmee.annoterLignes();
-    verifier("Ressources.php : composition à côté des chasses connues seulement", w.$(".o_ar_ligne").length == 2 && /250 000 JSN/.test(w.$(".o_ar_ligne").first().text()), w.$(".o_ar_ligne").map((i, e) => e.textContent).get().join("|"));
-
-    /* ---------- 8. formulaires du jeu ---------- */
+    /* ---------- 7. formulaires du jeu ---------- */
     const F = contexte(lirePage("AcquerirTerrain.php.html"), "https://s4.fourmizzz.fr/AcquerirTerrain.php"), fw = F.w;
     fw.TroupesDehors.surveiller();
     fw.$("#AcquerirTerrain").val("1"); fw.$("#unite1").val("1 000"); fw.$("#unite2").val("0");
@@ -208,8 +203,6 @@ const CLE = "chrome:allianzzz_armee_S4";
     const sr = hw.TroupesDehors.sorties(), mini = sr.find((x) => x.id == 5571819);
     verifier("réponse réelle du jeu : la chasse de 1 cm² est liée à son id dès la page de réponse", mini && mini.unite && mini.unite[0] == 10 && mini.terrain == 1 && sr.length == 4 && sr.filter((x) => !x.unite).length == 3, JSON.stringify(sr));
     verifier("réponse réelle : le lanceur reconnaît « La chasse est lancée. »", reel("reponse.html").indexOf("La chasse est lancée.") > -1);
-    hw.VueArmee.annoterLignes();
-    verifier("réponse réelle : composition affichée à côté de la ligne du jeu", hw.$(".o_ar_ligne").length == 1 && /10 JSN/.test(hw.$("#chasse_5571819").parent().text()), hw.$(".o_ar_ligne").text());
     // puis Ressources.php relue : même liaison, total de l'armée = garnison + 10 JSN en chasse
     hw.$.ajax = ({url}) => Promise.resolve(reel(url.split("/").pop() + ".html"));
     const cr = await hw.TroupesDehors.compter(true);
@@ -228,6 +221,13 @@ const CLE = "chrome:allianzzz_armee_S4";
     const rapports = mw.AnalyseMessagerie.rapportsArmee(mw.Dom.parseHtml(conversation)), rc = rapports.find((r) => r.rapport == "message_901"), ra = rapports.find((r) => r.rapport == "message_902"), re = rapports.find((r) => r.rapport == "message_904");
     const t1811 = new Date("2026-12-13T18:11:00+01:00").getTime();
     verifier("rapports : chasses et attaques lues, défense ignorée", rapports.length == 3 && !rapports.some((r) => r.rapport == "message_903"), JSON.stringify(rapports.map((r) => r.rapport)));
+    // combat en plusieurs tours : une ligne de dégâts par tour, les tués s'additionnent
+    const enTours = {}, troisTours = "Troupes en attaque : 900 Jeunes Soldates Naines.<br>Troupes en défense : 300 Jeunes Soldates Naines.<br>Vous infligez 900(+ 0) dégâts et tuez 100 ennemies.<br>L'ennemie inflige 300(+ 0) dégâts et en tue 1 200.<br>Vous infligez 800(+ 0) dégâts et tuez 90 ennemies.<br>L'ennemie inflige 200(+ 0) dégâts et en tue 30.<br>Vous infligez 700(+ 0) dégâts et tuez 80 ennemies.<br>L'ennemie inflige 100(+ 0) dégâts et en tue 7.";
+    mw.AnalyseMessagerie.prototype._extraireCombat.call(new mw.AnalyseMessagerie(), mw.$("<div>" + troisTours + "</div>").text(), enTours, false);
+    verifier("combat en 3 tours : fourmis tuées et ennemis tués additionnés sur tous les tours", enTours.fourmisTuees === 1237 && enTours.ennemisTues === 270, JSON.stringify(enTours));
+    const unTour = {};
+    mw.AnalyseMessagerie.prototype._extraireCombat.call(new mw.AnalyseMessagerie(), "Troupes en attaque : 1 JSN. Aucun combat.", unTour, false);
+    verifier("rapport sans combat : rien d'inventé", !("fourmisTuees" in unTour) && !("ennemisTues" in unTour), JSON.stringify(unTour));
     // heure de Paris des rapports aux changements d'heure (29 mars et 25 octobre 2026)
     const DP = mw.AnalyseMessagerie.decalageParis, dec = (j, mo, h, mi = 0) => DP("2026", String(mo).padStart(2, "0"), String(j).padStart(2, "0"), String(h).padStart(2, "0"), String(mi).padStart(2, "0"));
     verifier("décalage de Paris autour des changements d'heure", dec(29, 3, 1, 30) === "+01:00" && dec(29, 3, 3, 30) === "+02:00" && dec(25, 10, 1, 30) === "+02:00" && dec(25, 10, 3, 30) === "+01:00" && dec(15, 1, 12) === "+01:00" && dec(1, 7, 12) === "+02:00",

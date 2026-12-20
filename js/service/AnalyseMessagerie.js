@@ -497,16 +497,15 @@ class AnalyseMessagerie
                 detail.evolutions = matchEvolutions.map(evo => evo.trim());
             }
         }
-        // Fourmis tuées par l'ennemi
-        const matchFourmisTuees = texte.match(/et en tue\s+([\d\s]+)/);
-        if (matchFourmisTuees) {
-            detail.fourmisTuees = Texte.analyserNombre(matchFourmisTuees[1]);
-        }
-        // Ennemis tués par nous
-        const matchEnnemisTues = texte.match(/et tuez\s+([\d\s]+)\s+ennemies?/);
-        if (matchEnnemisTues) {
-            detail.ennemisTues = Texte.analyserNombre(matchEnnemisTues[1]);
-        }
+        // Fourmis tuées par l'ennemi et ennemis tués par nous : un rapport a une ligne par tour de combat, on additionne
+        const somme = (regex) => {
+            const lus = [...texte.matchAll(regex)];
+            return lus.length ? lus.reduce((total, m) => total + (Texte.analyserNombre(m[1]) || 0), 0) : null;
+        };
+        const fourmisTuees = somme(/et en tue\s+([\d\s]+)/g);
+        if (fourmisTuees !== null) detail.fourmisTuees = fourmisTuees;
+        const ennemisTues = somme(/et tuez\s+([\d\s]+)\s+ennemies?/g);
+        if (ennemisTues !== null) detail.ennemisTues = ennemisTues;
     }
 
     /**

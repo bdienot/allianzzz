@@ -15,15 +15,14 @@ class BoiteParametre extends Boite
 {
     constructor()
     {
-        super("o_boiteParametre", "Préférences", `<div id='o_tabsParametre' class='o_tabs'><ul><li><a href='#o_tabsParametre1'>Général</a></li><li><a href='#o_tabsParametre2'>Alliance</a></li><li><a href='#o_tabsParametre3'>Apparence</a></li></ul><div id='o_tabsParametre1'></div><div id='o_tabsParametre2'></div><div id='o_tabsParametre3'></div></div>
+        super("o_boiteParametre", "Préférences", `<div id='o_tabsParametre' class='o_tabs'><ul><li><a href='#o_tabsParametre2'>Alliance</a></li><li><a href='#o_tabsParametre3'>Apparence</a></li></ul><div id='o_tabsParametre2'></div><div id='o_tabsParametre3'></div></div>
             <p class="o_prefPied" title="Historique TDC et historique de l'armée de tous les serveurs, préférences de ce serveur. L'import ajoute ce qui manque et ne remplace rien.">Mes données :
                 <button type="button" id="o_prefExporter" class="o_button">Exporter</button> <button type="button" id="o_prefImporter" class="o_button">Importer…</button>
                 <input type="file" id="o_prefFichier" accept=".json,application/json" hidden/></p>
-            <p class="o_prefPied">Allianzzz v${Texte.echapper(VERSION)} · <button type="button" id="o_prefNouveautes" class="o_button">Voir les nouveautés</button></p>`);
+            <p class="o_prefPied">Allianzzz v${Texte.echapper(VERSION)}</p>`);
         this._paramCouleurs = ["couleurTitre", "couleur1", "couleur2", "couleur3", "couleurTexte"];
         this._paramStyle = [...this._paramCouleurs, "dockPosition", "dockVisible", "boiteShow", "boiteHide"];
         this._paramUtilitaire = ["rappelConvois"];
-        this._paramGeneral = ["affectationRessource", "uniteSonde", "ratioRecolte"];
     }
     /**
     * Affiche la boite.
@@ -35,7 +34,7 @@ class BoiteParametre extends Boite
     {
         if(super.afficher()){
             Boite.creerOnglets("#o_tabsParametre");
-            this.parametreStyle().parametreUtilitaire().parametreGeneral().event();
+            this.parametreStyle().parametreUtilitaire().event();
         }
         this.etatConvois();
     }
@@ -50,7 +49,6 @@ class BoiteParametre extends Boite
         super.event();
         for(let param of this._paramStyle) monProfil.parametre[param].ajouterEvent();
         for(let param of this._paramUtilitaire) monProfil.parametre[param].ajouterEvent();
-        for(let param of this._paramGeneral) monProfil.parametre[param].ajouterEvent();
         // la position de la barre d'outils s'applique sans recharger la page
         $("#dockPosition").on("change input", () => Dock.appliquerPosition());
         // le rappel des convois apparaît ou disparaît sans recharger la page
@@ -59,7 +57,6 @@ class BoiteParametre extends Boite
         });
         $("#o_prefCouleursDefaut").click(() => this.couleursParDefaut());
         $("#o_prefChercherConvois").click(() => this.chercherSectionConvois());
-        $("#o_prefNouveautes").click(() => afficherNouveautes(true));
         $("#o_prefExporter").click(() => this.exporter());
         $("#o_prefImporter").click(() => $("#o_prefFichier").trigger("click"));
         $("#o_prefFichier").change((e) => {
@@ -182,19 +179,6 @@ class BoiteParametre extends Boite
     static champ(nom)
     {
         return monProfil.parametre[nom].getForm();
-    }
-    parametreGeneral()
-    {
-        const champ = BoiteParametre.champ;
-        $("#o_tabsParametre1").append(`<form>
-            <p class='o_left o_reduce o_gras'>L'affectation sera automatique lors de la consultation de la page ressource</p>
-            ${champ("affectationRessource")}
-            <p class='o_left o_small'><em>Ratio : les ouvrières suivent la part choisie, même après une chasse ou un flood.</em></p>
-            ${champ("ratioRecolte")}
-            <p class='o_left o_reduce o_gras'>Nombre d'unités envoyées par le bouton « Sonder » de la page d'attaque</p>
-            ${champ("uniteSonde")}
-        </form>`);
-        return this;
     }
 }
 // taille maximale (octets) d'un fichier importé

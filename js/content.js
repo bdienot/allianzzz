@@ -8,14 +8,6 @@
 const VERSION = chrome.runtime.getManifest().version;
 // profil du joueur connecté, partagé par toutes les classes (créé au démarrage)
 var monProfil = null;
-// Présentation affichée une fois par version (version du manifeste)
-const NOUVEAUTES = [
-    "Allianzzz 1.0.0 : première version",
-    "Bandeau à droite : demandes de convois, armée, historique TDC et préférences",
-    "Menu Fourmilière : entrée « Synthèse » (ressources, constructions, armée, historique TDC)",
-    "Page Commerce : demandes de convois de l'alliance, enregistrées sur son forum",
-    "Préférences → Mes données : export et import de l'historique TDC et de l'historique de l'armée"
-];
 
 // une erreur dans un module ne doit pas empêcher les autres de s'afficher
 const securiser = (nom, action) => {
@@ -42,31 +34,16 @@ const ROUTES = [
     {test : (uri) => uri === "/Ressources.php", creer : (b) => new PageRessource(b.comptePlus)},
     {test : (uri) => uri === "/Armee.php", creer : (b) => new PageArmee(b.comptePlus)},
     {test : (uri) => uri === "/commerce.php", creer : (b) => new PageCommerce(b.comptePlus)},
-    {test : (uri) => uri === "/messagerie.php", creer : () => new PageMessagerie()},
-    {test : (uri) => (uri === "/alliance.php" && location.search === "") || uri === "/chat.php", creer : () => new PageChat()},
     {test : () => location.href.indexOf("/alliance.php?forum_menu") > 0, creer : () => new PageForum()},
-    {test : () => location.href.indexOf("/alliance.php?Membres") > 0, creer : () => new PageAlliance()},
-    {test : (uri) => location.href.indexOf("/Membre.php?Pseudo") > 0 || uri === "/Membre.php", creer : () => new PageProfil()},
-    {test : (uri) => uri === "/classementAlliance.php" && !!Dom.extractUrlParams()["alliance"], creer : () => new PageDescription()},
-    {test : () => location.href.indexOf("/ennemie.php?Attaquer") > 0 || location.href.indexOf("/ennemie.php?annuler") > 0, creer : (b) => new PageAttaquer(b.comptePlus)},
-    {test : (uri) => uri === "/ennemie.php" && location.search === "", creer : () => new PageEnnemie()}
 ];
 
 /**
-* Réglages des bibliothèques : langue française, formats de tri des tableaux.
+* Réglages des bibliothèques : langue française.
 */
 function configurerBibliotheques()
 {
     numeral.locale("fr");
     moment.locale("fr");
-    DataTable.ext.type.order["quantite-grade-pre"] = (d) => parseInt(d.replace(/\s/g, ""));
-    DataTable.ext.type.order["moment-D MMM YYYY-pre"] = (d) => moment(d.replace(".", ""), "D MMM YYYY", "fr", true).unix();
-    DataTable.ext.type.order["time-unformat-pre"] = (d) => Temps.timeToInt(d);
-    // styles DataTables limités aux tableaux d'Allianzzz (css/datatables.css, classe « o_dt », cf. outils/limiter-css.js) :
-    // le conteneur de chaque tableau et les menus de boutons ajoutés à <body> portent cette classe
-    DataTable.Dom.on("preInit.dt", (e, reglages) => reglages.tableWrapper.classList.add("o_dt"));
-    DataTable.Buttons.defaults.dom.collection.container.className += " o_dt";
-    DataTable.ext.buttons.collection.backgroundClassName = "dt-button-background o_dt";
 }
 
 /**
@@ -86,24 +63,6 @@ function brancherGestionnaires()
 }
 
 /**
-* Nouveautés de la version, présentées une fois après chaque mise à jour (pas à la première installation) ;
-* toujours avec forcer (bouton des préférences).
-*/
-function afficherNouveautes(forcer = false)
-{
-    const CLE_VERSION = "allianzzz_derniereVersionVue", vue = localStorage.getItem(CLE_VERSION);
-    if(vue === VERSION && !forcer) return;
-    localStorage.setItem(CLE_VERSION, VERSION);
-    if(vue == null && !localStorage.getItem(STOCKAGE.PARAMETRE) && !forcer) return;
-    Toast.afficher({
-        heading : `Allianzzz mis à jour (v${VERSION})`,
-        text : NOUVEAUTES.map((n) => Texte.echapper(n)),
-        hideAfter : false,
-        icon : "info"
-    });
-}
-
-/**
 * Services partagés par les pages : membres de l'alliance, historique TDC, forum de l'alliance.
 */
 function demarrerServices()
@@ -116,16 +75,13 @@ function demarrerServices()
 }
 
 /**
-* Outils présents sur toutes les pages : dock, horloge, boîte Compte+, entrée « Synthèse » du menu.
+* Outils présents sur toutes les pages : dock, boîte Compte+, entrée « Synthèse » du menu.
 *
 * @return {Object} boîtes partagées {comptePlus}
 */
 function afficherOutils()
 {
     securiser("dock", () => new Dock().afficher());
-    securiser("horloge", () => HorlogeJeu.afficher());
-    securiser("stocks", () => Production.enrichirBulleStocks());
-    securiser("nouveautés", afficherNouveautes);
     const boites = {comptePlus : new BoiteComptePlus()};
     securiser("boîte compte plus", () => boites.comptePlus.afficher());
     securiser("menu Synthèse", () => MenuSynthese.afficher());
@@ -145,8 +101,6 @@ function enrichirPage(boites)
     const route = ROUTES.find((r) => r.test(uri));
     if(route) securiser("page " + uri, () => route.creer(boites).executer());
     securiser("troupes dehors", () => TroupesDehors.surveiller());
-    // composition des chasses et attaques à côté des lignes du jeu (Armee.php les annote après sa propre lecture)
-    if(uri !== "/Armee.php") securiser("lignes des sorties", () => VueArmee.annoterLignes());
 }
 
 /**

@@ -35,9 +35,9 @@ const infobulle = (g, serie, rang) => { const cb = g.options.plugins.tooltip.cal
     parsed : typeof g.data.datasets[serie].data[rang] === "object" ? g.data.datasets[serie].data[rang] : {x : rang, y : g.data.datasets[serie].data[rang]}}; return {titre : cb.title([element]), ligne : cb.label(element)}; };
 
 verifier("Chart.js chargé, sans Highcharts", w.Chart && /^4\./.test(w.Chart.version) && typeof w.Highcharts === "undefined");
-const code = ["js/content.js", "js/compat.js", "js/page/Construction.js", "js/vue/VueArmee.js", "js/vue/VueHistorique.js", "js/service/Historique.js"].map(lire).join("\n");
+const code = ["js/content.js", "js/compat.js", "js/vue/VueArmee.js", "js/vue/VueHistorique.js", "js/service/Historique.js"].map(lire).join("\n");
 verifier("plus aucun appel à Highcharts dans le code", !/Highcharts\s*[.(]/.test(code) && !fs.existsSync(path.join(repo, "js/lib/highcharts.min.js")));
-verifier("seul Graphique.js appelle Chart.js", ["js/page/Construction.js", "js/vue/VueArmee.js", "js/vue/VueHistorique.js"].every((f) => !/new Chart\(/.test(lire(f)) && /Graphique\.tracer\(/.test(lire(f))));
+verifier("seul Graphique.js appelle Chart.js", ["js/vue/VueArmee.js", "js/vue/VueHistorique.js"].every((f) => !/new Chart\(/.test(lire(f)) && /Graphique\.tracer\(/.test(lire(f))));
 
 /* ---- coûts : catégories, deux axes logarithmiques, infobulle groupée ---- */
 {

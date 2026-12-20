@@ -48,6 +48,14 @@ verifier("sujet manuel : pas une demande d'Allianzzz", D.depuisSujet(s9927) === 
 const s712 = F.lireSujet(FA.contenuReponse(docXml(dump.sujets[0].brut)), "712");
 verifier("sujet fermé reconnu", s712.ferme === true && s712.messages.length === 4);
 
+// refus d'accès : seul le texte du jeu compte, pas un titre de sujet ou un message écrit par un joueur
+const REFUS = "Vous n'avez pas accès à ce forum.";
+const piege = brut673.replace(/(<a [^>]*class=["']?topic_forum[^>]*>)([^<]*)/, `$1${REFUS}`);
+verifier("titre de sujet contenant la phrase de refus : section lue quand même", piege !== brut673 && !FA.accesRefuse(FA.contenuReponse(docXml(piege))) && F.lireListe(FA.contenuReponse(docXml(piege))).some((s) => s.titre === REFUS));
+verifier("vraie réponse de refus reconnue", FA.accesRefuse(U.parseHtml(`<div class="simulateur">${REFUS}</div>`)) && FA.accesRefuse(`<p>${REFUS}</p>`));
+verifier("message de joueur contenant la phrase : pas un refus", !FA.accesRefuse(U.parseHtml(`<div class="messageForum"><div id="editMessage5">${REFUS}</div></div>`)));
+verifier("écriture : réponse avec un message contenant la phrase acceptée", (() => { try { FA.verifierEcriture(docXml(xml(`<div class="auteurForum">x</div><div class="messageForum"><div id="editMessage9">${REFUS}</div></div>`))); return true; } catch(e){ return false; } })());
+
 // ---- 2. Messages, titre, lignes pour l'extension ----
 verifier("titre", D.titre("Fourmilion", 400000, 2000000) === "[Ouverte] Fourmilion : 400k pommes, 2M bois" && D.titre("Fourmilion", 0, 1500, true) === "[Close] Fourmilion : 1,5k bois", D.titre("Fourmilion", 0, 1500, true));
 const mDem = D.messageDemande({nourriture : 400000, materiaux : 0, echeance : "2026-12-20", commentaire : "Pour la ponte ALZ1;f"});
@@ -221,8 +229,14 @@ const decoder = (o) => {
     await fc2.creerDemande(new D({nourriture : 400000, echeance : "2026-12-20"}));
     verifier("demande écrite : titre, message, section", ecrits.length === 1 && ecrits[0].titre === "[Ouverte] Fourmilion : 400k pommes" && ecrits[0].id === "970" && D.lireLigne(ecrits[0].message).type === "d", JSON.stringify(ecrits));
     enregistrer = false;
-    verifier("deuxième demande identique non retrouvée dans la section : erreur (la première ne compte pas)", /n'a pas été publiée/.test(await echoue(fc2.creerDemande(new D({nourriture : 400000}))) || ""));
+    const avantDoublon = ecrits.length, refusDoublon = await fc2.creerDemande(new D({nourriture : 400000})).then(() => null, (e) => e);
+    verifier("demande identique déjà ouverte : refusée sans rien écrire (code doublon)", refusDoublon && refusDoublon.code === "doublon" && ecrits.length === avantDoublon);
+    verifier("deuxième demande identique non retrouvée dans la section : erreur (la première ne compte pas)", /n'a pas été publiée/.test(await echoue(fc2.creerDemande(new D({nourriture : 400000}), {doublon : true})) || ""));
     enregistrer = true;
-    verifier("deuxième demande identique retrouvée : réussite", (await echoue(fc2.creerDemande(new D({nourriture : 400000})))) === null);
+    verifier("deuxième demande identique retrouvée : réussite", (await echoue(fc2.creerDemande(new D({nourriture : 400000}), {doublon : true}))) === null);
+    // envoi parti, relecture impossible : erreur « incertain », pas « non publiée »
+    const fc3 = new F({creerSujet : () => Promise.resolve(), consulterSection : (() => { let n = 0; return () => ++n === 1 ? Promise.resolve(docXml(xml(listeEcrits()))) : Promise.reject(new Error("réseau")); })()});
+    const incertain = await fc3.creerDemande(new D({nourriture : 1})).then(() => null, (e) => e);
+    verifier("relecture impossible après l'envoi : erreur « incertain »", incertain && incertain.code === "incertain" && /rechargez la page/.test(incertain.message), incertain && incertain.message);
     console.log(`${ok} OK, ${ko} KO`);
 })().catch((e) => { console.log("ERREUR", e); console.log(`${ok} OK, ${ko + 1} KO`); });

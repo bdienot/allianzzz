@@ -29,14 +29,6 @@ const P = w.Production, C = w.PageCommerce;
 verifier("capacité entrepôt niv 5", w.Couts.capaciteEntrepot(5) == 500 + 1200 * 32);
 verifier("délais de stock retirés (hors du périmètre de l'extension)", P.delaiStock === undefined && P.delaiRessources === undefined);
 
-const pageRessources = `<html><body><p>Production : <span id="nbNourriture"></span> votre armée consomme 1 000 nourritures par jour et 208 avec votre champignonnière</p>
-<input id="RecolteNourriture" value="10 000"><input id="RecolteMateriaux" value="5 000">
-<script>sommeN = sommeN * 2.4; var pourcentagePillage = 0; reste(1234, "retour_ouvrieres");</script></body></html>`;
-const prod = P.productionRessources(pageRessources);
-verifier("production nourriture", prod && prod.nourriture == 10000 * 2.4 + 208 - 1000, JSON.stringify(prod));
-verifier("production matériaux", prod && prod.materiaux == 12000, JSON.stringify(prod));
-verifier("prochain retour", prod && prod.retour == 1234, JSON.stringify(prod));
-
 verifier("capacité ouvrière étable 10", w.Couts.chargeOuvriere() == 15);
 const dispo = C.ouvrieresDisponibles();
 verifier("ouvrières disponibles", dispo && dispo.disponibles == 30000, JSON.stringify(dispo));

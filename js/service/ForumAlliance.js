@@ -53,15 +53,21 @@ class ForumAlliance
 
     /**
      * Le jeu répond "Vous n'avez pas accès à ce forum." pour une section absente ou interdite.
+     * Seul le texte du jeu compte : une réponse qui contient une liste de sujets ou des messages n'est pas un refus,
+     * et la phrase écrite par un joueur (titre de sujet, message) est ignorée.
      *
      * @static
      * @method accesRefuse
-     * @param {String} texte - Texte d'une réponse (texteReponse)
+     * @param {String|jQuery} contenu - HTML d'une réponse (texteReponse) ou réponse analysée (contenuReponse)
      * @return {Boolean}
      */
-    static accesRefuse(texte)
+    static accesRefuse(contenu)
     {
-        return texte.includes("Vous n'avez pas accès à ce forum.");
+        const racine = typeof contenu === "string" ? Dom.parseHtml(contenu) : contenu;
+        if (racine.find("#form_cat, .auteurForum").length) return false;
+        const copie = racine.clone();
+        copie.find(ForumAlliance.ECRIT_PAR_JOUEUR).remove();
+        return copie.text().includes("Vous n'avez pas accès à ce forum.");
     }
 
     /**
@@ -85,7 +91,7 @@ class ForumAlliance
         if (alerte) {
             throw new Error(`Le forum a refusé l'envoi : ${alerte.textContent.trim() || "sans explication"}.`);
         }
-        if (ForumAlliance.accesRefuse(racine.textContent)) {
+        if ([...racine.getElementsByTagName("cmd")].some((cmd) => ForumAlliance.accesRefuse(cmd.textContent))) {
             throw new Error("Le forum a refusé l'envoi : accès refusé.");
         }
         return data;
@@ -231,3 +237,5 @@ class ForumAlliance
 ForumAlliance.PAUSE_ECRITURE = 2000;
 ForumAlliance.CLE_DERNIERE_ECRITURE = "allianzzz_forumDerniereEcriture";
 ForumAlliance._file = Promise.resolve();
+// parties d'une réponse écrites par les joueurs (titres de sujets, messages) : ignorées pour détecter un refus d'accès
+ForumAlliance.ECRIT_PAR_JOUEUR = "a.topic_forum, .messageForum, div[id^='editTopic'], div[id^='editMessage']";

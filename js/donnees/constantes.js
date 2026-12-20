@@ -32,25 +32,12 @@ const COUT_UNITE = [5, 16, 20, 26, 30, 36, 70, 100, 30, 34, 44, 100, 150, 80, 90
 const VIE_UNITE = [-1, 8, 10, 13, 16, 20, 30, 40, 10, 12, 27, 35, 50, 50, 55];
 const ATT_UNITE = [-1, 3, 5, 7, 10, 15, 1, 1, 30, 35, 24, 55, 80, 50, 55];
 const DEF_UNITE = [-1, 2, 4, 6, 9, 14, 25, 35, 15, 18, 23, 1, 1, 50, 55];
-// Smileys du chat et de la messagerie : addRaccourciSmiley est une fonction du jeu, appelée par js/pont.js
-const SMILEYS = [
-    ["ant_pouce", "ant_smile", "ant_biggrin", "ant_laugh", "ant_tongue", "ant_bye", "ant_cool", "ant_interest", "ant_angel", "ant_smug", "ant_nudgewink", "ant_blink", "ant_unsure", "ant_shy", "ant_oh", "ant_sleep", "ant_sad", "ant_mad", "ant_doctor"],
-    ["doctor", "borg", "pirate", "sick2", "asian", "dunce", "canadian", "captain", "police", "santa", "cook", "farmer", "smurf", "gangster", "king", "king2", "pixie", "pirate2", "pirate3", "warrior", "card", "egypt", "fool", "hat"],
-    ["dead", "inv", "stretcher", "blue", "sick", "love", "cupid", "diablo", "crossbones", "fish", "cupid2", "construction", "flower", "drinks", "burp", "rain", "surf", "baloon", "sleep2", "rip", "scooter", "moto"],
-    ["whip", "shades", "kiss", "boxer", "gun", "bross", "whistling", "showoff", "noel_vache", "app", "book", "cake", "dance", "harhar", "juggle", "worthy", "fishing", "stereo", "music", "prison", "piece"],
-    ["noel_etoile", "noel_snowman10", "noel_snowman11", "noel_cadeau3", "noel_vache", "santa", "noel_pere", "noel_santa", "noel_bougie", "noel_chien2", "noel_chapeau", "noel_cadeau", "noel_sapin3", "noel_snowman4", "noel_snowman3", "noel_chaussette", "noel_flocon", "noel_snowman5", "noel_sapin2", "noel_snowman8", "noel_bonnet", "noel_renne", "noel_renne3"],
-    ["dollar", "ninja", "bat", "whistles", "showoff2", "barbarian", "magi", "prof", "witch", "pirate4", "bicycle", "scooter2", "police2", "dragon", "panic", "dog", "plane"]
-];
-const listeSmileys = (noms) => "<img src='images/carte/rien.gif' width='1' height='39'>\n" + noms.map((nom) => `<img src='images/smiley/${nom}.gif' data-o-jeu='["addRaccourciSmiley","message","${nom}"]'>`).join("\n");
-const [LISTESMILEY1, LISTESMILEY2, LISTESMILEY3, LISTESMILEY4, LISTESMILEY5, LISTESMILEY6] = SMILEYS.map(listeSmileys);
 // Image diverses de fourmizzz
 const IMG_POMME = "<img src='images/icone/icone_pomme.gif' alt='Nourriture' class='o_vAlign' height='18' title='Consommation Journalière' />";
-const IMG_MAT = "<img src='images/icone/icone_bois.gif' alt='Materiaux' height='18'/>";
 const IMG_VIE = "<img src='images/icone/icone_coeur.gif' class='o_vAlign' height='18' width='18'/>";
 const IMG_ATT = "<img src='images/icone/icone_degat_attaque.gif'  alt='Dégâts en attaque :' class='o_vAlign'height='18' title='Dégâts en attaque :' />";
 const IMG_DEF = "<img src='images/icone/icone_degat_defense.gif' alt='Dégâts en défense :' class='o_vAlign' height='18' title='Dégâts en défense :' />";
 // Image pour l'extension
-const IMG_COPIER = chrome.runtime.getURL("images/copy.png");
 const IMG_DOWN = chrome.runtime.getURL("images/down.png");
 const IMG_UP = chrome.runtime.getURL("images/up.png");
 
@@ -62,8 +49,7 @@ const STOCKAGE = {
     ALLIANCE : "allianzzz_alliance",                      // membres de l'alliance (cache)
     HISTORIQUE : "allianzzz_historique",                  // historique TDC : chrome.storage.local, suffixé par le serveur (StockageHistorique)
     HISTORIQUE_ANALYSE : "allianzzz_historique_derniereAnalyse",
-    HISTORIQUE_CONVERSATIONS : "allianzzz_historique_conversations",
-    CHASSE_ANNULATION_ECHEC : "allianzzz_chasseAnnulationEchec" // sessionStorage
+    HISTORIQUE_CONVERSATIONS : "allianzzz_historique_conversations"
 };
 const TOAST_ERROR = {heading : "Erreur", icon : "error"};
 const TOAST_SUCCESS = {heading : "Succès", icon : "success"};

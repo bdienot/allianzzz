@@ -1,30 +1,28 @@
-// Tests : totaux de la page Alliance (js/modele/Alliance.js, lireTableauMembres) — nombres affichés avec séparateurs de milliers.
-// Le tableau des membres est chargé à part par le jeu (absent des pages enregistrées) : il est reconstruit ici, mêmes colonnes.
+// Tests : membres de l'alliance (js/modele/Alliance.js, analyserMembres) — icônes attaque et défense calculées avec le terrain
+// de l'entête du jeu. Le tableau des membres est chargé à part par le jeu (absent des pages enregistrées) : il est reconstruit ici.
 const {JSDOM} = require("jsdom"), fs = require("fs"), path = require("path");
 const repo = process.argv[2] || path.join(__dirname, "..");
 let ok = 0, ko = 0;
 const verifier = (nom, cond, info) => { cond ? ok++ : ko++; console.log((cond ? "OK  " : "KO  ") + nom + (!cond && info !== undefined ? "\n   -> " + info : "")); };
 const lire = (f) => fs.readFileSync(path.join(repo, f), "utf8");
 
-// colonnes de alliance.php?Membres à partir de la 4e (pseudo) : pseudo, défense, terrain, attaque, technologie, fourmilière
-const membres = [
-    ["Alpha", "12 345 678", "1 012", "45"],
-    ["Beta", "987 654", "312", "1 234"],
-    ["Gamma", "1\u00a0000", "7", "8"]
-];
-const lignes = membres.map(([pseudo, terrain, techno, fourmi]) =>
-    `<tr><td>1</td><td>1</td><td>Rang</td><td>${pseudo}</td><td></td><td>${terrain}</td><td></td><td>${techno}</td><td>${fourmi}</td></tr>`).join("");
-const w = new JSDOM(`<!DOCTYPE html><body><table id="tabMembresAlliance"><tr><th>N</th><th>N</th><th>R</th><th>Pseudo</th><th>D</th><th>Terrain</th><th>A</th><th>Technologie</th><th>Fourmilière</th></tr>${lignes}</table></body>`,
-    {runScripts : "outside-only", url : "https://s4.fourmizzz.fr/alliance.php?Membres"}).window;
+const w = new JSDOM(`<!DOCTYPE html><body></body>`, {runScripts : "outside-only", url : "https://s4.fourmizzz.fr/alliance.php"}).window;
 w.eval(lire("js/lib/jquery.min.js"));
 w.eval("var Jeu = {comptePlus : true}; var EFFET = [\"Fade\"]; var NB_UNITES = 14;" + lire("js/modele/Parametre.js") + lire("js/modele/Joueur.js") + lire("js/modele/Alliance.js") + "\nwindow.Alliance = Alliance;");
 
-const alliance = new w.Alliance({tag : "TAG"}).lireTableauMembres(3);
-verifier("membres lus", Object.keys(alliance.joueurs).join() === "Alpha,Beta,Gamma", Object.keys(alliance.joueurs).join());
-verifier("terrain : séparateurs de milliers (espace, espace insécable)", alliance.calculTerrain() === 12345678 + 987654 + 1000, alliance.calculTerrain());
-verifier("technologie : « 1 012 » compte 1 012, pas 0", alliance.calculTechnologie() === 1012 + 312 + 7, alliance.calculTechnologie());
-verifier("fourmilière : « 1 234 » compte 1 234, pas 0", alliance.calculFourmiliere() === 45 + 1234 + 8, alliance.calculFourmiliere());
-verifier("cellule vide ou sans nombre : 0", w.Alliance.entier("") === 0 && w.Alliance.entier(null) === 0 && w.Alliance.entier("—") === 0 && w.Alliance.entier("1.234") === 1234);
+/* ---------- icônes attaque / défense : terrain du joueur pris dans l'entête du jeu ---------- */
+w.eval(lire("js/lib/numeral.js") + lire("js/commun/Texte.js") + "\nwindow.Texte = Texte;");
+w.eval("Jeu.terrain = 1000000; var monProfil = {terrain : -1};");
+const table = w.$(`<div><table id="tabMembresAlliance"><tr><th>Pseudo</th><th>Terrain</th></tr>
+    <tr><td><a href="Membre.php?Pseudo=Proche">Proche</a></td><td>1 500 000</td></tr>
+    <tr><td><a href="Membre.php?Pseudo=Loin">Loin</a></td><td>5 000 000</td></tr></table></div>`);
+const lus = w.Alliance.analyserMembres(table);
+verifier("profil jamais chargé (terrain -1) : terrain de l'entête utilisé, icônes justes",
+    lus.Proche && lus.Proche.defense && lus.Proche.attaque && lus.Loin && !lus.Loin.defense && !lus.Loin.attaque, JSON.stringify(lus));
+w.eval("Jeu.terrain = NaN; monProfil.terrain = 1000000;");
+verifier("entête illisible : repli sur le terrain du profil", w.Alliance.monTerrain() === 1000000);
+w.eval("monProfil.terrain = -1;");
+verifier("aucun terrain connu : 0, aucune icône", w.Alliance.monTerrain() === 0 && !w.Alliance.analyserMembres(table).Proche.defense);
 
 console.log(`\n${ok} OK, ${ko} KO`);
 process.exit(ko ? 1 : 0);

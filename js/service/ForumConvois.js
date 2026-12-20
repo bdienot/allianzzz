@@ -210,7 +210,7 @@ class ForumConvois
     {
         const racine = ForumAlliance.contenuReponse(await this._client.consulterSection(id)),
             active = racine.find(`span.forum${id}`).first().text().replace(/\s+/g, " ").trim();
-        if(ForumAlliance.accesRefuse(racine.text()) || active !== ForumConvois.NOM_SECTION) return null;
+        if(ForumAlliance.accesRefuse(racine) || active !== ForumConvois.NOM_SECTION) return null;
         return ForumConvois.lireListe(racine);
     }
     /* ------------------------------------------------------------------ */
@@ -219,10 +219,15 @@ class ForumConvois
     /**
     * Crée le sujet d'une demande du joueur.
     *
+    * Une demande identique déjà ouverte (même titre, même auteur) n'est republiée qu'avec options.doublon : sinon
+    * l'erreur a le code "doublon". Si l'envoi est parti mais que la relecture échoue, l'erreur a le code "incertain" :
+    * la demande est peut-être publiée, il ne faut pas la renvoyer sans relire le forum.
+    *
     * @param {DemandeConvoi} demande nourriture, materiaux, echeance, commentaire
+    * @param {Object} options doublon : publier même si une demande identique est déjà ouverte
     * @return {Promise}
     */
-    async creerDemande(demande)
+    async creerDemande(demande, options = {})
     {
         const id = await this.section();
         if(!id) throw new Error("Section des convois introuvable : un administrateur du forum doit ouvrir le forum avec Allianzzz.");
@@ -230,9 +235,18 @@ class ForumConvois
             moi = String(monProfil.pseudo).toLowerCase(), espaces = (t) => String(t).replace(/\s+/g, " ").trim(),
             miens = (liste) => (liste || []).filter((s) => s.titre === espaces(titre) && s.auteur.toLowerCase() === moi).length;
         // le sujet créé doit apparaître dans la section : on compte les sujets du joueur au même titre avant et après
+        const erreur = (message, code) => Object.assign(new Error(message), {code});
         const avant = miens(await this._liste(id));
+        if(avant > 0 && !options.doublon) throw erreur("Une demande identique est déjà ouverte sur le forum.", "doublon");
         await this._client.creerSujet(titre, DemandeConvoi.messageDemande(demande), id);
-        if(miens(await this._liste(id)) <= avant) throw new Error("La demande n'apparaît pas sur le forum : elle n'a pas été publiée.");
+        let apres;
+        try{
+            apres = await this._liste(id);
+        }catch(e){
+            apres = null;
+        }
+        if(apres === null) throw erreur("La demande a été envoyée mais le forum n'a pas pu être relu : rechargez la page pour vérifier qu'elle est publiée avant de la renvoyer.", "incertain");
+        if(miens(apres) <= avant) throw new Error("La demande n'apparaît pas sur le forum : elle n'a pas été publiée.");
     }
     /**
     * Ajoute un message (convoi, annulation, clôture) au sujet d'une demande, puis relit le sujet pour vérifier qu'il y

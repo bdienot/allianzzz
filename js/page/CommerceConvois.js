@@ -227,13 +227,25 @@ class CommerceConvois
             Toast.afficher({...TOAST_WARNING, text : "Indiquez une quantité de pommes ou de bois (ex. 400000, 400k, 2M)."});
             return this;
         }
-        const bouton = $("#o_publierDemande").prop("disabled", true);
+        const bouton = $("#o_publierDemande").prop("disabled", true),
+            demande = new DemandeConvoi({nourriture : n, materiaux : m, echeance : $("#o_demandeE").val() || "", commentaire : $("#o_demandeC").val()});
         try{
-            await this._forum.creerDemande(new DemandeConvoi({nourriture : n, materiaux : m, echeance : $("#o_demandeE").val() || "", commentaire : $("#o_demandeC").val()}));
+            try{
+                await this._forum.creerDemande(demande);
+            }catch(erreur){
+                if(erreur.code !== "doublon") throw erreur;
+                if(!confirm("Vous avez déjà une demande identique ouverte sur le forum. En publier une autre ?")){
+                    bouton.prop("disabled", false);
+                    return this;
+                }
+                await this._forum.creerDemande(demande, {doublon : true});
+            }
             Toast.afficher({...TOAST_SUCCESS, text : "Demande publiée sur le forum de l'alliance."});
         }catch(erreur){
-            bouton.prop("disabled", false);
             Toast.afficher({...TOAST_ERROR, text : CommerceConvois.raison(erreur, "Une erreur réseau a empêché la publication de la demande.")});
+            // envoi peut-être enregistré : pas de nouveau clic avant d'avoir relu le forum
+            if(erreur.code === "incertain") return this.charger();
+            bouton.prop("disabled", false);
             return this;
         }
         return this.charger();
