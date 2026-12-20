@@ -78,10 +78,10 @@ class BoiteParametre extends Boite
     {
         try{
             const contenu = await Donnees.telecharger(), serveurs = [...new Set(Object.keys(contenu.historiques).map((nom) => nom.split("_")[1]))].sort();
-            $.toast({...TOAST_SUCCESS, text : serveurs.length ? "Données exportées (" + Texte.echapper(serveurs.join(", ")) + ")." : "Fichier exporté : aucun historique n'est encore enregistré."});
+            Toast.afficher({...TOAST_SUCCESS, text : serveurs.length ? "Données exportées (" + Texte.echapper(serveurs.join(", ")) + ")." : "Fichier exporté : aucun historique n'est encore enregistré."});
         }catch(erreur){
             console.warn("Allianzzz : export impossible", erreur);
-            $.toast({...TOAST_ERROR, text : "Export impossible : " + Texte.echapper(erreur.message || String(erreur))});
+            Toast.afficher({...TOAST_ERROR, text : "Export impossible : " + Texte.echapper(erreur.message || String(erreur))});
         }
     }
     /**
@@ -103,10 +103,10 @@ class BoiteParametre extends Boite
             const bilan = await Donnees.importer(contenu), serveurs = Object.keys(bilan.serveurs).sort(),
                 details = serveurs.map((serveur) => `${serveur} : ${bilan.serveurs[serveur]} entrée(s) ajoutée(s)`);
             if(bilan.preferences) details.push("préférences reprises (rechargez la page)");
-            $.toast({...TOAST_SUCCESS, hideAfter : 8000, text : details.length ? details.map((d) => Texte.echapper(d)) : "Ce fichier ne contient aucun historique."});
+            Toast.afficher({...TOAST_SUCCESS, hideAfter : 8000, text : details.length ? details.map((d) => Texte.echapper(d)) : "Ce fichier ne contient aucun historique."});
         }catch(erreur){
             console.warn("Allianzzz : import impossible", erreur);
-            $.toast({...TOAST_ERROR, text : "Import impossible : " + Texte.echapper(erreur.message || String(erreur))});
+            Toast.afficher({...TOAST_ERROR, text : "Import impossible : " + Texte.echapper(erreur.message || String(erreur))});
         }
     }
     parametreStyle()
@@ -154,7 +154,7 @@ class BoiteParametre extends Boite
         try{
             await new ForumConvois().section(true);
         }catch(erreur){
-            $.toast({...TOAST_ERROR, text : "Une erreur réseau a empêché de lire le forum de l'alliance."});
+            Toast.afficher({...TOAST_ERROR, text : "Une erreur réseau a empêché de lire le forum de l'alliance."});
         }
         bouton.prop("disabled", false);
         return this.etatConvois();

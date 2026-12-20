@@ -22,10 +22,9 @@ class PageProfil
     executer()
     {
         this._profil = new Joueur({pseudo : $("h2").text()});
-        let regexp = new RegExp("x=(\\d*) et y=(\\d*)"), ligne  = $(".boite_membre").find("a[href^='carte2.php?']").text();
-        const coordonnees = ligne.match(regexp);
-        this._profil.x = coordonnees ? ~~coordonnees[1] : -1;
-        this._profil.y = coordonnees ? ~~coordonnees[2] : -1;
+        const coordonnees = PageProfil.lireCoordonnees($(".boite_membre"));
+        this._profil.x = coordonnees ? coordonnees.x : -1;
+        this._profil.y = coordonnees ? coordonnees.y : -1;
         this._profil.mv = $(".boite_membre table:eq(0) tr:eq(0) td:eq(0)").text().includes("Joueur en vacances");
         this._profil.id = (($("a[href^='commerce.php?ID=']").attr("href") || "").match(/\d+/) || [this._profil.id])[0];
         this._profil.terrain = numeral($(".tableau_score tr:eq(1) td:eq(1)").text()).value();
@@ -38,6 +37,21 @@ class PageProfil
             Temps.incrementTime(monProfil.getTempsParcours2(this._profil), "o_tempsRetour", "o_tempsRetourRapport");
         }
         return this;
+    }
+    /**
+    * Coordonnées du joueur, lues dans le lien vers la carte (« carte.php?x=37&y=42 », texte « x=37 et y=42 »).
+    *
+    * @static
+    * @param {jQuery} racine boîte du profil
+    * @return {Object} {x, y}, ou null si aucun lien n'en donne
+    */
+    static lireCoordonnees(racine)
+    {
+        for(const lien of $(racine).find("a[href*='carte']").toArray()){
+            const adresse = /[?&]x=(\d+)&(?:amp;)?y=(\d+)/.exec($(lien).attr("href") || "") || /x=(\d+) et y=(\d+)/.exec($(lien).text());
+            if(adresse) return {x : parseInt(adresse[1]), y : parseInt(adresse[2])};
+        }
+        return null;
     }
     plus()
     {

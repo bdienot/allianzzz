@@ -52,19 +52,21 @@ class StockageArmee
         };
     }
     /**
-    * Applique une modification à l'historique, l'une après l'autre (les écritures de la page ne se chevauchent pas).
+    * Applique une modification à l'historique, l'une après l'autre : les écritures de la page ne se chevauchent pas, et
+    * celles des autres onglets attendent la fin de la lecture-écriture (Donnees.avecVerrou).
     *
     * @private
     * @param {Function} modifier (historique) -> false si rien n'a changé
-    * @return {Promise<Boolean>} false si la modification n'a pas pu être enregistrée
+    * @return {Promise<Boolean>} false si la modification n'a pas pu être enregistrée (stockage de l'extension
+    * indisponible compris)
     */
     static _modifier(modifier)
     {
-        if(!StockageArmee._disponible()) return Promise.resolve(true);
-        StockageArmee._file = StockageArmee._file.then(async () => {
+        if(!StockageArmee._disponible()) return Promise.resolve(false);
+        StockageArmee._file = StockageArmee._file.then(() => Donnees.avecVerrou(StockageArmee._cle(), async () => {
             const historique = await StockageArmee.lire();
             if(modifier(historique) !== false) await chrome.storage.local.set({[StockageArmee._cle()] : historique});
-        }).then(() => true, (erreur) => {
+        })).then(() => true, (erreur) => {
             console.warn("Allianzzz : historique de l'armée non enregistré", erreur);
             return false;
         });

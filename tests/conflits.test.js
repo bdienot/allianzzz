@@ -21,8 +21,6 @@ for(const feuille of propres){
     const libres = selecteurs(lire(feuille)).filter((s) => !/[.#]o_|\[id\^="o_/.test(s) && !EXCEPTIONS.some((e) => e.test(s)));
     verifier(feuille + " : chaque règle vise un élément d'Allianzzz (o_) ou une exception connue", libres.length === 0, libres.slice(0, 8).join(" | "));
 }
-const toasts = selecteurs(lire("css/toasts.css")).filter((s) => !s.includes("jq-"));
-verifier("css/toasts.css : chaque règle porte le préfixe de la bibliothèque (jq-)", toasts.length === 0, toasts.slice(0, 5).join(" | "));
 
 /* ---- classes : celles du CSS existent dans le code (un renommage oublié d'un côté se voit ici) ---- */
 const classesCss = new Set(propres.flatMap((f) => [...lire(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{[^}]*\}/g, "{}").matchAll(/\.(o_[\w-]+)/g)].map((m) => m[1])));

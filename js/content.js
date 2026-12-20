@@ -95,12 +95,10 @@ function afficherNouveautes(forcer = false)
     if(vue === VERSION && !forcer) return;
     localStorage.setItem(CLE_VERSION, VERSION);
     if(vue == null && !localStorage.getItem(STOCKAGE.PARAMETRE) && !forcer) return;
-    $.toast({
-        heading : `Allianzzz mis à jour (v${Texte.echapper(VERSION)})`,
+    Toast.afficher({
+        heading : `Allianzzz mis à jour (v${VERSION})`,
         text : NOUVEAUTES.map((n) => Texte.echapper(n)),
         hideAfter : false,
-        allowToastClose : true,
-        position : {top : 30, right : 100},
         icon : "info"
     });
 }

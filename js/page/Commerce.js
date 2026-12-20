@@ -55,14 +55,8 @@ class PageCommerce
     plus()
     {
         // autocomplete sur le champs pseudo
-        $("#pseudo_convoi").autocomplete({
-            source : (request, response) => {
-                // requete pour autocomplete
-                Joueur.rechercher(request.term).then((data) => {response(Dom.extraitRecherche(data, true, false));});
-            },
-            position : {my : "left top-5", at : "left bottom"},
-            delay : 0,
-            minLength : 3
+        Autocompletion.attacher("#pseudo_convoi", {
+            source : (terme) => Joueur.rechercher(terme).then((data) => Dom.extraitRecherche(data, true, false))
         });
         // sauvegarde des convois pour la boîte Compte+
         const listeConvoi = this._convois.map((c) => ({cible : c.joueur, sens : c.sens, nou : c.nourriture, mat : c.materiaux, exp : c.fin}));

@@ -16,13 +16,11 @@
         "world" : "MAIN"
     }, {
         "matches" : ["https://*.fourmizzz.fr/*"],
-        "css" : ["css/jquery-ui/jquery-ui.min.css", "css/allianzzz.css", "css/historique.css",
-            "css/armee.css", "css/toasts.css", "css/datatables.css"],
+        "css" : ["css/allianzzz.css", "css/historique.css",
+            "css/armee.css", "css/datatables.css"],
         "js" : [
             "js/lib/jquery.min.js",
-            "js/lib/jquery-ui.min.js",
             "js/compat.js",
-            "js/lib/jquery-toast.min.js",
             "js/lib/chart.min.js",
             "js/lib/datatables.min.js",
             "js/lib/numeral.js",
@@ -36,6 +34,7 @@
             "js/commun/Texte.js",
             "js/commun/Temps.js",
             "js/commun/Dom.js",
+            "js/commun/Interface.js",
             "js/commun/Jeu.js",
             "js/service/ApiFourmizzz.js",
             "js/service/HorlogeJeu.js",
@@ -86,7 +85,7 @@
         ]
     }],
     "web_accessible_resources" : [{
-        "resources" : ["images/*", "css/jquery-ui/images/*"],
+        "resources" : ["images/*"],
         "matches" : ["https://*.fourmizzz.fr/*"]
     }]
 }

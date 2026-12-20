@@ -16,7 +16,7 @@ if(!w.numeral.locales.fr) vm.runInContext(fs.readFileSync(path.join(repo, "js/li
 w.numeral.locale("fr"); w.moment.locale("fr");
 w.chrome = {runtime : {getURL : (p) => "chrome-extension://x/" + p, getManifest : () => ({version : "0"})}};
 require("./outils/faux_chrome_storage")(w);
-w.$.toast = (o) => (w.toasts = w.toasts || []).push(o.text);
+w.Toast = {afficher : (o) => (w.toasts = w.toasts || []).push(o.text)};
 for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/service/ForumAlliance.js", "js/modele/DemandeConvoi.js", "js/service/ForumConvois.js"]){
     let src = fs.readFileSync(path.join(repo, f), "utf8");
     src += "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/gm)].map((m) => `globalThis.${m[1]} = ${m[1]};`).join("");
@@ -92,23 +92,66 @@ const dem3 = D.depuisSujet(F.lireSujet(U.parseHtml(html2 + rendre("Fourmilion", 
 verifier("clôture du demandeur", dem3.close === true);
 verifier("clôture d'un autre : ignorée", D.depuisSujet(F.lireSujet(U.parseHtml(html2 + rendre("brindille", D.messageCloture(1, 1))), "500")).close === false);
 verifier("sujet fermé : demande close", D.depuisSujet({...sujet, ferme : true}).close === true);
+// faux convois écrits à la main par un autre membre
+const faux = (texte) => D.depuisSujet(F.lireSujet(U.parseHtml(html + rendre("Myrmidon42", texte)), "500"));
+const enAvant = faux("Convoi envoyé.\nALZ1;c;i=zz;n=999999999;m=999999999;a=0");
+verifier("faux convoi arrivé en 1970 (a=0) : ignoré", enAvant.convois.length === 2 && !enAvant.estComplete(maintenant), enAvant.convois.map((c) => c.id).join());
+const enorme = faux(`Convoi envoyé.\nALZ1;c;i=zz;n=999999999;m=999999999;a=${Math.round(enRoute / 1000)}`), bz = enorme.bilan(maintenant);
+verifier("convoi démesuré : compté pour le reste de la demande seulement", enorme.convois.find((c) => c.id === "zz").nourriture === 150000 && enorme.convois.find((c) => c.id === "zz").materiaux === 50000 && bz.route.n + bz.livre.n === 400000 && bz.route.m + bz.livre.m === 100000, JSON.stringify(bz));
+const sansArrivee = faux("Convoi envoyé.\nALZ1;c;i=zz;n=1000;m=0");
+verifier("convoi sans arrivée : ignoré", !sansArrivee.convois.some((c) => c.id === "zz"));
+// cadenas : celui du jeu en fin de sujet, pas une image dans un message
+const cadenasMessage = F.lireSujet(U.parseHtml(html.replace("Bien reçu ? ;-)", `Fermé ? <img src="images/icone/lock.png"/>`)), "500");
+verifier("image de cadenas dans un message : sujet pas fermé", cadenasMessage.ferme === false && /Fermé \?/.test(cadenasMessage.messages.at(-1).texte));
+verifier("cadenas du jeu en fin de sujet : sujet fermé", F.lireSujet(U.parseHtml(html + `<br /><img src="images/icone/lock.png" /> <strong>Sujet Fermé</strong>`), "500").ferme === true);
 
 // ---- 4. Encodage des envois (formulaire POST puis requête xajax décodée par le jeu) ----
 const envois = [];
 w.$.ajax = (o) => { envois.push(o); return Promise.resolve(docXml(xml(""))); };
 const client = new FA();
 const texte = "Convoi : 40 000 pommes & 0 bois\nC'est 100% + ça ; a=b é 😜";
-client.envoyerMessage("500", texte);
-client.creerSujet("[Ouverte] A & B : 1+1", texte, "900");
 const decoder = (o) => {
     const corps = new URLSearchParams(new URLSearchParams(o.data).toString()).get("xajaxargs[]");
     return new URLSearchParams(/<q>([\s\S]*)<\/q>/.exec(corps)[1]);
 };
-verifier("message encodé : &, +, %, =, ;, accents, emoji et retours à la ligne intacts", decoder(envois[0]).get("message") === texte && decoder(envois[0]).get("topic") === "500");
-verifier("titre encodé", decoder(envois[1]).get("sujet") === "[Ouverte] A & B : 1+1" && decoder(envois[1]).get("message") === texte && decoder(envois[1]).get("cat") === "900");
 
 // ---- 5. ForumConvois : section, lecture avec cache, création par un administrateur ----
 (async () => {
+    FA.PAUSE_ECRITURE = 0;
+    await client.envoyerMessage("500", texte);
+    await client.creerSujet("[Ouverte] A & B : 1+1", texte, "900");
+    verifier("message encodé : &, +, %, =, ;, accents, emoji et retours à la ligne intacts", decoder(envois[0]).get("message") === texte && decoder(envois[0]).get("topic") === "500");
+    verifier("titre encodé", decoder(envois[1]).get("sujet") === "[Ouverte] A & B : 1+1" && decoder(envois[1]).get("message") === texte && decoder(envois[1]).get("cat") === "900");
+
+    // ---- 4 bis. Écritures : réponse vérifiée, une à la fois, 2 secondes entre deux ----
+    const echoue = async (promesse) => { try{ await promesse; return null; }catch(e){ return e.message; } };
+    w.$.ajax = () => Promise.resolve("<!DOCTYPE html><html><body><div class='boite_connexion_titre'>Connexion</div></body></html>");
+    verifier("écriture : page de connexion (session expirée) = refus", /session expirée/.test(await echoue(client.envoyerMessage("500", "x")) || ""));
+    w.$.ajax = () => Promise.resolve(`<?xml version="1.0" encoding="utf-8" ?><xjx><cmd n="al"><![CDATA[Vous postez trop vite]]></cmd></xjx>`);
+    verifier("écriture : alerte du forum = refus, avec son texte", /trop vite/.test(await echoue(client.envoyerMessage("500", "x")) || ""));
+    w.$.ajax = () => Promise.resolve(docXml(xml("Vous n'avez pas accès à ce forum.")));
+    verifier("écriture : accès refusé = refus", /accès refusé/.test(await echoue(client.creerSujet("t", "x", "1")) || ""));
+    w.$.ajax = () => Promise.reject({status : 0});
+    verifier("écriture : erreur réseau transmise", (await echoue(client.envoyerMessage("500", "x"))) !== null);
+    w.$.ajax = () => Promise.resolve(docXml(xml("")));
+    verifier("écriture : réponse xajax normale acceptée (texte ou document)", (await echoue(client.envoyerMessage("500", "x"))) === null && (await echoue(Promise.resolve().then(() => FA.verifierEcriture(xml(""))))) === null);
+    FA.PAUSE_ECRITURE = 60;
+    const instants = [];
+    w.$.ajax = () => { instants.push(Date.now()); return Promise.resolve(docXml(xml(""))); };
+    await Promise.all([client.envoyerMessage("1", "a"), client.envoyerMessage("2", "b"), client.modifierSujet("t", "c", "3")]);
+    verifier("écritures simultanées : l'une après l'autre, espacées de la pause", instants.length === 3 && instants[1] - instants[0] >= 55 && instants[2] - instants[1] >= 55, JSON.stringify(instants.map((t) => t - instants[0])));
+    FA.PAUSE_ECRITURE = 0;
+
+    // ---- 4 ter. ForumConvois.ajouter : message relu dans le sujet ----
+    const ligneConvoi = D.messageConvoi({id : "k7", nourriture : 1000, materiaux : 0, arrivee : enRoute});
+    let sujetRelu = rendre("Fourmilion", D.messageDemande({nourriture : 5000, materiaux : 0}), true);
+    const fauxEcriture = {envoyerMessage : () => Promise.resolve(), consulterSujet : () => Promise.resolve(docXml(xml(sujetRelu, "forum")))};
+    verifier("message posté mais absent du sujet : erreur", /n'a pas été enregistré/.test(await echoue(new F(fauxEcriture).ajouter({sujet : "500"}, ligneConvoi)) || ""));
+    sujetRelu += rendre("brindille", ligneConvoi);
+    verifier("même ligne postée par un autre joueur : ne compte pas", /n'a pas été enregistré/.test(await echoue(new F(fauxEcriture).ajouter({sujet : "500"}, ligneConvoi)) || ""));
+    sujetRelu += rendre("Fourmilion", ligneConvoi);
+    verifier("message retrouvé dans le sujet : réussite", (await echoue(new F(fauxEcriture).ajouter({sujet : "500"}, ligneConvoi))) === null);
+
     const sectionsHtml = `<div id="cat_forum"><span class="forum673 categorie_forum">Convois</span> <span class="forum950 categorie_forum">Convois Allianzzz</span></div>`;
     const listeHtml = (reponses, dernier) => sectionsHtml.replace("forum950 categorie_forum", "forum950 ligne_paire") + `<form id="form_cat"><table>
         <tr><td rowspan=2></td><td><a class="topic_forum" href="#" onclick="xajax_callGetTopic(500); return false;">${D.titre("Fourmilion", 400000, 100000)}</a></td><td rowspan=2><div align="right"><a href="Membre.php?Pseudo=x">x</a> <br>${dernier}</div></td></tr>
@@ -166,8 +209,20 @@ verifier("titre encodé", decoder(envois[1]).get("sujet") === "[Ouverte] A & B :
     verifier("section déjà là : retenue sans création", (await fc.preparer()) === "970" && !appels.length && w.localStorage.getItem(F.CLE_SECTION) === "970");
     // écriture d'une demande
     const ecrits = [];
-    const fc2 = new F({creerSujet : (titre, message, id) => { ecrits.push({titre, message, id}); return Promise.resolve(); }});
+    // section 970 : ses sujets sont ceux écrits (titre, auteur Fourmilion), ou aucun si l'écriture n'est pas enregistrée
+    let enregistrer = true;
+    const listeEcrits = () => `<span class="forum970 ligne_paire">Convois Allianzzz</span><form id="form_cat"><table>` + ecrits.filter((e) => e.garde).map((e, i) => `
+        <tr><td rowspan=2></td><td><a class="topic_forum" href="#" onclick="xajax_callGetTopic(${600 + i}); return false;">${e.titre}</a></td><td rowspan=2><div>18 déc.</div></td></tr>
+        <tr><td><div>par <a href="Membre.php?Pseudo=Fourmilion">Fourmilion</a> | <strong>0</strong> réponse</div></td></tr>`).join("") + `</table></form>`;
+    const fc2 = new F({
+        creerSujet : (titre, message, id) => { ecrits.push({titre, message, id, garde : enregistrer}); return Promise.resolve(); },
+        consulterSection : () => Promise.resolve(docXml(xml(listeEcrits())))
+    });
     await fc2.creerDemande(new D({nourriture : 400000, echeance : "2026-12-20"}));
     verifier("demande écrite : titre, message, section", ecrits.length === 1 && ecrits[0].titre === "[Ouverte] Fourmilion : 400k pommes" && ecrits[0].id === "970" && D.lireLigne(ecrits[0].message).type === "d", JSON.stringify(ecrits));
+    enregistrer = false;
+    verifier("deuxième demande identique non retrouvée dans la section : erreur (la première ne compte pas)", /n'a pas été publiée/.test(await echoue(fc2.creerDemande(new D({nourriture : 400000}))) || ""));
+    enregistrer = true;
+    verifier("deuxième demande identique retrouvée : réussite", (await echoue(fc2.creerDemande(new D({nourriture : 400000})))) === null);
     console.log(`${ok} OK, ${ko} KO`);
 })().catch((e) => { console.log("ERREUR", e); console.log(`${ok} OK, ${ko + 1} KO`); });

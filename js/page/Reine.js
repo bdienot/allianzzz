@@ -43,7 +43,8 @@ class PageReine
         $(".icones_unite").click(() => $(".o_tab_stat").toggle());
         // Ajout des statistiques des unités avec bonus
         $(".icones_unite").each((i, elt) => {
-            let index = NOM_UNITE.indexOf($(elt).parent().find("h2").text());
+            const index = indiceNomUnite($(elt).parent().find("h2").text());
+            if(index < 0) return;
             $(elt).append(`<table class="o_tab_stat" style="display: none;"><tbody><tr><td style="text-align:center;font-size:0.8em;height:30px;" colspan="2"> Avec Bonus</td></tr><tr title="Vie avec Bouclier niveau ${monProfil.niveauRecherche[RECH.BOUCLIER]}"><td class="icone_vie" style="position:relative; top:4px">${IMG_VIE}</td><td class="vie" style="white-space:nowrap">${(VIE_UNITE[index] + (VIE_UNITE[index] / 10 * monProfil.niveauRecherche[RECH.BOUCLIER]).toFixed(1)/1)}</td></tr><tr title="Dégâts en Attaque avec Armes niveau ${monProfil.niveauRecherche[RECH.ARMES]}"><td class="icone_degat_attaque" style="position:relative;top:3px">${IMG_ATT}</td><td class="degat_defense" style="white-space:nowrap">${(ATT_UNITE[index] + (ATT_UNITE[index] / 10 * monProfil.niveauRecherche[RECH.ARMES]).toFixed(1)/1)}</td></tr><tr title="Dégâts en Défense avec Armes niveau ${monProfil.niveauRecherche[RECH.ARMES]}"><td class="icone_degat_defense" style="position:relative;top:3px">${IMG_DEF}</td><td class="degat_defense" style="white-space:nowrap">${(DEF_UNITE[index] + (DEF_UNITE[index] / 10 * monProfil.niveauRecherche[RECH.ARMES]).toFixed(1)/1)}</td></tr><tr><td style="height:30px;" colspan="2"></td></tr></tbody></table>`);
         });
         // Switch entre les inputs
@@ -104,9 +105,8 @@ class PageReine
     */
     nombreUnites()
     {
-        const normaliser = (t) => String(t).replace(/[’']/g, "'").trim().toLowerCase(),
-            afficher = (index, nombre, detail = []) => {
-                const titre = $("h2").filter((i, elt) => normaliser($(elt).text()) === normaliser(NOM_UNITE[index]));
+        const afficher = (index, nombre, detail = []) => {
+                const titre = $("h2").filter((i, elt) => indiceNomUnite($(elt).text()) === index);
                 if(!titre.length) return;
                 titre.next(".o_nbUnite").remove();
                 const infobulle = [`${numeral(nombre).format()} ${nombre > 1 ? NOM_UNITES[index] : NOM_UNITE[index]}`, ...detail.filter(Boolean)].join(" — ");

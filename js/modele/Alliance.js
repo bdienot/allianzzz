@@ -70,11 +70,12 @@ class Alliance
         const joueurs = {};
         $("#tabMembresAlliance tr:gt(0)").each((i, elt) => {
             const cellule = (decalage) => $(elt).find(`td:eq(${colonnePseudo + decalage})`), pseudo = cellule(0).text();
+            if(!pseudo) return;
             joueurs[pseudo] = new Joueur({
                 pseudo : pseudo,
-                terrain : numeral(cellule(2).text()).value(),
-                fourmiliere : ~~(cellule(5).text()),
-                technologie : ~~(cellule(4).text())
+                terrain : Alliance.entier(cellule(2).text()),
+                fourmiliere : Alliance.entier(cellule(5).text()),
+                technologie : Alliance.entier(cellule(4).text())
             });
             if(!Jeu.comptePlus && !joueurs[pseudo].estJoueurCourant()){
                 if(joueurs[pseudo].estAttaquable())
@@ -86,6 +87,16 @@ class Alliance
         this._joueurs = joueurs;
         Joueur.activerLiensAttaque();
         return this;
+    }
+    /**
+    * Nombre entier affiché par le jeu, séparateurs de milliers compris (« 12 345 », « 1.234 », espace insécable) ;
+    * 0 si la cellule n'en contient pas.
+    *
+    * @static
+    */
+    static entier(texte)
+    {
+        return parseInt(String(texte == null ? "" : texte).replace(/\D/g, ""), 10) || 0;
     }
     toJSON()
     {

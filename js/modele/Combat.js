@@ -48,7 +48,8 @@ class Combat
         res.unite = armee.unite.slice(0);
         // Pour chaques types d'unitées qui ont XP.
         for(let i = 1, tmp = rc.split("- "), tableXP = [-1, 1, 2, -1, 4, 9, 6, -1, 8, -1, -1, 11, -1, 13, -1] ; i < tmp.length ; i++){
-            let uniteXP = NOM_UNITE.indexOf(tmp[i].replace(/[0-9]/g, '').split("sont")[0].replace(/s /g, ' ').trim()), qteXP = parseInt(tmp[i].replace(/ /g, ''));
+            let uniteXP = indiceNomUnite(tmp[i].replace(/[0-9]/g, '').split("sont")[0]), qteXP = parseInt(tmp[i].replace(/ /g, ''));
+            if(uniteXP < 1 || tableXP[uniteXP] < 0 || !qteXP) continue;
             res.unite[uniteXP - 1] -= qteXP;
             res.unite[tableXP[uniteXP]] += qteXP;
         }

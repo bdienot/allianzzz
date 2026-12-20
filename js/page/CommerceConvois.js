@@ -9,7 +9,8 @@
 * soumise ; au rechargement de la page, le nouveau convoi vers le demandeur est cherché parmi les convois en cours : trouvé,
 * il est posté dans le sujet de la demande ; absent (refusé par le jeu), rien n'est compté. Un convoi compté qui disparaît
 * des convois en cours avant son retour a été annulé dans le jeu : son annulation est postée. Une demande du joueur
-* entièrement livrée est close automatiquement. Le nombre de demandes ouvertes est rappelé dans la colonne de gauche.
+* entièrement livrée d'après le forum est signalée au demandeur, qui la clôt lui-même après vérification (n'importe quel
+* membre peut écrire un message de convoi sur le forum). Le nombre de demandes ouvertes est rappelé dans la colonne de gauche.
 *
 * @class CommerceConvois
 * @constructor
@@ -111,6 +112,14 @@ class CommerceConvois
         return envoyes.filter((e) => e.fin - maintenant > 120000 && (lecture || e.annule) && !CommerceConvois.estEnCours(e, convois));
     }
     /**
+    * Texte d'un échec d'écriture sur le forum : le message d'un refus ou d'une écriture non retrouvée (ForumAlliance,
+    * ForumConvois), sinon `defaut` (erreur réseau de jQuery, qui a un status).
+    */
+    static raison(erreur, defaut = "Une erreur réseau a empêché l'envoi au forum.")
+    {
+        return Texte.echapper(erreur && erreur.message && erreur.status === undefined ? erreur.message : defaut);
+    }
+    /**
     * Résumé pour le rappel : demandes des autres qui attendent encore des ressources, et demandes du joueur.
     */
     static resume(demandes, maintenant = Date.now())
@@ -156,8 +165,7 @@ class CommerceConvois
             $("#o_convoisListes").empty();
             return this;
         }
-        const closes = await CommerceConvois.cloreCompletes(demandes, this._forum);
-        this._demandes = demandes.filter((d) => !closes.includes(d));
+        this._demandes = demandes;
         CommerceConvois.memoriserResume(this._demandes);
         $("#o_convoisEtat").empty();
         this.afficher();
@@ -183,7 +191,7 @@ class CommerceConvois
                 convois = d.convois.filter((c) => c.arrivee > maintenant).map((c) => `${Texte.echapper(c.expediteur)} : ${q(c.nourriture, c.materiaux)}, arrivée le ${moment(c.arrivee).format("DD/MM à HH[h]mm")}`).join("<br/>");
             return `<tr class="${i % 2 ? "ligne_paire" : ""}"><td>${q(d.nourriture, d.materiaux)}</td><td>${q(livre.n, livre.m)}</td>
                 <td>${convois || "-"}</td><td>${q(reste.n, reste.m)}</td><td>${echeance(d)}</td>
-                <td><button class="o_clore" data-sujet="${Texte.echapper(d.sujet)}">Clore</button></td></tr>`;
+                <td>${d.estComplete(maintenant) ? `<span class="o_green" title="D'après les messages du forum : vérifiez ce que vous avez reçu dans le jeu, puis closez la demande">Tout semble livré</span> ` : ""}<button class="o_clore${d.estComplete(maintenant) ? " o_highlight_success" : ""}" data-sujet="${Texte.echapper(d.sujet)}">Clore</button></td></tr>`;
         }).join("") || `<tr><td colspan=6>Aucune demande ouverte.</td></tr>`;
         html += `</tbody></table><div class="o_marginT15"><button id="o_nouvelleDemande">Nouvelle demande</button></div>
             <form id="o_formDemande" class="o_marginT15" style="display:none"><table style="margin:auto;text-align:left">
@@ -216,16 +224,16 @@ class CommerceConvois
     {
         const n = CommerceConvois.lireQuantite($("#o_demandeN").val()), m = CommerceConvois.lireQuantite($("#o_demandeM").val());
         if(isNaN(n) || isNaN(m) || n + m <= 0){
-            $.toast({...TOAST_WARNING, text : "Indiquez une quantité de pommes ou de bois (ex. 400000, 400k, 2M)."});
+            Toast.afficher({...TOAST_WARNING, text : "Indiquez une quantité de pommes ou de bois (ex. 400000, 400k, 2M)."});
             return this;
         }
         const bouton = $("#o_publierDemande").prop("disabled", true);
         try{
             await this._forum.creerDemande(new DemandeConvoi({nourriture : n, materiaux : m, echeance : $("#o_demandeE").val() || "", commentaire : $("#o_demandeC").val()}));
-            $.toast({...TOAST_SUCCESS, text : "Demande publiée sur le forum de l'alliance."});
+            Toast.afficher({...TOAST_SUCCESS, text : "Demande publiée sur le forum de l'alliance."});
         }catch(erreur){
             bouton.prop("disabled", false);
-            $.toast({...TOAST_ERROR, text : erreur && erreur.message && !erreur.status ? erreur.message : "Une erreur réseau a empêché la publication de la demande."});
+            Toast.afficher({...TOAST_ERROR, text : CommerceConvois.raison(erreur, "Une erreur réseau a empêché la publication de la demande.")});
             return this;
         }
         return this.charger();
@@ -236,29 +244,37 @@ class CommerceConvois
     async clore(demande, bouton)
     {
         if(!demande) return this;
-        const {livre} = demande.bilan();
-        if(!confirm(`Clore la demande ? Reçu : ${DemandeConvoi.quantites(livre.n, livre.m)}.`)) return this;
+        const {livre} = demande.bilan(), maintenant = Date.now();
+        // convois annoncés sur le forum, par expéditeur : à comparer avec ce que le jeu a vraiment livré
+        const annonces = demande.convois.map((c) => `- ${c.expediteur} : ${DemandeConvoi.quantites(c.nourriture, c.materiaux)}${c.arrivee > maintenant ? " (en route)" : ""}`).join("\n");
+        if(!confirm(`Clore la demande ? Reçu d'après le forum : ${DemandeConvoi.quantites(livre.n, livre.m)}.`
+            + (annonces ? `\n\nConvois annoncés sur le forum :\n${annonces}\n\nVérifiez que vous les avez bien reçus dans le jeu.` : ""))) return this;
         bouton.prop("disabled", true);
-        if(!(await CommerceConvois.cloreDemande(demande, this._forum))){
+        try{
+            await CommerceConvois.cloreDemande(demande, this._forum, true);
+        }catch(erreur){
             bouton.prop("disabled", false);
-            $.toast({...TOAST_ERROR, text : "Une erreur réseau a empêché la clôture de la demande."});
+            Toast.afficher({...TOAST_ERROR, text : CommerceConvois.raison(erreur, "Une erreur réseau a empêché la clôture de la demande.")});
             return this;
         }
-        $.toast({...TOAST_SUCCESS, text : "Demande close."});
+        Toast.afficher({...TOAST_SUCCESS, text : "Demande close."});
         return this.charger();
     }
     /**
     * Clôt une demande : message de clôture avec ce qui a été livré, puis titre « [Close] » (un titre refusé ne bloque
     * pas : la clôture est enregistrée par le message).
     *
-    * @return {Promise<Boolean>} faux si le message n'a pas pu être posté
+    * @param {Boolean} lever lever l'erreur d'envoi au lieu de renvoyer faux
+    * @return {Promise<Boolean>} faux si le message n'a pas pu être posté (refus, erreur réseau, message non retrouvé)
     */
-    static async cloreDemande(demande, forum)
+    static async cloreDemande(demande, forum, lever = false)
     {
         const {livre} = demande.bilan();
         try{
             await forum.ajouter(demande, DemandeConvoi.messageCloture(livre.n, livre.m));
         }catch(erreur){
+            console.warn("Allianzzz : demande non close", erreur);
+            if(lever) throw erreur;
             return false;
         }
         try{
@@ -268,21 +284,6 @@ class CommerceConvois
         }
         demande.close = true;
         return true;
-    }
-    /**
-    * Clôt les demandes du joueur entièrement livrées (rien en route ni à envoyer), l'une après l'autre.
-    *
-    * @return {Promise<Array>} les demandes closes
-    */
-    static async cloreCompletes(demandes, forum)
-    {
-        const moi = String(monProfil.pseudo).toLowerCase(), closes = [];
-        for(const demande of demandes.filter((d) => d.demandeur.toLowerCase() === moi && d.estComplete())){
-            if(!(await CommerceConvois.cloreDemande(demande, forum))) continue;
-            closes.push(demande);
-            $.toast({...TOAST_SUCCESS, text : `Demande entièrement livrée (${DemandeConvoi.quantites(demande.nourriture, demande.materiaux)}) : close automatiquement.`});
-        }
-        return closes;
     }
     /**
     * Pré-remplit le formulaire du jeu pour une demande et retient la livraison prévue.
@@ -302,7 +303,7 @@ class CommerceConvois
                 transport : ouvrieres ? ouvrieres.disponibles * Couts.chargeOuvriere() : Infinity
             });
         if(!n && !m){
-            $.toast({...TOAST_WARNING, text : "Aucune ressource ni ouvrière disponible pour cette demande."});
+            Toast.afficher({...TOAST_WARNING, text : "Aucune ressource ni ouvrière disponible pour cette demande."});
             return this;
         }
         CommerceConvois.remplir("pseudo_convoi", demande.demandeur, false);
@@ -311,7 +312,7 @@ class CommerceConvois
         Donnees.ecrireStockage(CommerceConvois.CLE_PREVU, {sujet : demande.sujet, demandeur : demande.demandeur, date : Date.now(), soumis : false,
             avant : this._convois.filter((c) => c.envoi).map((c) => ({n : c.nourriture, m : c.materiaux, fin : c.fin.valueOf()}))});
         $("input[name='convoi']")[0]?.scrollIntoView({block : "center"});
-        $.toast({...TOAST_INFO, text : `Convoi pour ${Texte.echapper(demande.demandeur)} prêt : vérifiez puis lancez-le. Il sera compté une fois accepté par le jeu.`});
+        Toast.afficher({...TOAST_INFO, text : `Convoi pour ${Texte.echapper(demande.demandeur)} prêt : vérifiez puis lancez-le. Il sera compté une fois accepté par le jeu.`});
         return this;
     }
     /**
@@ -360,7 +361,7 @@ class CommerceConvois
             const trouve = CommerceConvois.nouveauConvoi(prevu, this._convois);
             if(!trouve){
                 localStorage.removeItem(CommerceConvois.CLE_PREVU);
-                $.toast({...TOAST_WARNING, text : "Le convoi n'apparaît pas dans les convois en cours : il n'a pas été compté pour la demande."});
+                Toast.afficher({...TOAST_WARNING, text : "Le convoi n'apparaît pas dans les convois en cours : il n'a pas été compté pour la demande."});
                 return this;
             }
             convoi = {id : Date.now().toString(36), nourriture : trouve.nourriture, materiaux : trouve.materiaux, arrivee : CommerceConvois.arrivee(trouve), fin : trouve.fin.valueOf()};
@@ -369,7 +370,9 @@ class CommerceConvois
         try{
             await this._forum.ajouter({sujet : prevu.sujet}, DemandeConvoi.messageConvoi(convoi));
         }catch(erreur){
-            $.toast({...TOAST_ERROR, text : "Une erreur réseau a empêché d'enregistrer le convoi sur le forum : nouvel essai au prochain chargement de la page."});
+            // la livraison prévue est gardée : nouvel essai au chargement suivant (tant qu'elle n'a pas expiré)
+            console.warn("Allianzzz : convoi non enregistré sur le forum", erreur);
+            Toast.afficher({...TOAST_ERROR, text : `${CommerceConvois.raison(erreur, "Une erreur réseau a empêché d'enregistrer le convoi sur le forum.")} Nouvel essai au prochain chargement de la page.`});
             return this;
         }
         localStorage.removeItem(CommerceConvois.CLE_PREVU);
@@ -377,7 +380,7 @@ class CommerceConvois
         const envoyes = Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []).filter((c) => c.fin > Date.now());
         envoyes.push({id : convoi.id, sujet : prevu.sujet, joueur : prevu.demandeur, n : convoi.nourriture, m : convoi.materiaux, fin : convoi.fin});
         Donnees.ecrireStockage(CommerceConvois.CLE_ENVOYES, envoyes);
-        $.toast({...TOAST_SUCCESS, text : `Convoi compté pour la demande de ${Texte.echapper(prevu.demandeur)}.`});
+        Toast.afficher({...TOAST_SUCCESS, text : `Convoi compté pour la demande de ${Texte.echapper(prevu.demandeur)}.`});
         return this;
     }
     /**
@@ -396,19 +399,21 @@ class CommerceConvois
         return this;
     }
     /**
-    * Poste l'annulation des convois comptés annulés dans le jeu, et oublie les convois revenus.
+    * Poste l'annulation des convois comptés annulés dans le jeu, et oublie les convois revenus. Arrêt au premier échec :
+    * cette annulation et les suivantes sont gardées pour un nouvel essai au prochain chargement.
     */
     async annulations()
     {
         const maintenant = Date.now(), envoyes = Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []).filter((e) => e.fin > maintenant),
             annules = CommerceConvois.annules(envoyes, this._convois, maintenant), restants = envoyes.filter((e) => !annules.includes(e));
-        for(const e of annules){
+        for(const [i, e] of annules.entries()){
             try{
                 await this._forum.ajouter({sujet : e.sujet}, DemandeConvoi.messageAnnulation(e.id));
-                $.toast({...TOAST_INFO, text : `Convoi pour ${Texte.echapper(e.joueur)} annulé : retiré de sa demande.`});
+                Toast.afficher({...TOAST_INFO, text : `Convoi pour ${Texte.echapper(e.joueur)} annulé : retiré de sa demande.`});
             }catch(erreur){
-                // nouvel essai au prochain chargement
-                restants.push(e);
+                console.warn("Allianzzz : annulation de convoi non enregistrée sur le forum", erreur);
+                restants.push(...annules.slice(i));
+                break;
             }
         }
         Donnees.ecrireStockage(CommerceConvois.CLE_ENVOYES, restants);
@@ -445,7 +450,7 @@ class CommerceConvois
     }
     /**
     * Rappel des demandes ouvertes sous les membres de l'alliance. Les demandes sont relues du forum au plus tous les
-    * quarts d'heure (et à chaque passage sur la page Commerce) ; les demandes du joueur entièrement livrées y sont closes.
+    * quarts d'heure (et à chaque passage sur la page Commerce). Rien n'est écrit sur le forum.
     *
     * @param {jQuery} conteneur
     */
@@ -460,10 +465,7 @@ class CommerceConvois
         try{
             const forum = new ForumConvois(), demandes = await forum.demandes();
             if(demandes === null) resume = {date : Date.now(), absente : true};
-            else{
-                const closes = await CommerceConvois.cloreCompletes(demandes, forum);
-                resume = CommerceConvois.resume(demandes.filter((d) => !closes.includes(d)));
-            }
+            else resume = CommerceConvois.resume(demandes);
             Donnees.ecrireStockage(CommerceConvois.CLE_RESUME, resume);
             dessiner(resume);
         }catch(erreur){

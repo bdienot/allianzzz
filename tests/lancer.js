@@ -45,7 +45,7 @@ if(!voulus.length){
     // non-caractères Unicode : Chrome refuse de charger un script qui en contient
     const textes = [...propres, ...lister(path.join(RACINE, "css")).filter((f) => f.endsWith(".css"))];
     statique("encodage (non-caractères)", textes.filter((f) => /[\uFDD0-\uFDEF\uFFFE\uFFFF]/.test(fs.readFileSync(f, "utf8"))).map(relatif));
-    statique("fins de ligne (LF)", textes.filter((f) => !relatif(f).includes("jquery-ui") && fs.readFileSync(f, "utf8").includes("\r")).map(relatif));
+    statique("fins de ligne (LF)", textes.filter((f) => fs.readFileSync(f, "utf8").includes("\r")).map(relatif));
 }
 
 console.log(echecs ? `\n${echecs} échec(s)` : "\nTout passe.");

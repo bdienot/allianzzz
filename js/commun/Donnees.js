@@ -50,6 +50,22 @@ class Donnees
         stockage.setItem(cle, JSON.stringify(valeur));
     }
     /**
+    * Exécute une lecture-modification-écriture d'une ou plusieurs clés du stockage de l'extension sans qu'un autre onglet
+    * n'écrive les mêmes clés en même temps (Web Locks, un verrou par clé, pris dans l'ordre alphabétique). Sans Web Locks,
+    * l'action est exécutée directement.
+    *
+    * @param {String|Array} cles clés du stockage de l'extension
+    * @param {Function} action () -> Promise
+    * @return {Promise} résultat de l'action
+    */
+    static avecVerrou(cles, action)
+    {
+        const liste = [...new Set([].concat(cles))].sort();
+        if(typeof navigator === "undefined" || !navigator.locks || !navigator.locks.request || !liste.length) return Promise.resolve().then(action);
+        const [premiere, ...suite] = liste;
+        return navigator.locks.request("allianzzz_verrou_" + premiere, () => suite.length ? Donnees.avecVerrou(suite, action) : action());
+    }
+    /**
     * Le stockage de l'extension est-il disponible ?
     *
     * @private
@@ -72,23 +88,57 @@ class Donnees
         ajout = objet(ajout);
         existant = objet(existant);
         if(!nom.startsWith("armee_")){
-            // historique TDC : entrées rangées par identifiant de message
-            const valeur = {...ajout, ...existant};
+            // historique TDC : entrées rangées par identifiant de message ; une entrée importée illisible est écartée
+            const valides = Object.fromEntries(Object.entries(ajout).filter(([, entree]) => Donnees.entreeTdcValide(entree)));
+            const valeur = {...valides, ...existant};
             return {valeur, ajouts : Object.keys(valeur).length - Object.keys(existant).length};
         }
         const journal = Array.isArray(existant.journal) ? [...existant.journal] : [],
             signature = (e) => e && e.id ? "s" + e.type + "/" + e.id : e && e.rapport ? "r" + e.rapport : JSON.stringify(e),
             connues = new Set(journal.map(signature)), avant = journal.length;
         for(const entree of Array.isArray(ajout.journal) ? ajout.journal : []){
-            if(!entree || typeof entree !== "object" || connues.has(signature(entree))) continue;
+            if(!Donnees.sortieValide(entree) || connues.has(signature(entree))) continue;
             connues.add(signature(entree));
             journal.push(entree);
         }
-        const photos = {...objet(ajout.photos), ...objet(existant.photos)};
+        const photosImportees = Object.fromEntries(Object.entries(objet(ajout.photos)).filter(([jour, photo]) => Donnees.photoValide(jour, photo)));
+        const photos = {...photosImportees, ...objet(existant.photos)};
         return {
             valeur : {...ajout, ...existant, journal, photos},
             ajouts : journal.length - avant + Object.keys(photos).length - Object.keys(objet(existant.photos)).length
         };
+    }
+    /**
+    * Entrée d'historique TDC lisible : un objet avec un type (texte) et une date lisible.
+    */
+    static entreeTdcValide(entree)
+    {
+        return !!entree && typeof entree === "object" && !Array.isArray(entree) && typeof entree.type === "string" && entree.type !== ""
+            && !Number.isNaN(new Date(entree.date).getTime());
+    }
+    /**
+    * Armée (nombre par unité) lisible : un tableau de nombres positifs ou nuls, au plus d'une case par unité.
+    */
+    static armeeValide(unite)
+    {
+        return Array.isArray(unite) && unite.length <= NB_UNITES && unite.every((nb) => Number.isFinite(nb) && nb >= 0);
+    }
+    /**
+    * Sortie du journal de l'armée lisible : chasse ou attaque, composition, pertes et armée revenue lisibles ou absentes.
+    */
+    static sortieValide(entree)
+    {
+        const facultative = (unite) => unite == null || Donnees.armeeValide(unite);
+        return !!entree && typeof entree === "object" && !Array.isArray(entree) && ["chasse", "attaque"].includes(entree.type)
+            && facultative(entree.unite) && facultative(entree.pertes) && facultative(entree.apres);
+    }
+    /**
+    * Photo de l'armée lisible : jour AAAA-MM-JJ, et chaque lieu lisible ou absent.
+    */
+    static photoValide(jour, photo)
+    {
+        return /^\d{4}-\d{2}-\d{2}$/.test(jour) && !!photo && typeof photo === "object" && !Array.isArray(photo)
+            && ["terrain", "dome", "loge", "chasse", "attaque"].every((lieu) => photo[lieu] == null || Donnees.armeeValide(photo[lieu]));
     }
     /**
     * Rassemble les données à sauvegarder : les historiques de tous les serveurs et les préférences du serveur courant.
@@ -143,21 +193,28 @@ class Donnees
             throw new Error("ce fichier n'est pas un export d'Allianzzz");
         if(contenu.version !== Donnees.VERSION_FORMAT) throw new Error("cet export vient d'une version plus récente d'Allianzzz");
         if(!Donnees._extensionDisponible()) throw new Error("le stockage de l'extension est indisponible");
-        const noms = Object.keys(contenu.historiques).filter((nom) => Donnees.MOTIF_HISTORIQUE.test(nom)),
-            actuelles = await chrome.storage.local.get(noms.map((nom) => Donnees.PREFIXE + nom)), aEcrire = {}, serveurs = {};
-        for(const nom of noms){
-            const fusion = Donnees.fusionner(nom, Texte.neutraliser(contenu.historiques[nom]), actuelles[Donnees.PREFIXE + nom]), serveur = nom.split("_")[1];
-            serveurs[serveur] = (serveurs[serveur] || 0) + fusion.ajouts;
-            if(fusion.ajouts) aEcrire[Donnees.PREFIXE + nom] = fusion.valeur;
-        }
-        if(Object.keys(aEcrire).length) await chrome.storage.local.set(aEcrire);
-        // préférences : celles du serveur courant, si aucune n'est enregistrée, et seulement si c'est bien du JSON
+        const noms = Object.keys(contenu.historiques).filter((nom) => Donnees.MOTIF_HISTORIQUE.test(nom)), serveurs = {};
+        // lecture, fusion et écriture sous verrou : un autre onglet n'enregistre pas ces historiques entre-temps
+        await Donnees.avecVerrou(noms.map((nom) => Donnees.PREFIXE + nom), async () => {
+            const actuelles = await chrome.storage.local.get(noms.map((nom) => Donnees.PREFIXE + nom)), aEcrire = {};
+            for(const nom of noms){
+                const fusion = Donnees.fusionner(nom, Texte.neutraliser(contenu.historiques[nom]), actuelles[Donnees.PREFIXE + nom]), serveur = nom.split("_")[1];
+                serveurs[serveur] = (serveurs[serveur] || 0) + fusion.ajouts;
+                if(fusion.ajouts) aEcrire[Donnees.PREFIXE + nom] = fusion.valeur;
+            }
+            if(Object.keys(aEcrire).length) await chrome.storage.local.set(aEcrire);
+        });
+        // préférences : celles du serveur courant, si aucune n'est enregistrée, et seulement si c'est bien un objet JSON
+        // (chaque valeur est contrôlée à la lecture : Joueur.getParametre)
         let preferences = false;
         const importees = contenu.preferences && contenu.preferences[Donnees.serveur], cle = Donnees.PREFIXE + "parametre";
         if(typeof importees === "string" && localStorage.getItem(cle) === null){
             try{
-                localStorage.setItem(cle, JSON.stringify(Texte.neutraliser(JSON.parse(importees))));
-                preferences = true;
+                const lues = JSON.parse(importees);
+                if(lues && typeof lues === "object" && !Array.isArray(lues)){
+                    localStorage.setItem(cle, JSON.stringify(Texte.neutraliser(lues)));
+                    preferences = true;
+                }
             }catch(erreur){ /* préférences illisibles : ignorées */ }
         }
         return {serveurs, preferences};

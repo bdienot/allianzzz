@@ -296,12 +296,11 @@ class TroupesDehors
         return TroupesDehors.lignesAttaques(racine, instant).map(({id, retour, renfort, cible}) => ({id, retour, renfort, cible : cible ? cible.trim() : null}));
     }
     /**
-    * Indice d'Armee.unite d'un libellé d'unité du jeu (apostrophes ’ ou ').
+    * Indice d'Armee.unite d'un libellé d'unité du jeu (cf. indiceNomUnite) : -1 pour l'ouvrière, -2 si inconnu.
     */
     static indiceUnite(libelle)
     {
-        const normaliser = (t) => String(t).replace(/[’']/g, "'").trim().toLowerCase();
-        return NOM_UNITE.findIndex((nom) => normaliser(nom) === normaliser(libelle)) - 1;
+        return indiceNomUnite(libelle) - 1;
     }
     /**
     * Armée d'Armee.php, d'un seul lieu si demandé.

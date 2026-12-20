@@ -56,10 +56,10 @@ class Boite
             $("body").append(`<div id='${this._id}' class='o_content' role='dialog' aria-modal='true'><span class='o_titre'>${this._titre}</span><div id="${this._id}Close" class='o_close'><b></b><b></b><b></b><b></b></div>${this._content}</div>`);
             const boite = $("#" + this._id);
             // déplacée à la souris : elle garde sa place jusqu'à sa prochaine ouverture
-            boite.draggable({handle : ".o_titre", stack : ".o_content", start : () => boite.data("deplacee", true)});
+            Deplacement.activer(boite, ".o_titre", () => boite.data("deplacee", true));
             if(window.ResizeObserver)
                 new ResizeObserver(() => {
-                    if(!boite.data("deplacee") && boite.is(":visible") && !boite.is(":animated")) Boite.centrer(boite);
+                    if(!boite.data("deplacee") && boite.is(":visible") && !Effet.enCours(boite)) Boite.centrer(boite);
                 }).observe(boite[0]);
             bCreate = true;
         }
@@ -67,7 +67,7 @@ class Boite
         Boite._ouvertes.add(this);
         Boite._fond().stop(true).fadeIn(200);
         Boite.centrer(boite);
-        boite.show(EFFET[monProfil.parametre["boiteShow"].valeur].toLowerCase(), () => {
+        Effet.afficher(boite, Number(monProfil.parametre["boiteShow"].valeur), () => {
             if(!boite.data("deplacee")) Boite.centrer(boite);
         });
         return bCreate;
@@ -80,7 +80,7 @@ class Boite
     */
     masquer()
     {
-        $("#" + this._id).hide(EFFET[monProfil.parametre["boiteHide"].valeur].toLowerCase());
+        Effet.masquer($("#" + this._id), Number(monProfil.parametre["boiteHide"].valeur));
         Boite._ouvertes.delete(this);
         if(!Boite._ouvertes.size) Boite._fond().stop(true).fadeOut(200);
         return this;
@@ -142,15 +142,15 @@ class Boite
         }
     }
     /**
-    * Onglets jQuery UI d'une boite, sans le style « ui-widget » (police et couleurs du thème jQuery UI).
+    * Onglets d'une boite (cf. Onglets, commun/Interface.js).
     *
     * @method creerOnglets
     * @param {String} selecteur
-    * @param {Object} options options de tabs()
+    * @param {Integer} actif rang de l'onglet ouvert au départ
     */
-    static creerOnglets(selecteur, options = {})
+    static creerOnglets(selecteur, actif = 0)
     {
-        return $(selecteur).tabs(options).removeClass("ui-widget");
+        return Onglets.creer(selecteur, actif);
     }
     /**
     * Ajoute les evenements propres à la boite.

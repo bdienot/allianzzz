@@ -65,25 +65,24 @@ class Temps
         return val ? moment.duration(Math.floor(Math.abs(val)), 's').format("Y[A ]d[J ]h[h ]m[m ]s[s]").split(" ").filter((elt) => {return parseInt(elt);}).join(" ") : "0 sec";
     }
     /**
-    * Convertit une chaine de caractere en entier.
+    * Convertit une durée écrite en nombre de secondes : somme de chaque « nombre + unité » du texte, où qu'il soit
+    * (« 42A 4J 21H 27m 44s », « 2h30m », « 1.5 jour », « 1j 12h - Annuler »). Unités : A (an de 365 jours), J ou jour,
+    * h ou heure, m ou min, s ou sec, sans casse ; nombres décimaux acceptés. Une unité suivie d'une lettre
+    * (« 12 matériaux ») n'est pas une unité.
     *
     * @static
     * @method timeToInt
     * @param {String} val
-    * @return {Integer} le nombre de seconde correspondant la chaine.
+    * @return {Integer} le nombre de seconde correspondant la chaine (0 si aucune durée n'est lue).
     */
     static timeToInt(val)
     {
-        let regexp = /((\d+)J ?)?\s*((\d+)h ?)?\s*((\d+)m ?)?\s*((\d+)s)?\s*/i, duree = 0, sec, minute, heure, jour;
-        if(sec = val.replace(regexp, "$8"))
-            duree += ~~sec;
-        if(minute = val.replace(regexp, "$6"))
-            duree += (~~minute * 60);
-        if(heure = val.replace(regexp, "$4"))
-            duree += (~~heure * 3600);
-        if(jour = val.replace(regexp, "$2"))
-            duree += (~~jour * 86400);
-        return duree;
+        const SECONDES = {a : 31536000, j : 86400, h : 3600, m : 60, s : 1},
+            regexp = /(\d+(?:[.,]\d+)?)\s*(ans?|jours?|heures?|minutes?|min|secondes?|sec|a|j|h|m|s)(?![a-zà-ÿ])/gi;
+        let duree = 0;
+        for(const [, nombre, unite] of String(val == null ? "" : val).matchAll(regexp))
+            duree += parseFloat(nombre.replace(",", ".")) * SECONDES[unite[0].toLowerCase()];
+        return Math.round(duree);
     }
     /**
     * Secondes restantes d'une évolution ou d'un mouvement du jeu : le texte de la ligne contient

@@ -64,6 +64,33 @@ class ForumAlliance
         return texte.includes("Vous n'avez pas accès à ce forum.");
     }
 
+    /**
+     * Vérifie la réponse du forum à une écriture : une réponse xajax (XML <xjx>) sans alerte ni refus d'accès.
+     * Une page de connexion (session expirée), une page d'erreur ou une alerte du forum lèvent une erreur : rien
+     * n'a été enregistré. Une réponse correcte ne prouve pas l'enregistrement : ForumConvois relit le forum.
+     *
+     * @static
+     * @method verifierEcriture
+     * @param {Document|String} data - Réponse xajax
+     * @return {Document|String} la réponse
+     */
+    static verifierEcriture(data)
+    {
+        const doc = typeof data === "string" ? new DOMParser().parseFromString(data, "text/xml") : data,
+            racine = doc && doc.documentElement;
+        if (!racine || racine.nodeName !== "xjx" || doc.getElementsByTagName("parsererror").length) {
+            throw new Error("Le forum n'a pas répondu comme prévu (session expirée ?) : rien n'a été enregistré.");
+        }
+        const alerte = [...racine.getElementsByTagName("cmd")].find((cmd) => cmd.getAttribute("n") === "al");
+        if (alerte) {
+            throw new Error(`Le forum a refusé l'envoi : ${alerte.textContent.trim() || "sans explication"}.`);
+        }
+        if (ForumAlliance.accesRefuse(racine.textContent)) {
+            throw new Error("Le forum a refusé l'envoi : accès refusé.");
+        }
+        return data;
+    }
+
     // ========================================
     // REQUÊTES XAJAX
     // ========================================
@@ -92,6 +119,37 @@ class ForumAlliance
     }
 
     /**
+     * Envoie une écriture au forum (section, sujet, message, modification) : une seule à la fois pour tous les onglets
+     * (Web Locks), au moins PAUSE_ECRITURE entre deux écritures, et réponse vérifiée (verifierEcriture).
+     *
+     * @private
+     * @method _ecrire
+     * @param {String} action - Fonction xajax du jeu
+     * @param {String} args - Argument xajaxargs[]
+     * @return {Promise} réponse du forum, rejetée en cas d'erreur réseau ou de refus
+     */
+    _ecrire(action, args)
+    {
+        const envoyer = async () => {
+            const derniere = Number(localStorage.getItem(ForumAlliance.CLE_DERNIERE_ECRITURE)) || 0,
+                attente = Math.min(ForumAlliance.PAUSE_ECRITURE, derniere + ForumAlliance.PAUSE_ECRITURE - Date.now());
+            if (attente > 0) {
+                await new Promise((r) => setTimeout(r, attente));
+            }
+            try {
+                return ForumAlliance.verifierEcriture(await this._xajax(action, args));
+            } finally {
+                localStorage.setItem(ForumAlliance.CLE_DERNIERE_ECRITURE, String(Date.now()));
+            }
+        };
+        const verrou = () => typeof navigator !== "undefined" && navigator.locks && navigator.locks.request
+            ? navigator.locks.request("allianzzz_forum_ecriture", envoyer) : envoyer();
+        const tour = ForumAlliance._file.then(verrou);
+        ForumAlliance._file = tour.catch(() => {});
+        return tour;
+    }
+
+    /**
      * Crée une nouvelle section dans le forum
      *
      * @method creerSection
@@ -100,7 +158,7 @@ class ForumAlliance
      */
     creerSection(nomSection)
     {
-        return this._xajax("ajoutCategorie", `<xjxquery><q>nom=${encodeURIComponent(nomSection)}</q></xjxquery>`);
+        return this._ecrire("ajoutCategorie", `<xjxquery><q>nom=${encodeURIComponent(nomSection)}</q></xjxquery>`);
     }
 
     /**
@@ -127,7 +185,7 @@ class ForumAlliance
      */
     creerSujet(nomSujet, contenu, id, type = "normal")
     {
-        return this._xajax("envoiNouveauSujet", `<xjxquery><q>cat=${id}&sujet=${encodeURIComponent(nomSujet)}&message=${encodeURIComponent(contenu)}&type=${type}&modifiable=envoyer&send=Envoyer&question=&reponse[]=&reponse[]=&reponse[]=</q></xjxquery>`);
+        return this._ecrire("envoiNouveauSujet", `<xjxquery><q>cat=${id}&sujet=${encodeURIComponent(nomSujet)}&message=${encodeURIComponent(contenu)}&type=${type}&modifiable=envoyer&send=Envoyer&question=&reponse[]=&reponse[]=&reponse[]=</q></xjxquery>`);
     }
 
     /**
@@ -141,7 +199,7 @@ class ForumAlliance
      */
     modifierSujet(nomSujet, contenu, id)
     {
-        return this._xajax("envoiEditTopic", `<xjxquery><q>IDTopic=${id}&sujet=${encodeURIComponent(nomSujet)}&message=${encodeURIComponent(contenu)}&modifiable=envoyer&send=Envoyer</q></xjxquery>`);
+        return this._ecrire("envoiEditTopic", `<xjxquery><q>IDTopic=${id}&sujet=${encodeURIComponent(nomSujet)}&message=${encodeURIComponent(contenu)}&modifiable=envoyer&send=Envoyer</q></xjxquery>`);
     }
 
     /**
@@ -166,6 +224,10 @@ class ForumAlliance
      */
     envoyerMessage(id, message)
     {
-        return this._xajax("envoiNouveauMessage", `<xjxquery><q>topic=${id}&message=${encodeURIComponent(message)}&send=Envoyer</q></xjxquery>`);
+        return this._ecrire("envoiNouveauMessage", `<xjxquery><q>topic=${id}&message=${encodeURIComponent(message)}&send=Envoyer</q></xjxquery>`);
     }
 }
+// écritures du forum : une à la fois, au moins 2 secondes entre deux (tous onglets confondus)
+ForumAlliance.PAUSE_ECRITURE = 2000;
+ForumAlliance.CLE_DERNIERE_ECRITURE = "allianzzz_forumDerniereEcriture";
+ForumAlliance._file = Promise.resolve();

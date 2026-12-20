@@ -1,4 +1,4 @@
-// Tests : bibliothèques limitées aux éléments d'Allianzzz (thème jQuery UI sous « o_ui », DataTables sous « o_dt »).
+// Tests : bibliothèques limitées aux éléments d'Allianzzz (DataTables sous « o_dt ») ; plus de jQuery UI ni de jquery-toast.
 const {JSDOM} = require("jsdom"), fs = require("fs"), path = require("path");
 const repo = process.argv[2] || path.join(__dirname, "..");
 let ok = 0, ko = 0;
@@ -19,27 +19,21 @@ verifier("racine du document gardée, suite limitée", limiterSelecteur(":root.d
 /* ---- feuilles livrées : plus aucune règle hors portée ---- */
 const horsPortee = (css, portee) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@(keyframes|font-face)[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "").matchAll(/(?:^|\}|\{)\s*([^{}@]+)\{/g)]
     .flatMap((m) => m[1].split(/,(?![^(\[]*[)\]])/)).map((s) => s.trim()).filter((s) => s && !s.includes("." + portee) && !/^\.ui-helper-|^(from|to|\d+%)$|^(:root|html)[^\s>+~]*$/.test(s)); // (étapes d'animation et règles de la seule racine du document ignorées)
-const theme = lire("css/jquery-ui/jquery-ui.min.css"), tableaux = lire("css/datatables.css");
-verifier("thème jQuery UI : toutes les règles sous .o_ui", horsPortee(theme, "o_ui").length === 0, horsPortee(theme, "o_ui").slice(0, 5).join(" | "));
+const tableaux = lire("css/datatables.css");
 verifier("DataTables : toutes les règles sous .o_dt", horsPortee(tableaux, "o_dt").length === 0, horsPortee(tableaux, "o_dt").slice(0, 5).join(" | "));
 const feuille = lire("css/allianzzz.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const globales = [...feuille.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)].flatMap((m) => m[1].split(",")).map((s) => s.trim()).filter((s) => /^\.ui-|^table\.dataTable|^\.dataTables/.test(s));
 verifier("feuille de l'extension : aucun correctif jQuery UI ou DataTables global", globales.length === 0, globales.join(" | "));
 
-/* ---- éléments créés par le jQuery UI de l'extension : marqués o_ui ---- */
-const w = new JSDOM("<!DOCTYPE html><body><div id='onglets'><ul><li><a href='#a'>A</a></li></ul><div id='a'></div></div><input id='nombre'/><div id='barre'></div><div id='curseur'></div>"
-    + "<span id='cible' title='aide'>x</span><div id='boite'></div><input id='recherche'/></body>", {runScripts : "outside-only", url : "https://s1.fourmizzz.fr/Reine.php", pretendToBeVisual : true}).window;
-w.CSS = w.CSS || {escape : (texte) => String(texte).replace(/([^\w-])/g, "\\$1")}; // absent de jsdom, présent dans les navigateurs
-for(const f of ["js/lib/jquery.min.js", "js/lib/jquery-ui.min.js", "js/compat.js"]) w.eval(lire(f));
-const $ = w.jQuery;
-$("#onglets").tabs(); $("#nombre").spinner(); $("#barre").progressbar({value : 10}); $("#curseur").slider(); $("#boite").draggable();
-$("#recherche").autocomplete({source : ["a"]});
-verifier("onglets, spinner, barre de progression, curseur : racine marquée", $("#onglets").hasClass("o_ui") && $("#nombre").closest(".ui-spinner").hasClass("o_ui") && $("#barre").hasClass("o_ui") && $("#curseur").hasClass("o_ui"));
-verifier("menu d'autocomplétion (ajouté à <body>) : marqué", $("ul.ui-autocomplete").length === 1 && $("ul.ui-autocomplete").hasClass("o_ui"));
-verifier("déplacement : la cible n'est pas marquée", !$("#boite").hasClass("o_ui"));
-$("#cible").tooltip({classes : {"ui-tooltip" : "ui-corner-all ui-widget-shadow ui-tooltip-brown"}}).tooltip("open");
-verifier("infobulle : marquée, classe demandée gardée, cible non marquée", $(".ui-tooltip").length === 1 && $(".ui-tooltip").hasClass("o_ui") && $(".ui-tooltip").hasClass("ui-tooltip-brown") && !$("#cible").hasClass("o_ui"),
-    $(".ui-tooltip").attr("class"));
+/* ---- jQuery UI et jquery-toast retirés ---- */
+{
+    const manifeste = JSON.parse(lire("manifest.json")), scripts = manifeste.content_scripts.flatMap((cs) => [...(cs.js || []), ...(cs.css || [])]);
+    verifier("manifeste : ni jQuery UI ni jquery-toast", !scripts.some((f) => /jquery-ui|jquery-toast|toasts\.css/.test(f)) && !fs.existsSync(path.join(repo, "js/lib/jquery-ui.min.js")) && !fs.existsSync(path.join(repo, "js/lib/jquery-toast.min.js")), scripts.join());
+    const lister = (d) => fs.readdirSync(d, {withFileTypes : true}).flatMap((e) => e.isDirectory() ? lister(path.join(d, e.name)) : [path.join(d, e.name)]);
+    const restes = lister(path.join(repo, "js")).filter((f) => f.endsWith(".js") && !f.includes(path.sep + "lib" + path.sep))
+        .filter((f) => /\.(tooltip|spinner|slider|autocomplete|progressbar|draggable|tabs|effect)\(|\$\.toast\(|\$\.ui\b|\bui-(tooltip|widget|corner|state|tabs)/.test(fs.readFileSync(f, "utf8")));
+    verifier("code : plus aucun appel à jQuery UI ni à $.toast", restes.length === 0, restes.map((f) => path.relative(repo, f)).join());
+}
 
 /* ---- tableau triable (DataTables 3) avec les réglages de content.js ---- */
 {

@@ -335,8 +335,10 @@ class VueHistorique
         const difference = tdcActuel - tdcOrigine;
 
         // Dates de début et de fin (entrées triées, plus récente en premier)
-        const dateDebut = Temps.formaterDateFrancaise(new Date(entrees[entrees.length - 1].date).toISOString());
-        const dateFin = Temps.formaterDateFrancaise(new Date(entrees[0].date).toISOString());
+        // date illisible : pas de période affichée (toISOString lèverait une erreur et viderait l'onglet)
+        const formater = (entree) => { const d = new Date(entree && entree.date); return Number.isNaN(d.getTime()) ? "" : Temps.formaterDateFrancaise(d.toISOString()); };
+        const dateDebut = formater(entrees[entrees.length - 1]);
+        const dateFin = formater(entrees[0]);
 
         return `
         <div class="o_histo_graphe">

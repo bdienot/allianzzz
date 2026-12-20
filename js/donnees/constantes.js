@@ -12,8 +12,19 @@ const CONSTR = {CHAMPIGNONNIERE : 0, ENTREPOT_NOURRITURE : 1, ENTREPOT_MATERIAUX
 const RECH = {PONTE : 0, BOUCLIER : 1, ARMES : 2, ARCHITECTURE : 3, COMMUNICATION : 4, VITESSE_CHASSE : 5, VITESSE_ATTAQUE : 6, GENETIQUE : 7, ACIDE : 8, POISON : 9};
 // Nombre de types d'unités du jeu (tableaux d'armée : indices 0 à 13 dans l'ordre de NOM_UNITE)
 const NB_UNITES = 14;
-const NOM_UNITE = ["Ouvrière", "Jeune Soldate Naine", "Soldate Naine", "Naine d’Elite", "Jeune Soldate", "Soldate", "Concierge", "Concierge d’élite", "Artilleuse", "Artilleuse d’élite", "Soldate d’élite", "Tank", "Tank d’élite", "Tueuse", "Tueuse d’élite"];
-const NOM_UNITES = ["Ouvrières", "Jeunes Soldates Naines", "Soldates Naines", "Naines d’Elites", "Jeunes Soldates", "Soldates", "Concierges", "Concierges d’élites", "Artilleuses", "Artilleuses d’élites", "Soldates d’élites", "Tanks", "Tanks d’élites", "Tueuses", "Tueuses d’élites"];
+const NOM_UNITE = ["Ouvrière", "Jeune Soldate Naine", "Soldate Naine", "Naine d’Élite", "Jeune Soldate", "Soldate", "Concierge", "Concierge d’Élite", "Artilleuse", "Artilleuse d’Élite", "Soldate d’Élite", "Tank", "Tank d’Élite", "Tueuse", "Tueuse d’Élite"];
+const NOM_UNITES = ["Ouvrières", "Jeunes Soldates Naines", "Soldates Naines", "Naines d’Élite", "Jeunes Soldates", "Soldates", "Concierges", "Concierges d’Élite", "Artilleuses", "Artilleuses d’Élite", "Soldates d’Élite", "Tanks", "Tanks d’Élite", "Tueuses", "Tueuses d’Élite"];
+/**
+* Numéro dans NOM_UNITE (0 : Ouvrière) d'un libellé d'unité lu dans le jeu, au singulier ou au pluriel ; -1 si inconnu.
+* Le jeu n'écrit pas toujours une unité de la même façon (« Naine d’Élite », « Soldates d'Elites ») : accents,
+* apostrophes, casse et « s » du pluriel sont ignorés.
+*/
+const indiceNomUnite = (() => {
+    const cle = (texte) => String(texte == null ? "" : texte).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[’‘`´]/g, "'").toLowerCase().replace(/s\b/g, "").replace(/\s+/g, " ").trim();
+    const cles = NOM_UNITE.map(cle);
+    return (libelle) => cles.indexOf(cle(libelle));
+})();
 const NOM_RAC_UNITE = ["Ouvrière", "JSN", "SN", "NE", "JS", "S", "C", "CE", "A", "AE", "SE", "Tk", "TkE", "Tu", "TuE"];
 const TEMPS_UNITE = [60, 300, 450, 570, 740, 1000, 1410, 1410, 1440, 1520, 1450, 1860, 1860, 2740, 2740];
 const COUT_UNITE = [5, 16, 20, 26, 30, 36, 70, 100, 30, 34, 44, 100, 150, 80, 90];
@@ -54,9 +65,10 @@ const STOCKAGE = {
     HISTORIQUE_CONVERSATIONS : "allianzzz_historique_conversations",
     CHASSE_ANNULATION_ECHEC : "allianzzz_chasseAnnulationEchec" // sessionStorage
 };
-const TOAST_ERROR = { heading: "Erreur", hideAfter: 3500, showHideTransition: "slide", position: { top: 30, right: 100 }, icon: "error" };
-const TOAST_SUCCESS = { heading: "Succès", hideAfter: 3500, showHideTransition: "slide", position: { top: 30, right: 100 }, icon: "success" };
-const TOAST_WARNING = { heading: "Attention", hideAfter: 3500, showHideTransition: "slide", position: { top: 30, right: 100 }, icon: "warning" };
-const TOAST_INFO = { heading: "Information", hideAfter: 3500, showHideTransition: "slide", position: { top: 30, right: 100 }, icon: "info" };
-const EFFET = ["", "Blind", "Bounce", "Clip", "Drop", "Explode", "Fade", "Fold", "Highlight", "Puff", "Pulsate", "Scale", "Shake", "Size", "Slide"];
+const TOAST_ERROR = {heading : "Erreur", icon : "error"};
+const TOAST_SUCCESS = {heading : "Succès", icon : "success"};
+const TOAST_WARNING = {heading : "Attention", icon : "warning"};
+const TOAST_INFO = {heading : "Information", icon : "info"};
+// effets d'apparition et de disparition des boîtes (rang enregistré dans les préférences ; images : Effet.IMAGES)
+const EFFET = ["Aucun", "Store", "Rebond", "Pince", "Chute", "Explosion", "Fondu", "Pliage", "Éclat", "Bouffée", "Pulsation", "Échelle", "Secousse", "Agrandissement", "Glissement"];
 const LIEU = { TERRAIN: 0, DOME: 1, LOGE: 2 };

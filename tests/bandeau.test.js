@@ -13,13 +13,12 @@ w.HTMLElement.prototype.scrollIntoView = function(){ w.defile = (w.defile || 0) 
 w.confirm = () => true;
 require("./outils/faux_chrome_storage")(w);
 const lancer = (f, src) => vm.runInContext(src, ctx, {filename : f});
-for(const f of ["jquery.min.js", "jquery-ui.min.js", "../compat.js", "numeral.js", "numeral-locale-fr.js", "moment.min.js", "moment-locale-fr.js"])
+for(const f of ["jquery.min.js", "../compat.js", "numeral.js", "numeral-locale-fr.js", "moment.min.js", "moment-locale-fr.js"])
     lancer(f, fs.readFileSync(path.join(repo, "js/lib", f), "utf8"));
 const exposer = (src) => src + "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/gm)].map((m) => `globalThis.${m[1]} = ${m[1]};`).join("");
 lancer("init0", `numeral.locale("fr"); moment.locale("fr"); var VERSION = "2.6.0"; $.fx.off = true;
-    $.toast = function(o){ (window.toasts = window.toasts || []).push(o.text); };
     function afficherNouveautes(forcer){ window.nouveautes = forcer; }`);
-for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/modele/Armee.js", "js/modele/Parametre.js", "js/vue/VueArmee.js", "js/service/TroupesDehors.js",
+for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Interface.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/modele/Armee.js", "js/modele/Parametre.js", "js/vue/VueArmee.js", "js/service/TroupesDehors.js",
     "js/service/Historique.js", "js/service/ForumAlliance.js", "js/modele/DemandeConvoi.js", "js/service/ForumConvois.js", "js/boite/Boite.js", "js/boite/Convois.js", "js/boite/Armee.js",
     "js/boite/HistoriqueTdc.js", "js/boite/Parametres.js", "js/boite/Dock.js", "js/page/CommerceConvois.js", "js/page/Commerce.js"])
     lancer(f, exposer(fs.readFileSync(path.join(repo, f), "utf8")));

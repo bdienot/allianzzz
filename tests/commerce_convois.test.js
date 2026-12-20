@@ -20,7 +20,7 @@ if(!w.numeral.locales.fr) vm.runInContext(fs.readFileSync(path.join(repo, "js/li
 w.numeral.locale("fr"); w.moment.locale("fr");
 w.chrome = {runtime : {getURL : (p) => "chrome-extension://x/" + p, getManifest : () => ({version : "0"})}};
 require("./outils/faux_chrome_storage")(w);
-w.$.toast = (o) => (w.toasts = w.toasts || []).push(o.text);
+w.Toast = {afficher : (o) => (w.toasts = w.toasts || []).push(o.text)};
 w.confirm = () => true;
 w.HTMLElement.prototype.scrollIntoView = function(){};
 for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/service/ForumAlliance.js", "js/modele/DemandeConvoi.js", "js/service/ForumConvois.js", "js/page/CommerceConvois.js", "js/page/Commerce.js"]){
@@ -97,6 +97,10 @@ const forum = {
     await new CC(accepte, forum).rattacher();
     const garde = JSON.parse(w.localStorage.getItem(CC.CLE_PREVU));
     verifier("erreur réseau : convoi gardé pour un nouvel essai", garde && garde.convoi && garde.convoi.nourriture === 400000);
+    // refus du forum (session expirée, message non retrouvé) : convoi gardé, raison affichée
+    forum.ajouter = () => Promise.reject(new Error("Le forum a refusé l'envoi : <b>trop vite</b>."));
+    await new CC([], forum).rattacher();
+    verifier("refus du forum : convoi gardé, raison affichée (échappée)", JSON.parse(w.localStorage.getItem(CC.CLE_PREVU)).convoi.id === garde.convoi.id && /refusé l&#39;envoi : &lt;b&gt;trop vite/.test(w.toasts.at(-1)) && /Nouvel essai/.test(w.toasts.at(-1)), w.toasts.at(-1));
     forum.ajouter = ajouter;
     appels.length = 0;
     await new CC([], forum).rattacher();
@@ -133,22 +137,25 @@ const forum = {
     verifier("section absente : message", /n'existe pas encore/.test(w.$("#o_convoisEtat").text()) && !w.$("#o_convoisListes").html());
 
     // ---- 3. Étape 4 : clôture automatique, annulations, rappel ----
-    // clôture automatique d'une demande du joueur entièrement livrée
+    // demande du joueur entièrement livrée d'après le forum : signalée, jamais close sans lui
     const livree = demande("703", "Fourmilion", 1000, 0, [{id : "l", expediteur : "Bob", nourriture : 1000, materiaux : 0, arrivee : Date.now() - 1000}]);
     const ouverte = demande("704", "Fourmilion", 1000, 0);
     forum.demandes = () => Promise.resolve([livree, ouverte, demande("701", "Bob", 5, 0)]);
     forum.renommerClose = (d) => { appels.push("close:" + d.sujet); return Promise.resolve(); };
     appels.length = 0;
     await vue.charger();
-    verifier("demande entièrement livrée : close automatiquement (message puis titre)", appels[0] === "msg:703:Demande close. Reçu : 1 000 pommes. Merci !\nALZ1;f" && appels[1] === "close:703" && appels.length === 2, JSON.stringify(appels));
-    verifier("demande close retirée de l'affichage, l'autre reste", w.$("#o_convois .o_clore").length === 1 && w.$("#o_convois .o_clore").attr("data-sujet") === "704");
+    const ligneLivree = w.$("#o_convois .o_clore[data-sujet='703']").closest("td");
+    verifier("demande entièrement livrée : rien n'est écrit sur le forum", !appels.some((a) => a.startsWith("msg") || a.startsWith("close")), JSON.stringify(appels));
+    verifier("demande entièrement livrée : signalée avec son bouton Clore, l'autre sans", /Tout semble livré/.test(ligneLivree.text()) && ligneLivree.find(".o_highlight_success").length === 1 && !/Tout semble livré/.test(w.$("#o_convois .o_clore[data-sujet='704']").closest("td").text()));
     const resume = JSON.parse(w.localStorage.getItem(CC.CLE_RESUME));
-    verifier("résumé du rappel retenu : 1 à livrer, 1 à moi", resume.autres === 1 && resume.miennes === 1, JSON.stringify(resume));
-    forum.ajouter = () => Promise.reject({status : 0});
+    verifier("résumé du rappel retenu : 1 à livrer, 2 à moi", resume.autres === 1 && resume.miennes === 2, JSON.stringify(resume));
+    // clôture par le demandeur : la confirmation liste les convois annoncés et leurs expéditeurs
+    let question = "";
+    w.confirm = (texte) => { question = texte; return false; };
     appels.length = 0;
-    await vue.charger();
-    verifier("clôture automatique en échec réseau : demande gardée, pas de titre changé", !appels.some((a) => a.startsWith("close")) && w.$("#o_convois .o_clore").length === 2);
-    forum.ajouter = ajouter;
+    w.$("#o_convois .o_clore[data-sujet='703']").click(); await attendre();
+    verifier("clôture : confirmation avec les convois annoncés par expéditeur, refusée = rien d'écrit", /Convois annoncés sur le forum :\n- Bob : 1 000 pommes/.test(question) && /bien reçus dans le jeu/.test(question) && !appels.length, JSON.stringify(question));
+    w.confirm = () => true;
 
     // convois annulés
     const fin = Date.now() + 3 * 3600e3, envoye = {id : "e1", sujet : "701", joueur : "Bob", n : 400000, m : 10000, fin};
@@ -166,6 +173,13 @@ const forum = {
     forum.ajouter = () => Promise.reject({status : 0});
     await new CC([autre], forum).annulations();
     verifier("annulation en échec réseau : gardée pour un nouvel essai", JSON.parse(w.localStorage.getItem(CC.CLE_ENVOYES)).map((e) => e.id).join() === "e1");
+    // plusieurs annulations : arrêt au premier refus, toutes gardées
+    w.localStorage.setItem(CC.CLE_ENVOYES, JSON.stringify([envoye, {...envoye, id : "e3", n : 8}, {...envoye, id : "e4", n : 9}]));
+    let essais = 0;
+    forum.ajouter = () => { essais++; return Promise.reject(new Error("refus")); };
+    await new CC([autre], forum).annulations();
+    verifier("annulations : arrêt au premier refus, toutes gardées", essais === 1 && JSON.parse(w.localStorage.getItem(CC.CLE_ENVOYES)).map((e) => e.id).sort().join() === "e1,e3,e4", essais);
+    w.localStorage.setItem(CC.CLE_ENVOYES, JSON.stringify([envoye]));
     forum.ajouter = ajouter;
     // clic sur « Annuler » d'un convoi compté
     const dom2 = new JSDOM(`<div id="centre"><strong>- Vous allez livrer 400 000 <img> et 10 000 <img> à <a href="Membre.php?Pseudo=Bob">Bob</a> dans 3H</strong> - <a href="#">Annuler</a><br/></div>`);
@@ -194,7 +208,7 @@ const forum = {
     w.localStorage.setItem(CC.CLE_RESUME, JSON.stringify({date : Date.now() - 2 * CC.DUREE_RESUME, autres : 5, miennes : 0}));
     appels.length = 0;
     await CC.afficherRappel(zone);
-    verifier("résumé périmé : forum relu, demande livrée close, rappel à jour", lectures === 1 && appels.join() === "msg:703" && zone.text().trim() === "Convois : 1 demande(s) à livrer", zone.text() + JSON.stringify(appels));
+    verifier("résumé périmé : forum relu, demande livrée non close (rien d'écrit), rappel à jour", lectures === 1 && !appels.length && zone.text().trim() === "Convois : 1 demande(s) à livrer, 1 à vous", zone.text() + JSON.stringify(appels));
     await CC.afficherRappel(zone);
     verifier("résumé frais : pas de nouvelle lecture", lectures === 1);
     w.ForumConvois.prototype.demandes = () => Promise.resolve(null);

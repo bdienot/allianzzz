@@ -18,6 +18,11 @@ class AnalyseMessagerie
          * Entrées extraites (clé : id du sous-message)
          */
         this._entrees = {};
+        /**
+         * Conversations lues par la dernière analyse (id -> signature), retenues par enregistrerConversations
+         */
+        this._vues = null;
+        this._relecture = false;
     }
 
     /**
@@ -46,30 +51,58 @@ class AnalyseMessagerie
         if (!forcer && Date.now() - derniereAnalyse < AnalyseMessagerie.DELAI_ANALYSE) {
             return this._entrees;
         }
+        // date posée avant la lecture : un autre onglet n'analyse pas en même temps
         localStorage.setItem(STOCKAGE.HISTORIQUE_ANALYSE, Date.now());
 
         // sur messagerie.php, la liste affichée est celle que renverrait la requête : on l'analyse directement
         // (copie dont on retire les ajouts de l'extension, pour garder les mêmes signatures de lignes)
         const listeCourante = location.pathname === "/messagerie.php" ? $("#table_liste_conversations") : $();
-        let $liste;
-        if (forcer && listeCourante.length) {
-            $liste = Dom.parseHtml(listeCourante.prop("outerHTML"));
-            $liste.find("[id^='o_'], [class^='o_'], [class*=' o_'], .info_supp").remove();
-        } else {
-            try {
+        try {
+            let $liste;
+            if (forcer && listeCourante.length) {
+                $liste = Dom.parseHtml(listeCourante.prop("outerHTML"));
+                $liste.find("[id^='o_'], [class^='o_'], [class*=' o_'], .info_supp").remove();
+            } else {
                 $liste = Dom.parseHtml(await AnalyseMessagerie._requete({url: `${location.origin}/messagerie.php`, type: 'GET', dataType: 'html'}));
-            } catch (erreur) {
-                console.warn("Allianzzz : erreur lors de l'analyse de la messagerie :", erreur);
-                throw erreur;
             }
+            await this._analyserListe($liste);
+        } catch (erreur) {
+            console.warn("Allianzzz : erreur lors de l'analyse de la messagerie :", erreur);
+            AnalyseMessagerie.reessayerBientot();
+            throw erreur;
         }
-        await this._analyserListe($liste);
         return this._entrees;
     }
 
     /**
-     * Relit les conversations nouvelles ou modifiées de la liste (3 requêtes à la fois au plus),
-     * puis enregistre les signatures des conversations lues.
+     * Analyse échouée (réseau, page inattendue, historique non enregistré) : nouvel essai dans quelques minutes
+     * plutôt qu'au bout du délai normal.
+     *
+     * @static
+     * @method reessayerBientot
+     */
+    static reessayerBientot()
+    {
+        localStorage.setItem(STOCKAGE.HISTORIQUE_ANALYSE, Date.now() - AnalyseMessagerie.DELAI_ANALYSE + AnalyseMessagerie.DELAI_NOUVEL_ESSAI);
+    }
+
+    /**
+     * Retient les conversations lues par la dernière analyse, pour ne pas les relire : à appeler seulement une fois
+     * leurs entrées enregistrées (Historique), sans quoi elles seraient perdues.
+     *
+     * @method enregistrerConversations
+     */
+    enregistrerConversations()
+    {
+        if (!this._vues) return;
+        Donnees.ecrireStockage(STOCKAGE.HISTORIQUE_CONVERSATIONS, this._vues);
+        if (this._relecture) localStorage.setItem(AnalyseMessagerie.CLE_RELECTURE_ARMEE, Date.now());
+        this._vues = null;
+    }
+
+    /**
+     * Relit les conversations nouvelles ou modifiées de la liste (3 requêtes à la fois au plus), et garde les
+     * signatures des conversations lues pour enregistrerConversations. Lève une erreur si la page n'a pas de liste.
      *
      * @private
      * @method _analyserListe
@@ -79,6 +112,10 @@ class AnalyseMessagerie
     {
         // conversations déjà analysées : id -> signature de la ligne (objet, date, nombre de messages...) ;
         // toutes sont relues une fois pour le journal de l'armée (pertes lues dans les rapports)
+        // page sans liste (session expirée, maintenance, erreur) : rien n'est lu ni oublié
+        if (!$page.find("#table_liste_conversations").length) {
+            throw new Error("liste des conversations absente de la page reçue");
+        }
         const relecture = !localStorage.getItem(AnalyseMessagerie.CLE_RELECTURE_ARMEE),
             connues = relecture ? {} : Donnees.lireStockage(STOCKAGE.HISTORIQUE_CONVERSATIONS, {});
         const vues = {};
@@ -98,8 +135,9 @@ class AnalyseMessagerie
         const resultats = await Dom.executerParLots(aTraiter.map((t) => () => this.recupererDetailMessage(t.msgId, t.cible)), 3);
         // une conversation dont la lecture a échoué sera retentée à la prochaine analyse
         aTraiter.forEach((t, i) => { if (resultats[i] === false) delete vues[t.idConversation]; });
-        Donnees.ecrireStockage(STOCKAGE.HISTORIQUE_CONVERSATIONS, vues);
-        if (relecture) localStorage.setItem(AnalyseMessagerie.CLE_RELECTURE_ARMEE, Date.now());
+        // retenues par enregistrerConversations, une fois les entrées enregistrées
+        this._vues = vues;
+        this._relecture = relecture;
     }
 
     /**
@@ -126,6 +164,11 @@ class AnalyseMessagerie
         } catch (erreur) {
             console.warn("Allianzzz : erreur AJAX pour le message", msgId, ":", erreur);
             // false : la conversation sera relue à la prochaine analyse
+            return false;
+        }
+        // page sans aucun message (session expirée, maintenance, erreur) : la conversation n'a pas été lue
+        if (!Dom.parseHtml(page).find('tr[id^="message_"]').length) {
+            console.warn("Allianzzz : conversation", msgId, "illisible (page reçue sans message), relue à la prochaine analyse");
             return false;
         }
         try {
@@ -608,6 +651,8 @@ class AnalyseMessagerie
 * Délai minimal entre deux analyses de la messagerie (15 minutes).
 */
 AnalyseMessagerie.DELAI_ANALYSE = 15 * 60 * 1000;
+// après une analyse échouée : nouvel essai au bout de 5 minutes
+AnalyseMessagerie.DELAI_NOUVEL_ESSAI = 5 * 60 * 1000;
 /**
 * Marque (localStorage, un par serveur) de la relecture unique de toutes les conversations pour le journal de l'armée
 * (« 2 » : relecture refaite, la première a pu être marquée faite alors que l'enregistrement du journal avait échoué).
@@ -666,14 +711,21 @@ AnalyseMessagerie.EXTRACTEURS = [
 ];
 /**
 * Décalage horaire de Paris ("+01:00" ou "+02:00") à une date/heure locale donnée (heure d'été comprise).
+* Le décalage est d'abord lu à l'instant « heure de Paris prise comme UTC », qui tombe 1 à 2 h après l'instant réel :
+* pendant l'heure qui précède un changement d'heure, ce premier décalage est celui d'après le changement. Il est donc
+* relu à l'instant corrigé (second passage). Heure ambiguë du retour à l'heure d'hiver (de 2 h à 3 h) : heure d'hiver.
 */
 AnalyseMessagerie.decalageParis = function(annee, mois, jour, heure, minute)
 {
     try{
-        const approx = Date.UTC(+annee, +mois - 1, +jour, +heure, +minute);
-        const parties = new Intl.DateTimeFormat("en-US", {timeZone : "Europe/Paris", hourCycle : "h23", year : "numeric", month : "2-digit", day : "2-digit", hour : "2-digit", minute : "2-digit"}).formatToParts(new Date(approx));
-        const v = (type) => +parties.find((p) => p.type === type).value;
-        const minutes = Math.round((Date.UTC(v("year"), v("month") - 1, v("day"), v("hour"), v("minute")) - approx) / 60000);
+        const format = new Intl.DateTimeFormat("en-US", {timeZone : "Europe/Paris", hourCycle : "h23", year : "numeric", month : "2-digit", day : "2-digit", hour : "2-digit", minute : "2-digit"});
+        // décalage de Paris (minutes) à un instant donné
+        const decalage = (instant) => {
+            const parties = format.formatToParts(new Date(instant)), v = (type) => +parties.find((p) => p.type === type).value;
+            return Math.round((Date.UTC(v("year"), v("month") - 1, v("day"), v("hour"), v("minute")) - instant) / 60000);
+        };
+        const murale = Date.UTC(+annee, +mois - 1, +jour, +heure, +minute), premier = decalage(murale),
+            minutes = decalage(murale - premier * 60000);
         const abs = Math.abs(minutes);
         return (minutes < 0 ? "-" : "+") + String(Math.floor(abs / 60)).padStart(2, "0") + ":" + String(abs % 60).padStart(2, "0");
     }catch(e){

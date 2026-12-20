@@ -17,6 +17,12 @@ chk('aChange : deux listes vides', !B.aChange([],[],'cible'));
 chk('aChange : liste vidée', B.aChange(l,[],'cible'));
 chk('timeToInt 1J 2h 3m 4s', w.Temps.timeToInt('1J 2h 3m 4s')===93784);
 chk('timeToInt 2h30m', w.Temps.timeToInt('2h30m')===9000);
+// années (texte réel de Reine.php), majuscules, décimales, mots entiers, texte autour de la durée
+const T=w.Temps.timeToInt, cas=[['42A 4J 21H 27m 44s',42*31536000+4*86400+21*3600+27*60+44],['1.5 jour',129600],['1,5 jours',129600],
+    ['1j 12h',129600],['36h',129600],['1h 2m 3s - Annuler',3723],['dans 2 heures 5 min',7500],['12 matériaux',0],['',0],[null,0],[undefined,0]];
+const fauxCas=cas.filter(([t,s])=>T(t)!==s).map(([t,s])=>`${t} → ${T(t)} (attendu ${s})`);
+chk('timeToInt : années, décimales, mots, texte autour'+(fauxCas.length?' : '+fauxCas.join(' ; '):''), !fauxCas.length);
+chk('timeToInt relit intToTime (avec années)', [59, 3600, 93784, 400*86400+7].every((s)=>T(w.Temps.intToTime(s))===s || (s>=31536000 && Math.abs(T(w.Temps.intToTime(s))-s)<=86400)));
 w.document.body.innerHTML='<span id="c"></span>';
 w.Temps.decreaseTime(5,'c'); w.Temps.decreaseTime(7,'c');
 chk('decreaseTime : un seul compte par élément', w.Temps._comptes.size===1 && w.document.getElementById('c').textContent.length>0);

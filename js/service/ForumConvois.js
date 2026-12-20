@@ -97,7 +97,9 @@ class ForumConvois
                 texte : copie.text().split("\n").map((l) => l.trim()).join("\n").trim()
             });
         });
-        return {id, titre : racine.find("h2").first().text().trim(), ferme : racine.find("img[src*='lock']").length > 0, messages};
+        // cadenas « Sujet Fermé » que le jeu met en fin de sujet ; une image dans un message ne compte pas
+        const ferme = racine.find("img[src$='images/icone/lock.png']").filter((i, img) => !$(img).closest(".messageForum").length).length > 0;
+        return {id, titre : racine.find("h2").first().text().trim(), ferme, messages};
     }
     /* ------------------------------------------------------------------ */
     /* ---- Section ----------------------------------------------------- */
@@ -132,7 +134,7 @@ class ForumConvois
             if(!cree) throw new Error("section absente de la réponse");
             ForumConvois.memoriserSection(cree);
             localStorage.removeItem(ForumConvois.CLE_CREATION);
-            $.toast({...TOAST_SUCCESS, text : `Section « ${ForumConvois.NOM_SECTION} » créée sur le forum : les membres y font leurs demandes de convois.`});
+            Toast.afficher({...TOAST_SUCCESS, text : `Section « ${ForumConvois.NOM_SECTION} » créée sur le forum : les membres y font leurs demandes de convois.`});
             return cree;
         }catch(erreur){
             console.warn("Allianzzz : section des convois non créée", erreur);
@@ -224,14 +226,26 @@ class ForumConvois
     {
         const id = await this.section();
         if(!id) throw new Error("Section des convois introuvable : un administrateur du forum doit ouvrir le forum avec Allianzzz.");
-        return this._client.creerSujet(DemandeConvoi.titre(monProfil.pseudo, demande.nourriture, demande.materiaux), DemandeConvoi.messageDemande(demande), id);
+        const titre = DemandeConvoi.titre(monProfil.pseudo, demande.nourriture, demande.materiaux),
+            moi = String(monProfil.pseudo).toLowerCase(), espaces = (t) => String(t).replace(/\s+/g, " ").trim(),
+            miens = (liste) => (liste || []).filter((s) => s.titre === espaces(titre) && s.auteur.toLowerCase() === moi).length;
+        // le sujet créé doit apparaître dans la section : on compte les sujets du joueur au même titre avant et après
+        const avant = miens(await this._liste(id));
+        await this._client.creerSujet(titre, DemandeConvoi.messageDemande(demande), id);
+        if(miens(await this._liste(id)) <= avant) throw new Error("La demande n'apparaît pas sur le forum : elle n'a pas été publiée.");
     }
     /**
-    * Ajoute un message (convoi, annulation, modification, clôture) au sujet d'une demande.
+    * Ajoute un message (convoi, annulation, clôture) au sujet d'une demande, puis relit le sujet pour vérifier qu'il y
+    * figure : un envoi accepté en apparence mais non enregistré lève une erreur.
     */
-    ajouter(demande, message)
+    async ajouter(demande, message)
     {
-        return this._client.envoyerMessage(demande.sujet, message);
+        await this._client.envoyerMessage(demande.sujet, message);
+        // ligne « ALZ1;… » du message (motif de DemandeConvoi.lireLigne), à défaut le message entier
+        const ligne = (String(message).match(/ALZ1;[a-z](?:;[a-z]=[0-9A-Za-z.\-]*)*/) || [String(message).trim()])[0], moi = String(monProfil.pseudo).toLowerCase(),
+            lu = ForumConvois.lireSujet(ForumAlliance.contenuReponse(await this._client.consulterSujet(demande.sujet)), demande.sujet);
+        if(!lu.messages.some((m) => m.auteur.toLowerCase() === moi && m.texte.includes(ligne)))
+            throw new Error("Le message n'apparaît pas dans le sujet du forum : il n'a pas été enregistré.");
     }
     /**
     * Titre « [Close] » sur le sujet d'une demande close par le demandeur, avec son premier message inchangé.

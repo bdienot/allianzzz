@@ -173,10 +173,15 @@ class Joueur
         }catch(erreur){
             console.warn("Allianzzz : paramètres enregistrés illisibles, valeurs par défaut utilisées.", erreur);
         }
-        // Si des données sont deja presente et à jour on les charges (les paramètres qui n'existent plus sont ignorés)
-        for(let cle in data)
-            if(this._parametre.hasOwnProperty(cle))
-                this._parametre[cle].valeur = data[cle];
+        // valeurs enregistrées ou importées : seules celles valables pour leur paramètre sont reprises (les autres, et les
+        // paramètres qui n'existent plus, sont ignorés : la valeur par défaut reste)
+        if(!data || typeof data !== "object" || Array.isArray(data)) data = {};
+        for(const cle of Object.keys(data)){
+            if(!Object.prototype.hasOwnProperty.call(this._parametre, cle)) continue;
+            const valeur = this._parametre[cle].normaliser(data[cle]);
+            if(valeur !== undefined) this._parametre[cle].valeur = valeur;
+            else console.warn(`Allianzzz : préférence « ${cle} » invalide, valeur par défaut utilisée.`);
+        }
         return this;
     }
     /**

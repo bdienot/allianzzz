@@ -22,10 +22,12 @@ class Armee
         * @type array
         */
         this._unite = new Array(NB_UNITES).fill(0);
+        // clés : libellés d'unités du jeu (orthographe variable, cf. indiceNomUnite)
         if(parametres.hasOwnProperty("unite"))
-            for(let i = 0 ; i < NB_UNITES ; i++)
-                if(parametres.unite.hasOwnProperty(NOM_UNITE[i + 1]))
-                    this._unite[i] = parametres.unite[NOM_UNITE[i + 1]];
+            for(const libelle in parametres.unite){
+                const i = indiceNomUnite(libelle) - 1;
+                if(i >= 0) this._unite[i] = parametres.unite[libelle];
+            }
     }
     get unite() { return this._unite; }
     set unite(newUnite) { this._unite = newUnite; }
@@ -43,9 +45,9 @@ class Armee
     {
         // page HTML (analysée sans charger ses images) ou document déjà analysé
         (typeof html === "string" ? Dom.parseHtml(html) : $(html)).find(`.simulateur tr[align='center']:lt(${NB_UNITES})`).each((i, elt) => {
-            let label = $(elt).find(".pas_sur_telephone").text();
-            if(label)
-                $(elt).find("td span").each((i2, elt2) => {this._unite[NOM_UNITE.indexOf(label) - 1] += parseInt($(elt2).text().replace(/[^0-9]/g, ''));});
+            const indice = indiceNomUnite($(elt).find(".pas_sur_telephone").text()) - 1;
+            if(indice >= 0)
+                $(elt).find("td span").each((i2, elt2) => {this._unite[indice] += parseInt($(elt2).text().replace(/[^0-9]/g, '')) || 0;});
         });
         return this;
     }

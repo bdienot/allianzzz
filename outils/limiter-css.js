@@ -1,13 +1,12 @@
 /*
  * outils/limiter-css.js
- * Limite une feuille de style de bibliothèque (thème jQuery UI, DataTables) aux éléments d'Allianzzz : chaque règle
+ * Limite une feuille de style de bibliothèque (DataTables) aux éléments d'Allianzzz : chaque règle
  * ne s'applique plus que dans un élément portant la classe de portée (ou à cet élément lui-même). Sans cela, la
  * feuille restylerait les éléments du jeu et des autres extensions qui utilisent les mêmes bibliothèques.
  *
  * Usage : node outils/limiter-css.js <fichier.css> <classe de portée>
- *   node outils/limiter-css.js css/jquery-ui/jquery-ui.min.css o_ui
  *   node outils/limiter-css.js css/datatables.css o_dt
- * À relancer après le remplacement d'une de ces feuilles par une nouvelle version (le fichier est réécrit sur place).
+ * À relancer après le remplacement de cette feuille par une nouvelle version (le fichier est réécrit sur place).
  **********************************************************************/
 const fs = require("fs");
 

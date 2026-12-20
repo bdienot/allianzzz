@@ -132,7 +132,7 @@ class PageChat
                 $("#NonLuRapComb").html(data.NonLuRapComb);
                 $("#NonLuRapChass").html(data.NonLuRapChass);
             }, (jqXHR, textStatus, errorThrown) => {
-                $.toast({...TOAST_ERROR, text : "Mise à jour des messages impossible."});
+                Toast.afficher({...TOAST_ERROR, text : "Mise à jour des messages impossible."});
             });
             this._timeoutChat = setTimeout(() => {this.actualiserMessage(--nbTour);}, 5000);
         }else

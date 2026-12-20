@@ -101,7 +101,7 @@ class Production
     */
     static enrichirBulleStocks()
     {
-        const $bulle = $(`<div id='o_boiteInfoTooltip' class='ui-tooltip ui-corner-all ui-widget-shadow ui-widget ui-widget-content o_ui' role='tooltip' style='display:none;'><div class='ui-tooltip-content'></div></div>`).appendTo("body");
+        const $bulle = $(`<div id='o_boiteInfoTooltip' class='o_infobulle' role='tooltip' style='display:none;'><div class='o_infobulleContenu'></div></div>`).appendTo("body");
         const texteRemplissage = ({cle, valeur, max}, production) => {
             const prod = production[cle], signe = prod > 0 ? "+" : (prod < 0 ? "−" : ""),
                 ligneProd = `Production : ${signe}${numeral(Math.abs(prod)).format()} / jour`;
@@ -133,7 +133,7 @@ class Production
                 $bulle.css({top : offset.top + $td.outerHeight() / 2 - $bulle.outerHeight() / 2, left : offset.left + $td.outerWidth() + 10});
             };
             $td.on("mouseenter.allianzzzStock", () => {
-                $bulle.data("o_survol", elt).find(".ui-tooltip-content").html(html + (remplissage ? `<br/><span class='o_infoRemplissage'><em>Production : calcul…</em></span>` : ""));
+                $bulle.data("o_survol", elt).find(".o_infobulleContenu").html(html + (remplissage ? `<br/><span class='o_infoRemplissage'><em>Production : calcul…</em></span>` : ""));
                 $bulle.show();
                 placer();
                 if(!remplissage) return;

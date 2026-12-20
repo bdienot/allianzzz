@@ -47,6 +47,45 @@ class Parametre
     get valeur() { return this._valeur; }
     set valeur(newValeur) { this._valeur = newValeur; }
     /**
+    * Valeur enregistrée (ou importée) ramenée au type du paramètre, ou undefined si elle n'est pas valable :
+    * indice existant d'une liste, nombre positif ou nul (0 à 100 pour un pourcentage), booléen, couleur #rrggbb.
+    *
+    * @param {*} valeur
+    * @return {*} valeur utilisable, undefined sinon (la valeur par défaut est alors gardée)
+    */
+    normaliser(valeur)
+    {
+        switch(this._type){
+            case "select" : {
+                const indice = typeof valeur === "string" && valeur.trim() !== "" ? Number(valeur) : valeur;
+                return Number.isInteger(indice) && indice >= 0 && indice < this._valeurPossible.length ? indice : undefined;
+            }
+            case "number" : {
+                const nombre = typeof valeur === "string" && valeur.trim() !== "" ? Number(valeur) : valeur;
+                if(typeof nombre !== "number" || !Number.isFinite(nombre) || nombre < 0) return undefined;
+                return this._id === "ratioRecolte" && nombre > 100 ? undefined : nombre;
+            }
+            case "checkbox" :
+                return typeof valeur === "boolean" ? valeur : valeur === "true" ? true : valeur === "false" ? false : undefined;
+            case "color" :
+                return Parametre.couleur(valeur);
+            default :
+                return typeof valeur === "string" ? valeur : undefined;
+        }
+    }
+    /**
+    * Couleur saisie (« #a1b2c3 », « #abc », sans « # » aussi) au format #rrggbb, ou undefined si ce n'en est pas une.
+    *
+    * @static
+    */
+    static couleur(valeur)
+    {
+        const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(valeur == null ? "" : valeur).trim());
+        if(!m) return undefined;
+        const hex = m[1].length === 3 ? m[1].split("").map((c) => c + c).join("") : m[1];
+        return "#" + hex.toLowerCase();
+    }
+    /**
     * override JSON
     */
     toJSON()
@@ -66,7 +105,8 @@ class Parametre
                 html += `<input id="${this._id}" class="o_input" type="text" value="${Texte.echapper(this._valeur)}" required/><input id="${this._id}Picker" class="o_inputColor" type="color" value="${Texte.echapper(this._valeur)}"/>`;
                 break;
             case "number" :
-                html += `<input class="o_input" type="text" value="0" style="display:none;" required/><input id="${this._id}" value="${Texte.echapper(this._valeur)}" />`;
+                // champ caché « o_input » : garde le libellé en haut, comme pour un champ rempli
+                html += `<input class="o_input" type="text" value="0" style="display:none;" required/><span class="o_number"><input id="${this._id}" type="number" min="0"${this._id === "ratioRecolte" ? ' max="100"' : ""} step="1" value="${Texte.echapper(this._valeur)}"/></span>`;
                 break;
             case "input" :
                 html += `<input id="${this._id}" class="o_input" type="text" value="${Texte.echapper(this._valeur)}" required/>`;
@@ -89,38 +129,21 @@ class Parametre
     {
         switch(this._type){
             case "number" :
-                if(this._id === "ratioRecolte"){
-                    $("#" + this._id).spinner({
-                        min : 0,
-                        max : 100,
-                        classes : {"ui-spinner" : "o_number ui-corner-all"},
-                        numberFormat: "i",
-                        stop : (event, ui) => {
-                            this._valeur = numeral(event.target.value).value();
-                            this.sauvegarde();
-                        }
-                    });
-                }else{
-                    $("#" + this._id).spinner({
-                        min : 0,
-                        classes : {"ui-spinner" : "o_number ui-corner-all"},
-                        numberFormat: "i",
-                        stop : (event, ui) => {
-                            this._valeur = numeral(event.target.value).value();
-                            this.sauvegarde();
-                        }
-                    });
-                }
-                $("#" + this._id).on("input", (e, ui) => {
-                    this._valeur = numeral(e.currentTarget.value).value();
-                    $(e.currentTarget).spinner("value", this._valeur);
+                // valeur enregistrée seulement si elle est valable (champ vide ou hors bornes pendant la frappe : ignoré)
+                $("#" + this._id).on("input change", (e) => {
+                    const valeur = this.normaliser(e.currentTarget.value);
+                    if(valeur === undefined) return;
+                    this._valeur = valeur;
                     this.sauvegarde();
                 });
                 break;
             case "color" :
                 // aperçu immédiat : les couleurs des boites sont des variables CSS (Boite.appliquerTheme)
                 $("#" + this._id).on("input", (e) => {
-                    this._valeur = e.currentTarget.value.padEnd(7, "0");
+                    // couleur incomplète pendant la saisie : rien n'est enregistré (« #fff » vaut « #ffffff »)
+                    const couleur = Parametre.couleur(e.currentTarget.value);
+                    if(!couleur) return;
+                    this._valeur = couleur;
                     $("#" + this._id + "Picker").val(this._valeur);
                     this.sauvegarde();
                     Boite.appliquerTheme();

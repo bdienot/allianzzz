@@ -48,16 +48,20 @@ class Historique
         // Initialiser le tableau des nouvelles données
         this._tabHistoTdc = {};
         this._chargement = null;
-        const nouvelles = await new AnalyseMessagerie().analyserMessagerie(forcer);
+        const analyse = new AnalyseMessagerie(), nouvelles = await analyse.analyserMessagerie(forcer);
         Object.assign(this._tabHistoTdc, nouvelles);
         if (Object.keys(this._tabHistoTdc).length > 0) {
             // Récupérer les alliances et combiner les données en une seule opération
             try {
                 await this._finaliser();
             } catch (erreur) {
-                console.warn("Allianzzz : erreur lors de la finalisation de l'historique :", erreur);
+                // historique non enregistré : ses conversations ne sont pas retenues, elles seront relues
+                console.warn("Allianzzz : historique TDC non enregistré, conversations relues au prochain essai :", erreur);
+                AnalyseMessagerie.reessayerBientot();
+                return this._tabHistoTdc;
             }
         }
+        analyse.enregistrerConversations();
         return this._tabHistoTdc;
     }
 
@@ -75,13 +79,17 @@ class Historique
         // les données de la messagerie (neutralisées : jamais de HTML) remplacent TOUJOURS les données enregistrées,
         // déjà neutralisées ; puis l'historique est nettoyé (entrées sans date écartées, champs vides ou obsolètes retirés) :
         // aucune limite de durée ni de nombre
-        this._tabHistoTdc = Historique.nettoyer({
-            ...(await this.chargerHistorique()),
-            ...Texte.neutraliser(this._tabHistoTdc)
+        // lecture, fusion et sauvegarde unique (remplace l'historique enregistré) sous verrou : un autre onglet n'écrit
+        // pas l'historique entre la lecture et l'écriture
+        const nouvelles = Texte.neutraliser(this._tabHistoTdc);
+        await Donnees.avecVerrou(StockageHistorique._cle(), async () => {
+            this._tabHistoTdc = Historique.nettoyer({
+                ...(await this.chargerHistorique()),
+                ...nouvelles
+            });
+            await StockageHistorique.ecrire(this._tabHistoTdc);
         });
         this._chargement = Promise.resolve();
-        // Sauvegarde unique (remplace l'historique enregistré), puis affichage rafraîchi
-        await StockageHistorique.ecrire(this._tabHistoTdc);
         this._rafraichirAffichage();
     }
 
@@ -216,9 +224,10 @@ class Historique
      */
     async chargerHistorique()
     {
-        // métadonnées écrites par une version de développement : ignorées
+        // métadonnées écrites par une version de développement : ignorées ; entrées illisibles (sans type ou sans date
+        // lisible, par exemple venues d'un ancien import) : ignorées, elles empêcheraient l'affichage
         const { timestamp, serveur, ...historique } = await StockageHistorique.lire();
-        return historique;
+        return Object.fromEntries(Object.entries(historique).filter(([, entree]) => Donnees.entreeTdcValide(entree)));
     }
 
     /**

@@ -36,10 +36,7 @@ class Dock
         $("body").append(this._html);
         // nombre de demandes de convois ouvertes (dernier résumé lu)
         if(typeof CommerceConvois !== "undefined") CommerceConvois.dessinerResume(Donnees.lireStockage(CommerceConvois.CLE_RESUME), $());
-        $("#o_bandeau .o_toolbarItem").tooltip({
-            content : function(){return $(this).prop("title");},
-            hide : {effect: "fade", duration: 10}
-        });
+        Infobulle.attacher("#o_bandeau .o_toolbarItem");
         Dock.appliquerPosition();
         // écran étroit : la barre passe en bas, et revient quand on repasse le seuil
         Dock._ecranEtroit.addEventListener("change", () => Dock.appliquerPosition());
@@ -55,7 +52,7 @@ class Dock
                 if(enBas)
                     proche ? $("#o_bandeau").slideDown(500) : $("#o_bandeau").slideUp(500);
                 else
-                    proche ? $("#o_bandeau").show("slide", {direction : "right"}, 500) : $("#o_bandeau").hide("slide", {direction : "right"}, 500);
+                    proche ? Effet.afficher("#o_bandeau", Dock.GLISSEMENT, null, 500) : Effet.masquer("#o_bandeau", Dock.GLISSEMENT, null, 500);
             });
         }
         // evenement sur le clic d'un item de la boite d'outil : affichage de la boite
@@ -71,10 +68,9 @@ class Dock
     static appliquerPosition()
     {
         const enBas = Dock.estEnBas(),
-            position = enBas ? {my : "center top", at : "center bottom+10"} : {my : "left+10 center", at : "right center"};
-        $("#o_bandeau").toggleClass("o_toolbarBas", enBas).toggleClass("o_toolbarDroite", !enBas).find(".o_toolbarItem").each((i, elt) => {
-            if($(elt).tooltip("instance")) $(elt).tooltip("option", "position", position);
-        });
+            $items = $("#o_bandeau").toggleClass("o_toolbarBas", enBas).toggleClass("o_toolbarDroite", !enBas).find(".o_toolbarItem");
+        // barre à droite : bulles à gauche des icônes ; barre en bas : au-dessus
+        Infobulle.attacher($items, {position : enBas ? "dessus" : "gauche"});
     }
     /**
     * Position effective : la préférence, sauf sur écran étroit où la barre est forcée en bas.
@@ -85,3 +81,5 @@ class Dock
     }
 }
 Dock._ecranEtroit = window.matchMedia("(max-width: 768px)");
+// apparition de la barre à droite : glissement depuis le bord droit
+Dock.GLISSEMENT = [{transform : "translateX(100%)"}, {transform : "translateX(0)"}];

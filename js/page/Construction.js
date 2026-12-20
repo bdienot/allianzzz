@@ -62,27 +62,17 @@ class PageConstruction
             <table class='o_maxWidth' id='o_coutsControles'>
                 <tr><td><b>Construction</b></td><td><select id='o_coutsConstruction'>${options(COUTS_CONSTRUCTIONS)}</select></td>
                     <td><b>Recherche</b></td><td><select id='o_coutsRecherche'>${options(COUTS_RECHERCHES)}</select></td></tr>
-                <tr><td>Niveaux</td><td colspan='3'><div id='o_coutsPlage'></div><span id='o_coutsPlageTexte' class='o_reduce'></span></td></tr>
-                <tr><td>Architecture</td><td><input type='text' id='o_coutsArchi' value='${archi}' size='3'/></td>
-                    <td>Salle d'analyse</td><td><input type='text' id='o_coutsSalleAnalyse' value='${salleAnalyse}' size='3'/></td></tr>
+                <tr><td>Niveaux</td><td colspan='3' id='o_coutsPlage'>de <input type='number' id='o_coutsNiveauMin' min='1' max='50' step='1' value='1'/> à <input type='number' id='o_coutsNiveauMax' min='1' max='50' step='1' value='20'/></td></tr>
+                <tr><td>Architecture</td><td><input type='number' id='o_coutsArchi' min='0' max='50' step='1' value='${archi}'/></td>
+                    <td>Salle d'analyse</td><td><input type='number' id='o_coutsSalleAnalyse' min='0' max='50' step='1' value='${salleAnalyse}'/></td></tr>
             </table>
             <div id='o_coutsGraphConstruction'></div>
             <p id='o_coutsTotalConstruction' class='o_reduce'></p>
             <div id='o_coutsGraphRecherche'></div>
             <p id='o_coutsTotalRecherche' class='o_reduce'></p>
             </div>`);
-        const plage = [1, 20];
-        $("#o_coutsPlageTexte").text(`${plage[0]} – ${plage[1]}`);
-        $("#o_coutsPlage").slider({
-            range : true, min : 1, max : 50, values : plage,
-            slide : (e, ui) => {
-                $("#o_coutsPlageTexte").text(`${ui.values[0]} – ${ui.values[1]}`);
-                this._dessinerCouts(ui.values);
-            }
-        });
-        $("#o_coutsArchi, #o_coutsSalleAnalyse").spinner({min : 0, max : 50, spin : () => setTimeout(() => this._dessinerCouts(), 0)});
         $("#o_coutsConstruction, #o_coutsRecherche").on("change", () => this._dessinerCouts());
-        $("#o_coutsArchi, #o_coutsSalleAnalyse").on("input change", () => this._dessinerCouts());
+        $("#o_coutsArchi, #o_coutsSalleAnalyse, #o_coutsNiveauMin, #o_coutsNiveauMax").on("input change", () => this._dessinerCouts());
         this._appliquerHashCouts();
         $(window).on("hashchange.o_couts", () => this._appliquerHashCouts());
         return this;
@@ -121,13 +111,13 @@ class PageConstruction
     *
     * @private
     * @method _dessinerCouts
-    * @param {Array} plage [min, max] pendant le glissement du curseur
     */
-    _dessinerCouts(plage = null)
+    _dessinerCouts()
     {
         if(location.hash !== "#cout" || !$("#o_couts").length) return;
-        const [min, max] = plage || $("#o_coutsPlage").slider("values"),
-            niveau = (id) => Math.max(0, Math.min(50, parseInt($(id).val()) || 0)),
+        const niveau = (id, defaut = 0) => { const n = parseInt($(id).val()); return Math.max(0, Math.min(50, Number.isNaN(n) ? defaut : n)); },
+            // plage de niveaux : bornes dans l'ordre, quel que soit le champ modifié
+            [min, max] = [niveau("#o_coutsNiveauMin", 1) || 1, niveau("#o_coutsNiveauMax", 20) || 1].sort((a, b) => a - b),
             construction = parseInt($("#o_coutsConstruction").val()) || 0,
             recherche = parseInt($("#o_coutsRecherche").val()) || 0,
             serieC = Couts.serie(false, construction, min, max, niveau("#o_coutsArchi")),
@@ -198,11 +188,7 @@ class PageConstruction
             <tr><td>Seuil rentabilité ouvrière</td><td class='o_right o_gras o_ecartG'>${numeral((21 + monProfil.niveauConstruction[CONSTR.ETABLE_PUCERONS]) * 40 * Math.pow(2, (monProfil.niveauConstruction[CONSTR.ETABLE_PUCERONS] + 3))).format()}</td></tr>
             </table>`;
         $(".cout_amelioration:eq(11) table").prepend("<tr class='o_centre'><td colspan='2' id='o_rentabiliteEtable' title=''>Rentabilité</td></tr>");
-        $("#o_rentabiliteEtable").tooltip({
-            position : {my : "right+15 center", at : "left center"},
-            content : title,
-            classes : {"ui-tooltip" : "ui-corner-all ui-widget-shadow ui-tooltip-brown ui-tooltip-lightBrown"}
-        });
+        Infobulle.attacher("#o_rentabiliteEtable", {position : "gauche", contenu : title, claire : true});
         return this;
     }
     /**

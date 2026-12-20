@@ -20,7 +20,7 @@ function contexte(html, url)
     w.numeral.locale("fr");
     w.chrome = {runtime : {getURL : (p) => "chrome-extension://x/" + p, getManifest : () => ({version : "0"})}};
     require("./outils/faux_chrome_storage")(w);
-    w.$.toast = (o) => (w.toasts = w.toasts || []).push(o.text);
+    w.Toast = {afficher : (o) => (w.toasts = w.toasts || []).push(o.text)};
     const charger = (fichiers) => {
         for(const f of fichiers){
             let src = fs.readFileSync(path.join(repo, f), "utf8");
@@ -142,6 +142,11 @@ const CLE = "chrome:allianzzz_armee_S4";
     vue.html(VA.sorties(TD.sorties())); VA.animer(vue, () => resaisi++);
     vue.find(".o_ar_saisir").first().click(); vue.find(".o_ar_saisie input").val("n'importe quoi"); vue.find(".o_ar_valider").click();
     verifier("saisie illisible : refusée avec un message", resaisi == 1 && (w.toasts || []).length == 1);
+    // animer rappelé (boîte Armée rouverte, Actualiser) : la touche Entrée ne doit valider qu'une fois
+    VA.animer(vue, () => resaisi++); VA.animer(vue, () => resaisi++); VA.animer(vue, () => resaisi++);
+    vue.find(".o_ar_saisir").first().click(); vue.find(".o_ar_saisie input").val("n'importe quoi");
+    vue.find(".o_ar_saisie input").trigger(w.$.Event("keydown", {key : "Enter"}));
+    verifier("touche Entrée après plusieurs animer : une seule validation", resaisi == 1 && w.toasts.length == 2, w.toasts.length);
     verifier("cible échappée (pas de HTML injecté)", !/<img/.test(VA.libelleSortie({type : "attaque", cible : "<img src=x onerror=1>", lieu : 1})));
     histo = JSON.parse(w.localStorage.getItem(CLE));
     vue.html(VA.journal(histo.journal));
@@ -169,6 +174,7 @@ const CLE = "chrome:allianzzz_armee_S4";
     verifier("Armee.php : en-têtes En chasse / En attaque / Total", table.find("strong.pas_sur_telephone").first().closest("tr").children("td").slice(-3).map((i, td) => pw.$(td).text()).get().join("|") == "En chasse|En attaque|Total");
     verifier("Armee.php : ligne JSN complétée (chasse, attaque, total)", l1.eq(-3).text().replace(/\D/g, "") == "262000" && l1.eq(-2).text() == "" && l1.eq(-1).text().replace(/\D/g, "") == String(122826676 + 262000), l1.slice(-3).map((i, td) => pw.$(td).text()).get().join("|"));
     verifier("Armee.php : bloc des sorties sous le tableau", pw.$("#o_ar_bloc").length == 1 && /Chasses en cours \(3\)/.test(pw.$("#o_ar_bloc").text()) && /Troupes dehors/.test(pw.$("#o_ar_bloc").text()) && /sans l'extension/.test(pw.$("#o_ar_bloc").text()));
+    verifier("Armee.php : les 14 unités reconnues, élites comprises (aucune ligne laissée vide)", table.find("tr[align=center]:lt(14) td.o_ar_ajout[colspan=3]").length == 0 && table.find("tr[align=center]:lt(14)").toArray().every((tr) => pw.TroupesDehors.indiceUnite(pw.$(tr).find(".pas_sur_telephone").text()) >= 0));
     verifier("Armee.php : cellules de titre élargies", table.find("td[colspan=10]").length == 0 && table.find("td[colspan=13]").length >= 1);
     pa.afficherArmeeComplete(); await pause(60);
     verifier("Armee.php : réaffichage sans doublon", pw.$("#o_ar_bloc").length == 1 && table.find("tr[align=center]").first().children("td.o_ar_ajout").length == 3);
@@ -211,7 +217,7 @@ const CLE = "chrome:allianzzz_armee_S4";
 
     /* ---------- 10. pertes lues dans les rapports (AnalyseMessagerie → StockageArmee) ---------- */
     const M = contexte("<!DOCTYPE html><body></body>", "https://s4.fourmizzz.fr/fourmiliere.php"), mw = M.w;
-    M.charger(["js/modele/Combat.js", "js/service/Historique.js", "js/service/AnalyseMessagerie.js"]);
+    M.charger(["js/modele/Combat.js", "js/service/StockageHistorique.js", "js/service/Historique.js", "js/service/AnalyseMessagerie.js"]);
     const CLEM = "chrome:allianzzz_armee_S4", journalM = () => JSON.parse(mw.localStorage.getItem(CLEM) || '{"journal":[]}').journal;
     const sousMessage = (id, date, html) => `<tr id="message_${id}"><td class="expe"><span><span>${date}</span></span></td><td class="message">${html}</td></tr>`;
     const RAPPORT_CHASSE = "Vos chasseuses ont conquis 1 cm². Elles rapportent 5 nourriture.<br>Troupes en attaque : 10 Jeunes Soldates Naines.<br>Troupes en défense : 1 Petite araignée.<br>Vous infligez 50(+ 100) dégâts et tuez 1 ennemie.<br>L'ennemie inflige 13(+ 0) dégâts et en tue 1.<br>- 2 Jeunes Soldates Naines sont devenues Soldates Naines.";
@@ -222,6 +228,19 @@ const CLE = "chrome:allianzzz_armee_S4";
     const rapports = mw.AnalyseMessagerie.rapportsArmee(mw.Dom.parseHtml(conversation)), rc = rapports.find((r) => r.rapport == "message_901"), ra = rapports.find((r) => r.rapport == "message_902"), re = rapports.find((r) => r.rapport == "message_904");
     const t1811 = new Date("2026-12-13T18:11:00+01:00").getTime();
     verifier("rapports : chasses et attaques lues, défense ignorée", rapports.length == 3 && !rapports.some((r) => r.rapport == "message_903"), JSON.stringify(rapports.map((r) => r.rapport)));
+    // heure de Paris des rapports aux changements d'heure (29 mars et 25 octobre 2026)
+    const DP = mw.AnalyseMessagerie.decalageParis, dec = (j, mo, h, mi = 0) => DP("2026", String(mo).padStart(2, "0"), String(j).padStart(2, "0"), String(h).padStart(2, "0"), String(mi).padStart(2, "0"));
+    verifier("décalage de Paris autour des changements d'heure", dec(29, 3, 1, 30) === "+01:00" && dec(29, 3, 3, 30) === "+02:00" && dec(25, 10, 1, 30) === "+02:00" && dec(25, 10, 3, 30) === "+01:00" && dec(15, 1, 12) === "+01:00" && dec(1, 7, 12) === "+02:00",
+        [dec(29, 3, 1, 30), dec(29, 3, 3, 30), dec(25, 10, 1, 30), dec(25, 10, 3, 30)].join());
+    const paris = new Intl.DateTimeFormat("fr-FR", {timeZone : "Europe/Paris", hourCycle : "h23", day : "2-digit", month : "2-digit", hour : "2-digit", minute : "2-digit"}), fautesDP = [];
+    for(const [j, mo, sauter] of [[28, 3, -1], [29, 3, 2], [30, 3, -1], [24, 10, -1], [25, 10, 2], [26, 10, -1]])
+        for(let h = 0 ; h < 24 ; h++) for(const mi of [0, 30]){
+            if(h === sauter) continue; // 29/03 : 2 h n'existe pas ; 25/10 : 2 h existe deux fois
+            const iso = `2026-${String(mo).padStart(2, "0")}-${String(j).padStart(2, "0")}T${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}:00${dec(j, mo, h, mi)}`;
+            const attendu = `${String(j).padStart(2, "0")}/${String(mo).padStart(2, "0")} ${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`;
+            if(paris.format(new Date(iso)) !== attendu) fautesDP.push(iso + " → " + paris.format(new Date(iso)));
+        }
+    verifier("heure des rapports : chaque demi-heure autour des changements d'heure retrouve son heure de Paris", !fautesDP.length, fautesDP.join(" ; "));
     verifier("rapport de chasse : envoyées, pertes, revenues avec l'expérience, surface, heure de Paris", rc.type == "chasse" && rc.unite[0] == 10 && rc.pertes[0] == 1 && rc.apres[0] == 7 && rc.apres[1] == 2 && rc.terrain == 1 && rc.date == t1811, JSON.stringify(rc));
     verifier("rapport d'attaque : cible, lieu, pertes sur les plus faibles d'abord", ra.type == "attaque" && ra.cible == "lareine" && ra.lieu == 3 && ra.pertes[0] == 120 && ra.pertes[1] == 0 && ra.apres[0] == 380 && ra.apres[1] == 40, JSON.stringify(ra));
     verifier("chasse échouée : tout est perdu, marquée en échec", re.echec === true && re.pertes[0] == 30 && re.apres[0] == 0 && !re.terrain, JSON.stringify(re));
@@ -270,17 +289,50 @@ const CLE = "chrome:allianzzz_armee_S4";
     ecritureRatee = await mw.StockageArmee.ajouterRapports([{...rc, rapport : "message_999"}]);
     mw.chrome.storage.local.set = set;
     verifier("échec d'écriture du stockage : ajouterRapports renvoie false, la file continue", ecritureRatee === false && (await mw.StockageArmee.ajouterRapports([])) === true);
+    // page reçue sans aucun message (session expirée, maintenance) : conversation non lue, à relire
+    const avertir = console.warn; console.warn = () => {};
+    mw.AnalyseMessagerie._requete = () => Promise.resolve("<html><body><div class='boite_connexion_titre'>Connexion</div></body></html>");
+    verifier("conversation reçue sans message (page de connexion) : à relire", (await new mw.AnalyseMessagerie().recupererDetailMessage("id_55")) === false);
     // relecture unique des conversations déjà connues
+    const CONV = "allianzzz_historique_conversations", lireConv = () => JSON.parse(mw.localStorage.getItem(CONV) || "null");
     const liste = `<table id="table_liste_conversations"><tr id="conversation_55" data-type="Chasses"><td class="td_objet"><a>Vos chasseuses ont conquis</a></td></tr></table>`,
         signature = mw.Texte.empreinte(mw.$(mw.Dom.parseHtml(liste).find("tr")).text().replace(/\s+/g, " ").trim());
-    mw.localStorage.setItem("allianzzz_historique_conversations", JSON.stringify({55 : signature}));
+    mw.localStorage.setItem(CONV, JSON.stringify({55 : signature}));
     let lectures = 0;
+    const lireConversation = mw.AnalyseMessagerie.prototype.recupererDetailMessage;
     mw.AnalyseMessagerie.prototype.recupererDetailMessage = async function(){ lectures++; };
     mw.localStorage.removeItem(mw.AnalyseMessagerie.CLE_RELECTURE_ARMEE);
-    await new mw.AnalyseMessagerie()._analyserListe(mw.Dom.parseHtml(liste));
-    verifier("première analyse : conversation déjà connue relue une fois pour les pertes", lectures == 1 && !!mw.localStorage.getItem(mw.AnalyseMessagerie.CLE_RELECTURE_ARMEE));
-    await new mw.AnalyseMessagerie()._analyserListe(mw.Dom.parseHtml(liste));
+    const a1 = new mw.AnalyseMessagerie();
+    await a1._analyserListe(mw.Dom.parseHtml(liste));
+    verifier("conversations lues : rien n'est retenu avant l'enregistrement de leurs entrées", lectures == 1 && !mw.localStorage.getItem(mw.AnalyseMessagerie.CLE_RELECTURE_ARMEE));
+    a1.enregistrerConversations();
+    verifier("première analyse : conversation déjà connue relue une fois pour les pertes", lectures == 1 && !!mw.localStorage.getItem(mw.AnalyseMessagerie.CLE_RELECTURE_ARMEE) && lireConv()[55] === signature);
+    const a2 = new mw.AnalyseMessagerie();
+    await a2._analyserListe(mw.Dom.parseHtml(liste)); a2.enregistrerConversations();
     verifier("analyses suivantes : conversation connue non relue", lectures == 1);
+    // page reçue sans liste : erreur, les conversations retenues ne sont pas effacées
+    let refus = null;
+    try{ await new mw.AnalyseMessagerie()._analyserListe(mw.Dom.parseHtml("<html><body>Connexion</body></html>")); }catch(e){ refus = e; }
+    verifier("liste des conversations absente : erreur, conversations retenues gardées", refus && lireConv()[55] === signature, JSON.stringify(lireConv()));
+    mw.AnalyseMessagerie._requete = () => Promise.resolve("<html><body>Connexion</body></html>");
+    refus = null;
+    try{ await new mw.AnalyseMessagerie().analyserMessagerie(true); }catch(e){ refus = e; }
+    const prochaine = Number(mw.localStorage.getItem("allianzzz_historique_derniereAnalyse")) + mw.AnalyseMessagerie.DELAI_ANALYSE - Date.now();
+    verifier("analyse échouée : nouvel essai dans 5 minutes, pas 15", refus && prochaine > 4 * 60e3 && prochaine <= 5 * 60e3, prochaine);
+    // historique TDC non enregistré (stockage de l'extension indisponible) : ses conversations ne sont pas retenues
+    mw.AnalyseMessagerie._requete = () => Promise.resolve(`<html><body>${liste}</body></html>`);
+    mw.AnalyseMessagerie.prototype.recupererDetailMessage = async function(){ this._entrees.message_1 = {type : "chasse", date : "2026-12-13T18:11:00.000Z", qte : 10}; };
+    mw.localStorage.setItem(CONV, "{}");
+    const ecrireHisto = mw.StockageHistorique.ecrire;
+    mw.StockageHistorique.ecrire = () => Promise.reject(new Error("contexte d'extension invalidé"));
+    await new mw.Historique().analyserMessagerie(true);
+    verifier("historique non enregistré : conversation non retenue (relue au prochain essai)", JSON.stringify(lireConv()) === "{}", JSON.stringify(lireConv()));
+    mw.StockageHistorique.ecrire = ecrireHisto;
+    await new mw.Historique().analyserMessagerie(true);
+    const histoS4 = JSON.parse(mw.localStorage.getItem("chrome:allianzzz_historique_S4") || "{}");
+    verifier("historique enregistré : entrée gardée, puis conversation retenue", lireConv()[55] === signature && !!histoS4.message_1, JSON.stringify([lireConv(), Object.keys(histoS4)]));
+    mw.AnalyseMessagerie.prototype.recupererDetailMessage = lireConversation;
+    console.warn = avertir;
 
     // affichage
     const jAff = journalM();

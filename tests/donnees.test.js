@@ -10,10 +10,12 @@ const lister = (d) => fs.readdirSync(d, {withFileTypes : true}).flatMap((e) => e
 const fenetre = (serveur, preparer = () => {}) => {
     const w = fauxChrome(new JSDOM("<!DOCTYPE html><body></body>", {runScripts : "outside-only", url : `https://${serveur}.fourmizzz.fr/Reine.php`}).window);
     preparer(w);
-    w.eval("var Texte = {neutraliser : (v) => JSON.parse(JSON.stringify(v).replace(/</g, '‹'))};\n" + lire("js/commun/Donnees.js") + "\nwindow.Donnees = Donnees;");
+    w.eval("var NB_UNITES = 14; var Texte = {neutraliser : (v) => JSON.parse(JSON.stringify(v).replace(/</g, '‹'))};\n" + lire("js/commun/Donnees.js") + "\nwindow.Donnees = Donnees;");
     return w;
 };
 const cles = (stockage) => Array.from({length : stockage.length}, (_, i) => stockage.key(i)).sort();
+// entrée d'historique TDC lisible (type et date)
+const h = (qte) => ({type : "Butin", date : "2026-12-01T10:00:00.000Z", qte});
 const ext = (w, cle) => JSON.parse(w.localStorage.getItem("chrome:" + cle));
 
 (async () => {
@@ -34,9 +36,9 @@ const ext = (w, cle) => JSON.parse(w.localStorage.getItem("chrome:" + cle));
     verifier("chargement : le stockage du site n'est pas modifié", cles(w.localStorage).join() === "allianzzz_convoisSection,autre_extension");
     verifier("plus de reprise ni de suppression de données", w.Donnees.reprendre === undefined && w.Donnees.reprendreExtension === undefined && w.Donnees.supprimerAncienneBase === undefined);
     const w2 = fenetre("s4", (f) => {
-        f.localStorage.setItem("chrome:allianzzz_historique_S4", JSON.stringify({m1 : {qte : 1}, m2 : {qte : 22}, m3 : {qte : 3}}));
+        f.localStorage.setItem("chrome:allianzzz_historique_S4", JSON.stringify({m1 : h(1), m2 : h(22), m3 : h(3)}));
         f.localStorage.setItem("chrome:allianzzz_armee_S4", JSON.stringify({journal : [sortie(1), sortie(2)], photos : {"2026-12-01" : {t : 1}}}));
-        f.localStorage.setItem("chrome:allianzzz_historique_S5", JSON.stringify({s5 : {qte : 5}}));
+        f.localStorage.setItem("chrome:allianzzz_historique_S5", JSON.stringify({s5 : h(5)}));
     });
 
     /* ---- fusion ---- */
@@ -65,11 +67,11 @@ const ext = (w, cle) => JSON.parse(w.localStorage.getItem("chrome:" + cle));
 
     /* ---- import : ajoute sans remplacer, données neutralisées, fichiers refusés ---- */
     const w4 = fenetre("s5", (f) => {
-        f.localStorage.setItem("chrome:allianzzz_historique_S5", JSON.stringify({s5 : {qte : 55}, autre : {qte : 1}}));
+        f.localStorage.setItem("chrome:allianzzz_historique_S5", JSON.stringify({s5 : h(55), autre : h(1)}));
         f.localStorage.setItem("allianzzz_parametre", '{"mien":1}');
     });
     const piege = JSON.parse(JSON.stringify(exporte));
-    piege.historiques.historique_S5.mal = {pseudo : "<img src=x onerror=alert(1)>"};
+    piege.historiques.historique_S5.mal = {...h(4), pseudo : "<img src=x onerror=alert(1)>"};
     piege.historiques["__proto__x"] = {a : 1}; piege.historiques.autre_S5 = {a : 1}; piege.preferences.S5 = "pas du json";
     const bilan4 = await w4.Donnees.importer(piege);
     verifier("import : l'entrée existante est gardée, la nouvelle ajoutée et neutralisée",
@@ -79,6 +81,42 @@ const ext = (w, cle) => JSON.parse(w.localStorage.getItem("chrome:" + cle));
         cles(w4.localStorage).join());
     const refus = async (contenu) => { try{ await w4.Donnees.importer(contenu); return ""; }catch(e){ return e.message; } };
     verifier("import refusé : autre fichier, version inconnue", /pas un export/.test(await refus({a : 1})) && /pas un export/.test(await refus(null)) && /plus récente/.test(await refus({...exporte, version : 2})));
+
+    /* ---- import : entrées illisibles écartées ---- */
+    const w5 = fenetre("s4");
+    const abime = {format : "allianzzz-donnees", version : 1, date : exporte.date, preferences : {S4 : "[1, 2]"}, historiques : {
+        historique_S4 : {bon : h(7), sansDate : {type : "Butin", qte : 1}, dateIllisible : {type : "Butin", date : "hier", qte : 1},
+            sansType : {date : "2026-12-01T10:00:00.000Z"}, texte : "x", nul : null, tableau : [1]},
+        armee_S4 : {journal : [sortie(1), {type : "chasse", id : 2, unite : "beaucoup"}, {type : "autre", id : 3}, {type : "attaque", id : 4, pertes : [1, -2]}, "x", null],
+            photos : {"2026-12-01" : {t : 1, terrain : [1, 2]}, "2026-12-02" : {terrain : "x"}, "pas un jour" : {t : 1}, "2026-12-03" : null}}
+    }};
+    const bilan5 = await w5.Donnees.importer(abime);
+    verifier("import : entrées TDC sans type ou sans date lisible écartées", Object.keys(ext(w5, "allianzzz_historique_S4")).join() === "bon", JSON.stringify(ext(w5, "allianzzz_historique_S4")));
+    verifier("import : sorties et photos de l'armée illisibles écartées",
+        ext(w5, "allianzzz_armee_S4").journal.length === 1 && Object.keys(ext(w5, "allianzzz_armee_S4").photos).join() === "2026-12-01" && bilan5.serveurs.S4 === 3, JSON.stringify(ext(w5, "allianzzz_armee_S4")) + " " + JSON.stringify(bilan5));
+    verifier("import : préférences qui ne sont pas un objet ignorées", bilan5.preferences === false && w5.localStorage.getItem("allianzzz_parametre") === null);
+
+    /* ---- préférences enregistrées ou importées : valeurs contrôlées à la lecture ---- */
+    const wp = new JSDOM("<!DOCTYPE html><body></body>", {runScripts : "outside-only", url : "https://s4.fourmizzz.fr/Reine.php"}).window;
+    wp.console = {warn : () => {}, log : () => {}, error : () => {}};
+    wp.eval(`var EFFET = ["Blind", "Fade", "Slide"]; var STOCKAGE = {PARAMETRE : "parametre"}; var Donnees = {lireStockage : () => window.__prefs};`
+        + lire("js/modele/Parametre.js") + lire("js/modele/Joueur.js") + "\nwindow.Joueur = Joueur; window.Parametre = Parametre;");
+    const prefs = (valeurs) => { wp.__prefs = valeurs; const j = new wp.Joueur({pseudo : "moi"}); j.getParametre(); return j.parametre; };
+    const pIllisibles = prefs({boiteShow : 99, boiteHide : "1", dockPosition : -1, affectationRessource : 1.5, dockVisible : "oui", rappelConvois : "false",
+        uniteSonde : "abc", ratioRecolte : 250, couleur1 : "rouge", couleur2 : "#ABC", couleur3 : "#12345", couleurTexte : {a : 1}, inconnue : 3});
+    verifier("préférences : choix hors liste ignoré, indice en texte accepté",
+        pIllisibles.boiteShow.valeur === 0 && pIllisibles.boiteHide.valeur === 1 && pIllisibles.dockPosition.valeur === 0 && pIllisibles.affectationRessource.valeur === 0,
+        [pIllisibles.boiteShow.valeur, pIllisibles.boiteHide.valeur, pIllisibles.dockPosition.valeur, pIllisibles.affectationRessource.valeur].join());
+    verifier("préférences : cases à cocher et nombres illisibles ignorés",
+        pIllisibles.dockVisible.valeur === true && pIllisibles.rappelConvois.valeur === false && pIllisibles.uniteSonde.valeur === 0 && pIllisibles.ratioRecolte.valeur === 50);
+    verifier("préférences : couleurs illisibles ignorées, « #ABC » vaut « #aabbcc »",
+        pIllisibles.couleur1.valeur === "#d7c384" && pIllisibles.couleur2.valeur === "#aabbcc" && pIllisibles.couleur3.valeur === "#bd8d46" && pIllisibles.couleurTexte.valeur === "#000000",
+        [pIllisibles.couleur1.valeur, pIllisibles.couleur2.valeur, pIllisibles.couleur3.valeur].join());
+    const pBonnes = prefs({boiteShow : 2, uniteSonde : 5, ratioRecolte : 30, dockVisible : false, couleur1 : "#102030"});
+    verifier("préférences : valeurs valables reprises", pBonnes.boiteShow.valeur === 2 && pBonnes.uniteSonde.valeur === 5 && pBonnes.ratioRecolte.valeur === 30 && pBonnes.dockVisible.valeur === false && pBonnes.couleur1.valeur === "#102030");
+    verifier("préférences : enregistrement illisible (tableau, nul) sans effet", prefs([1, 2]).boiteShow.valeur === 0 && prefs(null).uniteSonde.valeur === 0);
+    verifier("couleur saisie : « #fff » vaut « #ffffff », saisie incomplète refusée",
+        wp.Parametre.couleur("#fff") === "#ffffff" && wp.Parametre.couleur("#ffff") === undefined && wp.Parametre.couleur("#a1B2c3") === "#a1b2c3" && wp.Parametre.couleur("") === undefined);
 
     /* ---- préférences : boutons ---- */
     const boite = lire("js/boite/Parametres.js");

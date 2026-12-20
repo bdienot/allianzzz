@@ -129,7 +129,8 @@ class VueArmee
     static animer(racine, apresSaisie = () => {})
     {
         racine.find(".o_ar_reste").each((i, elt) => Temps.compteARebours(Math.max(0, Math.round((parseInt($(elt).data("fin")) - Date.now()) / 1000)), elt.id));
-        racine.off("click.o_ar").on("click.o_ar", ".o_ar_saisir", (e) => {
+        // tous les gestionnaires « .o_ar » (clic et touche Entrée) : sans quoi chaque appel en ajoute
+        racine.off(".o_ar").on("click.o_ar", ".o_ar_saisir", (e) => {
             const ligne = $(e.currentTarget).closest("tr");
             $(e.currentTarget).replaceWith(`<span class="o_ar_saisie"><input type="text" size="28" placeholder="ex. : 30 000 jsn, 500 sn" title="Unités parties, comme sur un rapport ou la page Armée"/> <button type="button" class="o_button o_ar_valider">OK</button></span>`);
             ligne.find(".o_ar_saisie input").focus();
@@ -137,7 +138,7 @@ class VueArmee
             const ligne = $(e.currentTarget).closest("tr"), armee = new Armee();
             armee.parseArmee(ligne.find(".o_ar_saisie input").val());
             if(TroupesDehors.completer(ligne.data("type"), ligne.data("id"), armee.unite)) apresSaisie();
-            else $.toast({...TOAST_WARNING, text : "Aucune unité reconnue : écrivez par exemple « 30 000 jsn, 500 sn »."});
+            else Toast.afficher({...TOAST_WARNING, text : "Aucune unité reconnue : écrivez par exemple « 30 000 jsn, 500 sn »."});
         }).on("keydown.o_ar", ".o_ar_saisie input", (e) => {
             if(e.key === "Enter"){ e.preventDefault(); $(e.currentTarget).siblings(".o_ar_valider").click(); }
         });

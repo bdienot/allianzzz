@@ -156,23 +156,13 @@ class BoiteComptePlus
 
             // Exposer l'instance pour les mises à jour
             window.boiteComptePlus = this;
-            // Formatage du title
-            $("#boiteComptePlus table tr").tooltip({
-                content : function(){return $(this).prop("title");},
-                position : {my : "left+10 center", at : "right center"},
-                hide : {effect: "fade", duration: 10}
+            // infobulles des lignes : leur title (HTML), mis à jour avec la ligne
+            Infobulle.attacher("#boiteComptePlus table tr", {position : "droite"});
+            // recherche d'un joueur ou d'une alliance : suggestions au fil de la frappe, page ouverte au choix
+            Autocompletion.attacher("#o_rechercheAlliance", {
+                source : (terme) => Joueur.rechercher(terme).then((data) => Dom.extraitRecherche(data)),
+                choisir : (suggestion) => Jeu.naviguer(suggestion.url)
             });
-            // autocomplete sur le chams de recherche
-            $("#o_rechercheAlliance").autocomplete({
-                source : (request, response) => {
-                    // requete pour autocomplete
-                    Joueur.rechercher(request.term).then((data) => {response(Dom.extraitRecherche(data));});
-                },
-                position : {my : "left top-5", at : "left bottom"},
-                delay : 0,
-                minLength : 3,
-                select : (event, ui) => {Jeu.naviguer(ui.item.url);}
-            }).data("ui-autocomplete");
         }else{
             window.boiteComptePlus = this;
             this.ajouterAuCompteJeu();
@@ -210,7 +200,7 @@ class BoiteComptePlus
     {
         if(actif){
             $("#o_reste" + suffixe).text(libelle).addClass("o_ellipse");
-            $("#o_progress" + suffixe).progressbar({value : (moment().valueOf() - moment(debut).valueOf()) * 100 / (moment(fin).valueOf() - moment(debut).valueOf())});
+            BoiteComptePlus.progression(suffixe, (moment().valueOf() - moment(debut).valueOf()) * 100 / (moment(fin).valueOf() - moment(debut).valueOf()));
             if(titre) $("#boiteComptePlus table tr:eq(" + rang + ")").attr("title", titre);
             let tempsR = moment(fin).diff(moment()) / 1000;
             $("#o_temps" + suffixe).text(Temps.shortcutTime(tempsR));
@@ -219,9 +209,23 @@ class BoiteComptePlus
         }else if(vide !== null){
             $("#o_reste" + suffixe).html(vide);
             $("#o_temps" + suffixe).text("");
-            $("#o_progress" + suffixe).progressbar({value : 0});
+            BoiteComptePlus.progression(suffixe, 0);
         }
         return this;
+    }
+    /**
+    * Barre de progression d'une ligne (pourcentage borné à 0–100).
+    *
+    * @static
+    * @param {String} suffixe suffixe de l'id de la barre (o_progressUnite…)
+    * @param {Number} pourcentage
+    */
+    static progression(suffixe, pourcentage)
+    {
+        const valeur = Math.max(0, Math.min(100, Number(pourcentage) || 0)), $barre = $("#o_progress" + suffixe);
+        if(!$barre.children(".o_progressValeur").length) $barre.attr({role : "progressbar", "aria-valuemin" : 0, "aria-valuemax" : 100}).append("<div class='o_progressValeur'></div>");
+        $barre.attr("aria-valuenow", Math.round(valeur)).children(".o_progressValeur").css("width", valeur + "%");
+        return $barre;
     }
     /**
     * Date de retour arrondie à la minute suivante, pour les infobulles.
@@ -240,7 +244,7 @@ class BoiteComptePlus
     {
         let table = "<table>";
         this._ponte.forEach((ponte, i) => {
-            let nombreU = ponte["nombre"], tempsU = nombreU > 1 ? TEMPS_UNITE[NOM_UNITES.indexOf(ponte.unite)] : TEMPS_UNITE[NOM_UNITE.indexOf(ponte.unite)];
+            let nombreU = ponte["nombre"], tempsU = TEMPS_UNITE[indiceNomUnite(ponte.unite)];
             if(i === 0) nombreU = Math.ceil((moment(ponte.exp).diff(moment()) / 1000) / (tempsU * Math.pow(0.9, monProfil.getTDP())));
             table += `<tr><td class='o_gras o_right'>${(nombreU < 1000 ? nombreU : numeral(nombreU).format("0[.]00a"))}</td><td>${ponte.unite}</td><td>${BoiteComptePlus.retour(ponte.exp)}</td></tr>`;
         });

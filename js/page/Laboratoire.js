@@ -55,11 +55,7 @@ class PageLaboratoire
             <tr${(bLigneGras ? " class='o_gras' " : "")}><td>Vie AB + ponte JSN</td><td class='o_right o_ecartG'>${numeral(vieAB + apportPonte).format()} (+ ${numeral(apportPonte).format()})</td></tr>
             <tr${(!bLigneGras ? " class='o_gras' " : "")}><td>Vie AB niveau ${(monProfil.niveauRecherche[RECH.BOUCLIER] + 1)}</td><td class='o_right'>${numeral(vieABSupp).format()} (+ ${numeral(vieABSupp - vieAB).format()})</td></tr>
             </table>`;
-        $(".desciption_amelioration:eq(1) h2").attr("title", title).tooltip({
-            position : {my : "left+5 top", at : "right top"},
-            content : title,
-            classes : {"ui-tooltip" : "ui-corner-all ui-widget-shadow ui-tooltip-brown ui-tooltip-lightBrown"}
-        });
+        Infobulle.attacher(".desciption_amelioration:eq(1) h2", {position : "droite", contenu : title, claire : true});
         return this;
     }
     /**
@@ -92,11 +88,7 @@ class PageLaboratoire
             <tr${(bLigneGrasTuE ? " class='o_gras' " : "")}><td>Défense AB + ponte TuE</td><td class='o_right o_ecartG'>${numeral(defAB + apportPonteTuE).format()} (+ ${numeral(apportPonteTuE).format()})</td></tr>
             <tr${(!bLigneGrasTuE ? " class='o_gras' " : "")}><td>Défense AB niveau ${(monProfil.niveauRecherche[RECH.ARMES] + 1)}</td><td class='o_right'>${numeral(defABSupp).format()} (+ ${numeral(defABSupp - defAB).format()})</td></tr>
             </table>`;
-        $(".desciption_amelioration:eq(2) h2").attr("title", title).tooltip({
-            position : {my : "left+5 top", at : "right top"},
-            content : title,
-            classes : {"ui-tooltip" : "ui-corner-all ui-widget-shadow ui-tooltip-brown ui-tooltip-lightBrown"}
-        });
+        Infobulle.attacher(".desciption_amelioration:eq(2) h2", {position : "droite", contenu : title, claire : true});
         return this;
     }
     /**

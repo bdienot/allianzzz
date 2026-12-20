@@ -40,7 +40,9 @@ sujet, et chaque événement (convoi envoyé, annulé, demande close) un message
 - **Page Commerce** : demandes de l'alliance (reste à envoyer, en route, échéance) avec un bouton « Livrer » qui
   remplit le formulaire du jeu selon les stocks et les ouvrières disponibles ; mes demandes, nouvelle demande, clôture.
 - **Convois comptés** une fois acceptés par le jeu ; un convoi annulé dans le jeu est retiré de la demande.
-- **Clôture automatique** d'une demande entièrement livrée.
+- **Demande entièrement livrée** signalée au demandeur, qui la clôt après avoir vérifié ce qu'il a reçu : la
+  confirmation liste les convois annoncés sur le forum et leurs expéditeurs (n'importe quel membre peut écrire sur le
+  forum, rien n'est donc clos sans le demandeur).
 - **Rappel** du nombre de demandes ouvertes dans la colonne de gauche, sous les membres de l'alliance (forum relu
   au plus tous les quarts d'heure).
 
@@ -59,7 +61,8 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
   graphique d'évolution, statistiques et filtres ; historique conservé sans limite, uniquement sur votre ordinateur.
 - **Reine** : unités en garnison, en chasse et en attaque.
 - **Construction** et **Laboratoire** : onglet « Coûts » avec les courbes par niveau.
-- **Ressources** : affectation des ouvrières par ratio nourriture / matériaux.
+- **Ressources** : affectation des ouvrières (nourriture, matériaux ou ratio) préparée dans le formulaire du jeu, à
+  valider par son bouton ; annulation, l'une après l'autre, des chasses que le jeu propose d'annuler.
 - **Messagerie** : vols et invasions faits par un membre de l'alliance en vert.
 - **Boîte d'infos** : heure du jeu, infobulles des stocks (capacité, place libre, production, entrepôt plein).
 - **Liste ennemie** : temps de trajet jusqu'à chaque ennemi.
@@ -79,9 +82,9 @@ Pas de bundler : les scripts sont chargés dans l'ordre du `manifest.json` et pa
 
 | Dossier | Contenu |
 |---|---|
-| `js/lib/` | bibliothèques (jQuery, jQuery UI, Chart.js, DataTables, moment, numeral) |
+| `js/lib/` | bibliothèques (jQuery, Chart.js, DataTables, moment, numeral) |
 | `js/donnees/` | constantes du jeu (`constantes.js`), coûts (`couts.js`) |
-| `js/commun/` | outils partagés : `Donnees` (stockage), `Texte`, `Temps`, `Dom`, `Jeu` (lecture de la page du jeu) |
+| `js/commun/` | outils partagés : `Donnees` (stockage), `Texte`, `Temps`, `Dom`, `Interface` (notifications, infobulles, autocomplétion, onglets, déplacement et effets des boîtes), `Jeu` (lecture de la page du jeu) |
 | `js/modele/` | objets du jeu : joueur, alliance, armée, combat, trajet, préférence, demande de convoi |
 | `js/service/` | lecture et enregistrement : API du jeu, forum d'alliance, messagerie, historiques, troupes dehors, synthèse |
 | `js/vue/` | affichages partagés par plusieurs pages : armée, historique TDC, graphiques (`Graphique`, seul fichier qui appelle Chart.js), entrée de menu « Synthèse » |
@@ -91,7 +94,7 @@ Pas de bundler : les scripts sont chargés dans l'ordre du `manifest.json` et pa
 | `js/pont.js` | seul script exécuté dans la page du jeu : appelle, au clic, quatre fonctions du jeu autorisées |
 | `css/` | `allianzzz.css` (rangée en sections, avec un sommaire en tête), `historique.css` |
 | `tests/` | tests automatiques (Node.js et jsdom), hors de l'extension chargée par Chrome |
-| `outils/` | `limiter-css.js` : limite la feuille de style d'une bibliothèque aux éléments de l'extension |
+| `outils/` | `limiter-css.js` : limite la feuille de style de DataTables aux éléments de l'extension |
 
 Conventions : indentation de 4 espaces (voir `.editorconfig`), textes en français, identifiants et classes CSS
 préfixés `o_` en camelCase, en-tête de chaque fichier « chemin / rôle / origine », fins de ligne LF.
@@ -101,9 +104,8 @@ Comparaisons strictes (`===`, seul `== null` est admis), messages de console ré
 Cohabitation avec le jeu et les autres extensions :
 
 - tout ce que l'extension ajoute à la page porte le préfixe `o_` (identifiants, classes, animations) ;
-- les feuilles de jQuery UI et de DataTables ne s'appliquent qu'aux éléments marqués `o_ui` et `o_dt`
-  (marquage automatique dans `js/compat.js` et `js/content.js`) ; après une mise à jour d'une de ces feuilles,
-  relancer `node outils/limiter-css.js <fichier.css> <classe>` ;
+- la feuille de DataTables ne s'applique qu'aux éléments marqués `o_dt` (marquage automatique dans
+  `js/content.js`) ; après une mise à jour de cette feuille, relancer `node outils/limiter-css.js css/datatables.css o_dt` ;
 - aucun gestionnaire n'est écrit dans le HTML (`onclick=…`) ; pour appeler une fonction du jeu, un élément porte
   `data-o-jeu='["fonction", "argument"]'` et `js/pont.js` fait l'appel ;
 - les rares règles CSS qui visent un élément du jeu sont listées dans `tests/conflits.test.js`.
@@ -115,8 +117,6 @@ Les fichiers de `js/lib/` ne portent pas de numéro de version dans leur nom ; l
 | Fichier | Bibliothèque | Version | Licence |
 |---|---|---|---|
 | `jquery.min.js` | jQuery | 4.1.0 | MIT |
-| `jquery-ui.min.js` | jQuery UI | 1.14.2 | MIT |
-| `jquery-toast.min.js` | jQuery Toast Plugin | 1.3.2 | MIT |
 | `datatables.min.js` | DataTables 3.1.8, Buttons 4.1.4 (colonnes, copie, CSV, Excel), Responsive 4.1.1, JSZip 3.10.2 | voir ci-contre | MIT (JSZip : MIT ou GPL-3.0) |
 | `moment.min.js`, `moment-locale-fr.js` | Moment.js | 2.31.0 | MIT |
 | `moment-duration-format.js` | moment-duration-format | 2.3.2 | MIT |

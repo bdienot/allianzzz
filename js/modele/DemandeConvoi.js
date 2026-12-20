@@ -156,11 +156,21 @@ class DemandeConvoi
             const {type, champs} = ligne, duDemandeur = message.auteur === demande.demandeur;
             if(type === "f" && duDemandeur)
                 demande.close = true;
-            else if(type === "c" && !duDemandeur && champs.i && !demande.convois.some((c) => c.id === champs.i))
+            // convoi d'un autre membre, avec une arrivée plausible (un convoi n'arrive pas avant 2020)
+            else if(type === "c" && !duDemandeur && champs.i && !demande.convois.some((c) => c.id === champs.i) && entier(champs.a) >= DemandeConvoi.ARRIVEE_MIN)
                 demande.convois.push({id : champs.i, expediteur : message.auteur, nourriture : entier(champs.n), materiaux : entier(champs.m), arrivee : entier(champs.a) * 1000});
             else if(type === "x")
                 demande.convois = demande.convois.filter((c) => !(c.id === champs.i && c.expediteur === message.auteur));
         }
+        // chaque convoi est compté au plus pour ce qui restait à envoyer (dans l'ordre des messages) : une ligne écrite à la
+        // main avec des quantités démesurées ne fausse pas le bilan au-delà de la demande
+        const reste = {n : demande.nourriture, m : demande.materiaux};
+        demande.convois = demande.convois.map((c) => {
+            const n = Math.min(c.nourriture, reste.n), m = Math.min(c.materiaux, reste.m);
+            reste.n -= n;
+            reste.m -= m;
+            return {...c, nourriture : n, materiaux : m};
+        }).filter((c) => c.nourriture || c.materiaux);
         if(sujet.ferme) demande.close = true;
         return demande;
     }
@@ -184,7 +194,8 @@ class DemandeConvoi
         return {livre, route, reste : {n : Math.max(0, this.nourriture - livre.n - route.n), m : Math.max(0, this.materiaux - livre.m - route.m)}};
     }
     /**
-    * Vrai quand tout est livré (rien en route ni à envoyer) : le demandeur peut la clore.
+    * Vrai quand tout est livré d'après les messages du sujet (rien en route ni à envoyer) : le demandeur peut la clore.
+    * N'importe quel membre peut écrire un message de convoi : c'est une indication, que le demandeur confirme en close.
     */
     estComplete(maintenant = Date.now())
     {
@@ -201,5 +212,7 @@ class DemandeConvoi
     }
 }
 DemandeConvoi.MARQUE = "ALZ1";
+// arrivée minimale d'un convoi (secondes depuis 1970 : 1er janvier 2020)
+DemandeConvoi.ARRIVEE_MIN = 1577836800;
 DemandeConvoi.OUVERTE = "[Ouverte]";
 DemandeConvoi.CLOSE = "[Close]";
