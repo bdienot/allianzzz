@@ -44,7 +44,7 @@ Code source (licence GPL v3) : https://github.com/bdienot/allianzzz
 
 ## Images à fournir
 
-- **Icône 128 × 128** : `images/icons/gear_128.png`.
+- **Icône 128 × 128** : `images/icons/icon128.png`.
 - **Captures d'écran** : 1280 × 800 ou 640 × 400, au moins une. Idées : la boîte Compte+ avec les membres, la page
   Armée, la fenêtre Convois, l'historique TDC, la synthèse. Masquez ou floutez les pseudos des autres joueurs.
 - **Petite image promotionnelle** : 440 × 280.
