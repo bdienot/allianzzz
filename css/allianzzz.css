@@ -6,10 +6,10 @@
  *
  * Sommaire
  *   1. Générique : couleurs, texte, mise en page, champs
- *   2. Composants communs : messages, effets, boutons groupés, formulaires, cadres, mini icônes
+ *   2. Composants communs : effets, formulaires, cadres, mini icônes
  *   3. Boîtes d'Allianzzz
  *   4. Pages du jeu
- *   5. Correctifs jQuery UI et bibliothèques
+ *   5. Composants d'interface (js/commun/Interface.js)
  **********************************************************************/
 
 /***********************************************************************
@@ -27,7 +27,6 @@
 .o_right {text-align:right;}
 .o_reduce {font-size:0.9em!important;}
 .o_gras {font-weight:bold!important;}
-.o_nowrap {white-space:nowrap;}
 
 /* mise en page */
 .o_marginT15{margin-top:15px!important;}
@@ -36,9 +35,7 @@
 /* champs de formulaire */
 /* limités aux boîtes et aux blocs d'Allianzzz (éléments dont l'id commence par « o_ »), jamais aux champs du jeu */
 :is(.o_content, [id^="o_"]) :is(input[type=button], button)[disabled] {color:#c0c0c0;}
-:is(.o_content, [id^="o_"]) :is(input[type=checkbox], input[type=radio]), .o_vAlign {vertical-align:middle;position:relative;bottom:1px;}
-:is(.o_content, [id^="o_"]) input[type=radio] {bottom:2px;}
-:is(.o_content, [id^="o_"]) input[type=number] {width:175px;}
+:is(.o_content, [id^="o_"]) input[type=checkbox], .o_vAlign {vertical-align:middle;position:relative;bottom:1px;}
 :is(.o_content, [id^="o_"]) select {font-size : 1em;}
 :is(.o_content, [id^="o_"]) :is(input, select):required {box-shadow:none;}
 
@@ -110,14 +107,6 @@
 .o_checkbox
 {
     float:right;
-}
-.o_number
-{
-    width:100%;
-}
-.o_number > input
-{
-    width:100%;
 }
 .o_inputColor
 {
@@ -707,5 +696,3 @@
 /* barres de progression (boîte Compte+) */
 .o_progressValeur {height:100%;background:#2EBF23;opacity:0.5;}
 
-/* champs numériques */
-.o_number > input[type="number"] {box-sizing:border-box;height:20px;font-size:0.9em;}

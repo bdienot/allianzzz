@@ -1,11 +1,11 @@
 /*
  * commun/Jeu.js
- * Lecture de la page du jeu : alliance, Compte+, terrain, ressources, mouvements, jeton des formulaires, navigation.
+ * Lecture de la page du jeu : alliance, Compte+, terrain, ressources, navigation.
  * Hraesvelg
  **********************************************************************/
 
 /**
-* Lecture de la page du jeu : alliance, Compte+, terrain, ressources, mouvements, jeton des formulaires, navigation.
+* Lecture de la page du jeu : alliance, Compte+, terrain, ressources, navigation.
 *
 * @class Jeu
 */

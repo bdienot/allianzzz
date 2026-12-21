@@ -1,4 +1,4 @@
-/* Armée complète : page Armee.php et onglet Armée de la synthèse (js/vue/VueArmee.js) */
+/* Armée complète : page Armee.php, boîte Armée du bandeau et onglet Armée de la synthèse (js/vue/VueArmee.js) */
 .o_ar_col {width:95px; white-space:nowrap; border-left:1px solid var(--o-couleur3, #dee2e6);}
 .o_ar_bloc {margin-top:10px; text-align:left;}
 .o_ar_bloc h3 {text-align:center; margin:4px 0 8px;}

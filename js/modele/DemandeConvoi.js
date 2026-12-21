@@ -39,7 +39,7 @@ class DemandeConvoi
     /**
     * Ligne pour l'extension : « ALZ1;type;cle=valeur;… » (valeurs nulles ou vides omises).
     *
-    * @param {String} type d (demande), m (modification), f (clôture), c (convoi), x (convoi annulé)
+    * @param {String} type d (demande), f (clôture), c (convoi), x (convoi annulé)
     * @param {Object} champs
     * @return {String}
     */

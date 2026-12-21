@@ -142,17 +142,6 @@ class Boite
         }
     }
     /**
-    * Onglets d'une boite (cf. Onglets, commun/Interface.js).
-    *
-    * @method creerOnglets
-    * @param {String} selecteur
-    * @param {Integer} actif rang de l'onglet ouvert au départ
-    */
-    static creerOnglets(selecteur, actif = 0)
-    {
-        return Onglets.creer(selecteur, actif);
-    }
-    /**
     * Ajoute les evenements propres à la boite.
     *
     * @private

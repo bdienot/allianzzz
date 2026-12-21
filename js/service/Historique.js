@@ -287,7 +287,7 @@ class Historique
             groupes[timestamp][serie.cle].push(entree);
         });
 
-        const resultat = {solde: [], butin: [], vol: [], chasse: [], tdcActuel, tdcOrigine, totalEntrees: entrees.length};
+        const resultat = {solde: [], butin: [], vol: [], chasse: [], tdcActuel, tdcOrigine};
 
         // Point de départ (TDC d'origine), une minute avant le premier événement de l'historique
         // (minimum calculé au fil de l'eau : Math.min(...temps) dépasse la pile au-delà d'environ 100 000 entrées)
@@ -361,7 +361,6 @@ class Historique
     {
         const liste = entrees || Object.values(this._tabHistoTdc);
         const stats = {
-            totalEntrees: liste.length,
             totalButin: 0,
             totalVol: 0,
             totalChasse: 0,
@@ -378,8 +377,7 @@ class Historique
             invasionsEchouees: 0,
             totalFourmisTuees: 0,
             totalEnnemisTues: 0,
-            totalTrophees: 0,
-            derniereActivite: null
+            totalTrophees: 0
         };
 
         liste.forEach((entree) => Historique._compter(stats, entree));
@@ -445,14 +443,11 @@ Historique._compter = function(stats, entree)
     stats.totalFourmisTuees += entree.fourmisTuees || 0;
     stats.totalEnnemisTues += entree.ennemisTues || 0;
     stats.totalTrophees += entree.trophees || 0;
-    if (!stats.derniereActivite || new Date(entree.date) > new Date(stats.derniereActivite)) {
-        stats.derniereActivite = entree.date;
-    }
 };
 /**
 * Copie allégée d'une entrée : sans les champs obsolètes ni les champs vides (0, "", [], null).
 * Tous les lecteurs lisent un champ absent comme 0 / vide. Sont toujours gardés : type, date, et qte des
-* butins, vols et chasses (les versions précédentes de l'extension, qui peuvent relire le forum, l'utilisent sans défaut).
+* butins, vols et chasses.
 */
 Historique.alleger = function(entree)
 {

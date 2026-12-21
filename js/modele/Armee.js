@@ -32,19 +32,6 @@ class Armee
     get unite() { return this._unite; }
     set unite(newUnite) { this._unite = newUnite; }
     /**
-    * Donne le compte rendu de l'armée.
-    *
-    * @private
-    * @method toString
-    * @return {String} description
-    */
-    toString()
-    {
-        let s = "";
-        this._unite.forEach((elt, ind) => {return s += (elt ? numeral(elt).format() + " " + (elt > 1 ? NOM_UNITES[ind + 1] : NOM_UNITE[ind + 1]) + ", " : "");});
-        return s.slice(0, -2) + ".";
-    }
-    /**
     * Convertie une armée sous forme de chaine de caractére en l'objet Armee.
     *
     * @private
@@ -166,23 +153,9 @@ class Armee
     */
     getBonusVie(bonus) { return this._bonus(this.getBaseVie(), bonus); }
     /**
-    * Points de vie apportés par le dôme ou la loge.
-    *
-    * @param {Integer} bonus niveau du dôme ou de la loge
-    * @param {Integer} lieu LIEU.DOME ou LIEU.LOGE (0 sinon)
+    * Points de vie totaux : base et Bouclier.
     */
-    getBonusLieuVie(bonus, lieu)
-    {
-        if(Number(lieu) === LIEU.DOME)
-            return Math.round(this.getBaseVie() * ((bonus + 2) / 20));
-        if(Number(lieu) === LIEU.LOGE)
-            return Math.round(this.getBaseVie() * (((bonus + 2) * 3) / 20));
-        return 0;
-    }
-    /**
-    * Points de vie totaux : base, Bouclier, et dôme ou loge.
-    */
-    getTotalVie(bonus, lieu = LIEU.TERRAIN, bonusLieu = 0) { return this.getBaseVie() + this.getBonusVie(bonus) + this.getBonusLieuVie(bonusLieu, lieu); }
+    getTotalVie(bonus) { return this.getBaseVie() + this.getBonusVie(bonus); }
     /**
     * Points d'attaque : base, bonus Armes, total.
     */

@@ -5,7 +5,7 @@ let ok = 0, ko = 0;
 const verifier = (nom, cond, info) => { cond ? ok++ : ko++; console.log((cond ? "OK  " : "KO  ") + nom + (!cond && info !== undefined ? "\n   -> " + info : "")); };
 const lire = (f) => fs.readFileSync(path.join(repo, f), "utf8");
 
-const w = new JSDOM(`<!DOCTYPE html><body><div id="couts"></div><div id="armee"></div><div id="tdc"></div></body>`, {runScripts : "outside-only", pretendToBeVisual : true, url : "https://s1.fourmizzz.fr/x"}).window;
+const w = new JSDOM(`<!DOCTYPE html><body><div id="double"></div><div id="armee"></div><div id="tdc"></div></body>`, {runScripts : "outside-only", pretendToBeVisual : true, url : "https://s1.fourmizzz.fr/x"}).window;
 // faux contexte 2D : accepte tous les appels de dessin et retient les textes écrits
 const textes = [];
 w.HTMLCanvasElement.prototype.getContext = function(){
@@ -39,27 +39,11 @@ const code = ["js/content.js", "js/compat.js", "js/vue/VueArmee.js", "js/vue/Vue
 verifier("plus aucun appel à Highcharts dans le code", !/Highcharts\s*[.(]/.test(code) && !fs.existsSync(path.join(repo, "js/lib/highcharts.min.js")));
 verifier("seul Graphique.js appelle Chart.js", ["js/vue/VueArmee.js", "js/vue/VueHistorique.js"].every((f) => !/new Chart\(/.test(lire(f)) && /Graphique\.tracer\(/.test(lire(f))));
 
-/* ---- coûts : catégories, deux axes logarithmiques, infobulle groupée ---- */
+/* ---- retracer dans le même conteneur ---- */
 {
-    const niveaux = Array.from({length : 10}, (_, i) => i + 1);
-    const g = Graphique.tracer("couts", {
-        titre : "Champignonnière", couleurTexte : "#123456",
-        x : {titre : "Niveau", libelles : niveaux.map(String)},
-        axes : [{titre : "Temps", couleur : "#3498db", log : true, format : (v) => Temps.intToTime(v)}, {titre : "Coût / effet", couleur : "#e67e22", log : true, droite : true, format : (v) => numeral(v).format("0[.]0a")}],
-        series : [{nom : "Temps", axe : 0, couleur : "#3498db", points : niveaux.map((n) => 60 * Math.pow(2, n))}, {nom : "Matériaux", axe : 1, couleur : "#e67e22", points : niveaux.map((n) => 500 * Math.pow(1.9, n))}],
-        infobulle : {groupee : true, titre : (n) => "Niveau " + n, ligne : (s, v) => s.nom + " : " + (s.nom === "Temps" ? Temps.intToTime(v) : numeral(v).format("0,0[.][0]"))}
-    });
-    const e = g && echelles(g);
-    verifier("coûts : graphique dessiné dans un canevas", !!g && w.document.querySelector("#couts > canvas") !== null && erreurs.length === 0, erreurs.join(" | "));
-    verifier("coûts : axe des niveaux, deux axes logarithmiques (temps à gauche, coûts à droite)",
-        e.x.type === "category" && e.x.ticks.join() === niveaux.join() && e.y0.type === "logarithmic" && e.y0.position === "left" && e.y1.type === "logarithmic" && e.y1.position === "right", JSON.stringify(e));
-    verifier("coûts : graduations formatées (durées à gauche, nombres abrégés à droite), seules les valeurs rondes ont un texte",
-        e.y0.ticks.includes("1h") || e.y0.ticks.some((t) => /^\d+(m|h|J)/.test(t)) && e.y1.ticks.some((t) => /k$/.test(t)) && e.y0.ticks.includes(""), JSON.stringify([e.y0.ticks, e.y1.ticks]));
-    const b = infobulle(g, 0, 2), b2 = infobulle(g, 1, 2);
-    verifier("coûts : infobulle (niveau, durée, quantité)", b.titre === "Niveau 3" && b.ligne === "Temps : 8m" && /^Matériaux : 3\s429,5$/.test(b2.ligne), JSON.stringify([b, b2]));
-    verifier("coûts : interaction groupée par niveau, titre affiché, couleur du thème", g.options.interaction.mode === "index" && g.options.plugins.title.text === "Champignonnière" && g.options.color === "#123456");
-    const second = Graphique.tracer("couts", {x : {libelles : ["1"]}, series : [{nom : "A", points : [1]}]});
-    verifier("retracer remplace le graphique précédent (un seul canevas)", !!second && w.document.querySelectorAll("#couts canvas").length === 1 && Graphique._traces.size === 1);
+    const premier = Graphique.tracer("double", {series : [{nom : "A", points : [[0, 1], [86400000, 2]]}]});
+    const second = Graphique.tracer("double", {series : [{nom : "B", points : [[0, 3]]}]});
+    verifier("retracer remplace le graphique précédent (un seul canevas)", !!premier && !!second && w.document.querySelectorAll("#double canvas").length === 1 && Graphique._traces.size === 1);
 }
 
 /* ---- armée : dates, deux axes linéaires, séries masquées ---- */
@@ -116,7 +100,7 @@ verifier("seul Graphique.js appelle Chart.js", ["js/vue/VueArmee.js", "js/vue/Vu
 verifier("conteneur absent : aucun graphique, aucune erreur", Graphique.tracer("inconnu", {series : []}) === null && erreurs.length === 0);
 Graphique.effacer("armee"); Graphique.effacer("armee");
 verifier("effacer : graphique retiré, second appel sans effet", !Graphique._traces.has("armee"));
-verifier("des textes ont bien été écrits sur le canevas", textes.length > 20 && textes.includes("Champignonnière"), textes.length);
+verifier("des textes ont bien été écrits sur le canevas", textes.length > 20 && textes.includes("Unités"), textes.length);
 
 console.log(`\n${ok} OK, ${ko} KO`);
 process.exit(ko ? 1 : 0);

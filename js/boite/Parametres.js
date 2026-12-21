@@ -15,7 +15,7 @@ class BoiteParametre extends Boite
 {
     constructor()
     {
-        super("o_boiteParametre", "Préférences", `<div id='o_tabsParametre' class='o_tabs'><ul><li><a href='#o_tabsParametre2'>Alliance</a></li><li><a href='#o_tabsParametre3'>Apparence</a></li></ul><div id='o_tabsParametre2'></div><div id='o_tabsParametre3'></div></div>
+        super("o_boiteParametre", "Préférences", `<div id='o_tabsParametre'><ul><li><a href='#o_tabsParametre2'>Alliance</a></li><li><a href='#o_tabsParametre3'>Apparence</a></li></ul><div id='o_tabsParametre2'></div><div id='o_tabsParametre3'></div></div>
             <p class="o_prefPied" title="Historique TDC et historique de l'armée de tous les serveurs, préférences de ce serveur. L'import ajoute ce qui manque et ne remplace rien.">Mes données :
                 <button type="button" id="o_prefExporter" class="o_button">Exporter</button> <button type="button" id="o_prefImporter" class="o_button">Importer…</button>
                 <input type="file" id="o_prefFichier" accept=".json,application/json" hidden/></p>
@@ -33,7 +33,7 @@ class BoiteParametre extends Boite
     afficher()
     {
         if(super.afficher()){
-            Boite.creerOnglets("#o_tabsParametre");
+            Onglets.creer("#o_tabsParametre", 0);
             this.parametreStyle().parametreUtilitaire().event();
         }
         this.etatConvois();

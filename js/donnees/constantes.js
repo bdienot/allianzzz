@@ -1,7 +1,7 @@
 /*
  * donnees/constantes.js
  * Constantes partagées par tout le projet : noms et caractéristiques du jeu (constructions, recherches, unités, chasse),
- * images, notifications, dates. Chargé avant les classes : tout fichier peut les utiliser.
+ * images, notifications, effets des boîtes. Chargé avant les classes : tout fichier peut les utiliser.
  * Hraesvelg
  **********************************************************************/
 
@@ -35,7 +35,7 @@ const DEF_UNITE = [-1, 2, 4, 6, 9, 14, 25, 35, 15, 18, 23, 1, 1, 50, 55];
 // Image diverses de fourmizzz
 const IMG_POMME = "<img src='images/icone/icone_pomme.gif' alt='Nourriture' class='o_vAlign' height='18' title='Consommation Journalière' />";
 const IMG_VIE = "<img src='images/icone/icone_coeur.gif' class='o_vAlign' height='18' width='18'/>";
-const IMG_ATT = "<img src='images/icone/icone_degat_attaque.gif'  alt='Dégâts en attaque :' class='o_vAlign'height='18' title='Dégâts en attaque :' />";
+const IMG_ATT = "<img src='images/icone/icone_degat_attaque.gif'  alt='Dégâts en attaque :' class='o_vAlign' height='18' title='Dégâts en attaque :' />";
 const IMG_DEF = "<img src='images/icone/icone_degat_defense.gif' alt='Dégâts en défense :' class='o_vAlign' height='18' title='Dégâts en défense :' />";
 // Image pour l'extension
 const IMG_DOWN = chrome.runtime.getURL("images/down.png");
@@ -57,4 +57,3 @@ const TOAST_WARNING = {heading : "Attention", icon : "warning"};
 const TOAST_INFO = {heading : "Information", icon : "info"};
 // effets d'apparition et de disparition des boîtes (rang enregistré dans les préférences ; images : Effet.IMAGES)
 const EFFET = ["Aucun", "Store", "Rebond", "Pince", "Chute", "Explosion", "Fondu", "Pliage", "Éclat", "Bouffée", "Pulsation", "Échelle", "Secousse", "Agrandissement", "Glissement"];
-const LIEU = { TERRAIN: 0, DOME: 1, LOGE: 2 };

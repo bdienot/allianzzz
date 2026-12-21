@@ -192,7 +192,7 @@ class VueHistorique
             resultatHtml = `<br/><span class="o_histo_resultat${classe}">${icone} ${Texte.echapper(entree.resultat)}</span>`;
         }
 
-        return `<tr class="o_histo_ligne" data-type="${Texte.echapper(entree.type)}" data-cible="${Texte.echapper(entree.cible || '')}" data-alliance="${Texte.echapper(entree.alliance || '')}">
+        return `<tr class="o_histo_ligne">
             <td class="o_histo_col_type">
                 <div class="o_histo_date">${Temps.formaterDateFrancaise(entree.date)}</div>
                 <strong class="${classeType}">${Texte.echapper(entree.type)}</strong>
@@ -497,7 +497,7 @@ class VueHistorique
         const points = (nom, liste, couleur, symbole, rotation = 0) => ({nom, points: liste, couleur, nuage: true, symbole, rotation});
         Graphique.tracer("o_histo_graphique", {
             couleurTexte: VueHistorique.couleurTexte(),
-            x: {titre: "Date", dates: true},
+            x: {titre: "Date"},
             axes: [{titre: "Terrain (cm²)", min: Math.max(0, minY - marge), max: maxY + marge, format: (valeur) => numeral(valeur).format("0.0a")}],
             series: [
                 {nom: "Évolution TDC", points: solde, couleur: VueHistorique.COULEURS.bleu},

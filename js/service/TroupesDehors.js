@@ -14,8 +14,8 @@ const CHAMP_UNITE_ARMEE = {1 : 0, 2 : 1, 3 : 2, 4 : 3, 5 : 4, 6 : 5, 7 : 7, 8 : 
 * Registre des troupes parties en chasse ou en attaque, pour compter toute l'armée du joueur
 * alors qu'Armee.php ne montre que la garnison.
 *
-* Hors Compte+, aucune page du jeu ne donne la composition des troupes parties : on la mémorise
-* à l'envoi (formulaires du jeu, chasses d'un lanceur tiers relevées par background.js), puis on lie chaque envoi à la ligne
+* Le jeu ne donne la composition que des attaques (texte de leur ligne sur Armee.php), jamais celle des chasses : on la
+* mémorise à l'envoi (formulaires du jeu, chasses d'un lanceur tiers relevées par background.js), puis on lie chaque envoi à la ligne
 * que le jeu affiche (Armee.php pour les attaques, Ressources.php et AcquerirTerrain.php pour les chasses) : un envoi récent
 * prend l'id le plus élevé non encore lié. Seules comptent les entrées liées à une ligne que le jeu
 * affiche encore : une entrée disparaît à son heure de retour (arrivée de l'attaque, fin de la chasse),
@@ -309,22 +309,14 @@ class TroupesDehors
     */
     static extraireChasses(racine = $(document), instant = Date.now())
     {
-        return TroupesDehors.lignesChasses(racine, instant).map(({id, retour, terrain}) => ({id, retour, terrain}));
-    }
-    /**
-    * Lignes « Vos chasseuses vont conquérir N cm² dans … » d'une page du jeu (Ressources.php, AcquerirTerrain.php).
-    *
-    * @return {Array} [{elt (compteur du jeu), id, secondes, retour (ms), terrain}]
-    */
-    static lignesChasses(racine = $(document), instant = Date.now())
-    {
+        // lignes « Vos chasseuses vont conquérir N cm² dans … » (Ressources.php, AcquerirTerrain.php)
         const lignes = [];
         racine.find("span[id^='chasse_']").each((i, elt) => {
             const secondes = TroupesDehors.secondesScript($(elt).parent().nextAll("script").first()),
                 id = parseInt(elt.id.split("_")[1]),
                 surface = $(elt).parent().text().match(/([\d\s\u00a0\u202f]+)cm/);
             if(!isNaN(secondes) && !isNaN(id))
-                lignes.push({elt, id, secondes, retour : instant + secondes * 1000, terrain : surface ? parseInt(surface[1].replace(/\D/g, "")) || 0 : 0});
+                lignes.push({id, retour : instant + secondes * 1000, terrain : surface ? parseInt(surface[1].replace(/\D/g, "")) || 0 : 0});
         });
         return lignes;
     }

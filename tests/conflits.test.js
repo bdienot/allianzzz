@@ -61,7 +61,7 @@ verifier("menu Synthèse : le menu Aide du jeu est intact", $p("#boutonAide").ht
         troupesAttaque : piege, troupesDefense : piege, dureeTyrannie : piege, qte : 5});
     const ligne = f.document.querySelector("#t tr");
     verifier("historique : aucun élément créé par un texte piégé", ligne && !f.document.querySelector("#t img, #t script") && f.pirate === undefined, ligne && ligne.innerHTML.slice(0, 300));
-    verifier("historique : le texte piégé est affiché tel quel, et gardé dans les attributs", ligne.querySelector(".o_histo_col_cible a").textContent === piege && ligne.getAttribute("data-cible") === piege
+    verifier("historique : le texte piégé est affiché tel quel", ligne.querySelector(".o_histo_col_cible a").textContent === piege
         && ligne.querySelector(".o_histo_col_lieu").textContent.trim() === piege);
     const comptePlus = lire("js/boite/ComptePlus.js");
     verifier("Compte+ : cibles des attaques et des convois échappées dans les infobulles", (comptePlus.match(/Texte\.echapper\([ac]\.cible\)/g) || []).length === 2);

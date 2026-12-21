@@ -177,7 +177,7 @@ class BoiteComptePlus
     }
     /**
     * Avec le Compte+, le jeu garde sa propre boîte : les membres d'alliance s'ajoutent en bas
-    * de son contenu. À rappeler si le jeu redessine la boîte.
+    * de son contenu.
     *
     * @method ajouterAuCompteJeu
     */
@@ -297,7 +297,7 @@ class BoiteComptePlus
     */
     majConvoi()
     {
-        const titre = "<table id='o_titleConvoi'>" + this._convoi.map((c) => `<tr><td>${c.sens ? "<img src='" + IMG_DOWN + "' alt='reception'/>" : "<img src='" + IMG_UP + "' alt='livraison'/>"}</td><td class='o_gras'>${Texte.echapper(c.cible)}</td><td>&nbsp;</td><td class="o_right">${numeral(c.nou).format("0[.]00a")} <img alt="nourritures" src="images/icone/icone_pomme.png" height="17"></td><td class="o_right">${numeral(c.mat).format("0[.]00a")} <img alt="materiaux" src="images/icone/icone_bois.png" height="17"></td><td>Retour le ${BoiteComptePlus.retour(c.exp)}</td></tr>`).join("") + "</table>";
+        const titre = "<table id='o_titleConvoi'>" + this._convoi.map((c) => `<tr><td>${(c.envoi ?? c.sens) ? "<img src='" + IMG_UP + "' alt='livraison'/>" : "<img src='" + IMG_DOWN + "' alt='reception'/>"}</td><td class='o_gras'>${Texte.echapper(c.cible)}</td><td>&nbsp;</td><td class="o_right">${numeral(c.nou).format("0[.]00a")} <img alt="nourritures" src="images/icone/icone_pomme.png" height="17"></td><td class="o_right">${numeral(c.mat).format("0[.]00a")} <img alt="materiaux" src="images/icone/icone_bois.png" height="17"></td><td>Retour le ${BoiteComptePlus.retour(c.exp)}</td></tr>`).join("") + "</table>";
         return this.majLigne("Convoi", {actif : this._convoi.length > 0, libelle : this._convoi.length ? this._convoi[0].cible : "", debut : this._startConvoi, fin : this._convoi.length ? this._convoi[0].exp : 0,
             rang : 5, titre, vide : "Aucun convoi"});
     }
@@ -395,7 +395,6 @@ BoiteComptePlus.LIGNES = [
 ];
 // icônes de portée des membres : celles de la page des membres de l'alliance du jeu
 BoiteComptePlus.IMG_ATTAQUABLE = "<img src='images/icone/icone_degat_attaque.gif' class='o_membreIcone' alt='Attaquable' title='Attaquable : à votre portée' width='14' height='14'/>";
-// membre colonisé : icône d'alerte de la page des membres du jeu
 /**
  * Icône « Attaquable » : comme sur la page des membres, un clic ouvre l'attaque de ce membre
  * (lien relevé sur la page des membres ; sans lui, l'icône reste une simple image).
@@ -403,6 +402,7 @@ BoiteComptePlus.IMG_ATTAQUABLE = "<img src='images/icone/icone_degat_attaque.gif
 BoiteComptePlus.iconeAttaquable = (membre) => /^ennemie\.php\?Attaquer=\d+&lieu=\d+$/.test(membre.lienAttaque || "")
     ? `<span class='o_membreAttaquer' data-o-href='${membre.lienAttaque}' title='Attaquer cette Fourmilière'>${BoiteComptePlus.IMG_ATTAQUABLE.replace(/ title='[^']*'/, "")}</span>`
     : BoiteComptePlus.IMG_ATTAQUABLE;
+// membre colonisé : icône d'alerte de la page des membres du jeu
 BoiteComptePlus.IMG_COLONISE = "<img src='images/attention.gif' class='o_membreColo' alt='Colonisé' title='Colonisé' width='12' height='12'/>";
 BoiteComptePlus.IMG_MENACE = "<img src='images/icone/icone_degat_defense.gif' class='o_membreIcone' alt='Peut vous attaquer' title='Peut vous attaquer : vous êtes à sa portée' width='14' height='14'/>";
 // bordure des membres selon leur état

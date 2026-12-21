@@ -35,7 +35,6 @@ verifier("ouvrières disponibles", dispo && dispo.disponibles == 30000, JSON.str
 const convois = C.lireConvois();
 verifier("2 convois lus", convois.length == 2, convois.length);
 verifier("envoi Bob", convois[0].envoi && convois[0].joueur == "Bob" && convois[0].nourriture == 12000 && convois[0].materiaux == 3500 && convois[0].secondes == 2 * 3600 + 5 * 60 + 10, JSON.stringify({...convois[0], elt : null, fin : null}));
-verifier("ouvrières du convoi", convois[0].ouvrieres == Math.ceil(15500 / 15), convois[0].ouvrieres);
 verifier("réception Alice", !convois[1].envoi && convois[1].joueur == "Alice" && convois[1].nourriture == 500 && convois[1].secondes == 45 * 60 + 3);
 verifier("tableau des convois retiré (hors du périmètre de l'extension)", C.formatForum === undefined && C.prototype.tableauConvois === undefined);
 

@@ -5,7 +5,7 @@
  **********************************************************************/
 
 /**
-* Lecture d'un rapport de combat pour l'historique TDC (AnalyseMessagerie) : armée après les pertes,
+* Lecture d'un rapport de combat pour le journal de l'armée (AnalyseMessagerie.rapportsArmee) : armée après les pertes,
 * puis avec l'expérience gagnée. L'analyse et la simulation des combats ne font pas partie de l'extension.
 *
 * @class Combat
@@ -21,16 +21,15 @@ class Combat
     * @param {String} rc texte du rapport
     * @param {Object} armee armée avant le combat
     * @param {String} separateur
-    * @param {Integer} nbTour on peut retirer les pertes sur 1 tour ou plusieurs
     * @return {Object} nouvelle armée
     */
-    static retirerPertes(rc, armee, separateur, nbTour = 100000)
+    static retirerPertes(rc, armee, separateur)
     {
         let res = new Armee(), total = 0, morceaux = rc.split(separateur);
         res.unite = armee.unite.slice(0);
-        // Si le rc a plusieurs tours on additionne d'abord les pertes.
-        for(let i = 1 ; i < Math.min(morceaux.length, nbTour) ; i++)
-            total += parseInt(morceaux[i].split(".")[0].replace(/ /g, ""));
+        // pertes de tous les tours additionnées (espaces insécables comprises) ; un tour illisible est ignoré
+        for(let i = 1 ; i < morceaux.length ; i++)
+            total += parseInt(morceaux[i].split(".")[0].replace(/\D/g, "")) || 0;
         return res.retirerPerte(total);
     }
     /**

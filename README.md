@@ -85,7 +85,7 @@ Pas de bundler : les scripts sont chargés dans l'ordre du `manifest.json` et pa
 | Dossier | Contenu |
 |---|---|
 | `js/lib/` | bibliothèques (jQuery, Chart.js, moment, numeral) |
-| `js/donnees/` | constantes du jeu (`constantes.js`), coûts (`couts.js`) |
+| `js/donnees/` | constantes du jeu (`constantes.js`), effets des constructions par niveau (`couts.js`) |
 | `js/commun/` | outils partagés : `Donnees` (stockage), `Texte`, `Temps`, `Dom`, `Interface` (notifications, infobulles, autocomplétion, onglets, déplacement et effets des boîtes), `Jeu` (lecture de la page du jeu) |
 | `js/modele/` | objets du jeu : joueur, alliance, armée, combat, préférence, demande de convoi |
 | `js/service/` | lecture et enregistrement : API du jeu, forum d'alliance, messagerie, historiques, troupes dehors, synthèse |

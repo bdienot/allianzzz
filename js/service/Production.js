@@ -4,7 +4,7 @@
  **********************************************************************/
 
 /**
-* Production de ressources : lecture, délais avant d'avoir assez de ressources, remplissage des entrepôts.
+* Production de ressources par jour, lue dans l'infobulle du terrain de la boîte d'infos du jeu (page Synthèse).
 *
 * @class Production
 */
@@ -25,7 +25,7 @@ class Production
     /**
     * Production par jour lue dans l'infobulle du terrain (ligne « Total par Jour »).
     *
-    * @return {Object|null} {nourriture, materiaux, retour : null}
+    * @return {Object|null} {nourriture, materiaux}
     */
     static productionParJour()
     {
@@ -33,6 +33,6 @@ class Production
         if(!lignes) return null;
         const ligne = lignes.filter((i, tr) => $(tr).text().includes("Total par Jour")),
             valeur = (i) => parseInt(ligne.find(`td:eq(${i})`).text().replace(/[^\d-]/g, "")) || 0;
-        return ligne.length ? {nourriture : valeur(1), materiaux : valeur(2), retour : null} : null;
+        return ligne.length ? {nourriture : valeur(1), materiaux : valeur(2)} : null;
     }
 }

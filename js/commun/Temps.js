@@ -107,18 +107,6 @@ class Temps
         return parseInt(String(typeof elt === "string" ? elt : $(elt).text()).split(",")[0].split("(")[1]);
     }
     /**
-    * Arrondie un temps à la minute.
-    *
-    * @static
-    * @method roundMinute
-    * @param {Object} temps
-    * @return {Object} temps à arrondi a la minute supérieur.
-    */
-    static roundMinute(temps)
-    {
-        return moment().add(temps, 's').add(1, "minute").startOf("minute");
-    }
-    /**
     * Decremente un chrono dynamique toutes les secondes.
     *
     * @static
@@ -132,23 +120,6 @@ class Temps
         // délègue au compte à rebours commun : un seul intervalle, recalculé depuis l'heure de fin
         // (ne dérive pas en arrière-plan) et un seul compte par élément même si on le relance
         Temps.compteARebours(time, id);
-    }
-    /**
-    * Incremente un chrono dynamique toutes les secondes.
-    *
-    * @static
-    * @method incrementTime
-    * @param {Integer} time
-    * @param {String} id
-    * @param {String} idRound
-    * @return L'affichage du contenue de l'id est incrementé d'une seconde.
-    */
-    static incrementTime(time, id, idRound = "")
-    {
-        let retour = moment().add(time, 's');
-        $("#" + id).text(retour.format("D MMM à HH[h]mm[m]ss[s]"));
-        if(idRound && retour.seconds() % 60 === 0) $("#" + idRound).text(Temps.roundMinute(time).format("D MMM à HH[h]mm"));
-        setTimeout(() => {Temps.incrementTime(time, id, idRound);}, 1000);
     }
     /**
     * Réduit la taille d'une chaine de caractére qui représente une durée.

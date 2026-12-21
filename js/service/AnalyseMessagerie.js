@@ -26,17 +26,6 @@ class AnalyseMessagerie
     }
 
     /**
-     * Entrées extraites depuis la création de l'analyse
-     *
-     * @property entrees
-     * @type Object
-     */
-    get entrees()
-    {
-        return this._entrees;
-    }
-
-    /**
      * Analyse la messagerie pour récupérer les données TDC
      * (une analyse au plus toutes les 15 minutes, sauf si forcer)
      *

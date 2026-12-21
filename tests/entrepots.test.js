@@ -1,4 +1,4 @@
-// Tests du lot L1 (bugs de la revue de lisibilité) : alliance (création des sujets), capacité des entrepôts, saveConvoi.
+// Tests : capacité des entrepôts (synthèse) et convois de la page Commerce enregistrés pour la boîte Compte+.
 const {JSDOM} = require('jsdom'), fs = require('fs');
 const R = (process.argv[2] || require("path").join(__dirname, ".."));
 let ok = 0, ko = 0; const chk = (n, c, info) => { c ? ok++ : ko++; console.log((c ? 'OK ' : 'KO ') + n + (!c && info !== undefined ? '\n   -> ' + info : '')); };
@@ -27,24 +27,23 @@ function fenetre(fichiers)
     P.donneesRessources = {pourcentageMateriaux : 50, stockMateriaux : 1000};
     chk('capacité lue depuis la page en priorité', P.capaciteMateriaux() == 2000);
 
-    // 3. Commerce.saveConvoi
+    // 3. Convois de la page Commerce enregistrés pour la boîte Compte+
     const c = fenetre(['js/commun/Texte.js', 'js/commun/Temps.js', 'js/commun/Dom.js', 'js/commun/Jeu.js', 'js/boite/ComptePlus.js', 'js/page/Commerce.js']);
     const C = Object.create(c.PageCommerce.prototype), m = c.moment;
     let sauvegardes = 0;
-    // L4 : saveConvoi est remplacé par BoiteComptePlus.enregistrer("convoi", liste, "cible"), appelé par plus()
     C._boiteComptePlus = Object.assign(Object.create(c.BoiteComptePlus.prototype), {_convoi : null, sauvegarder(){ sauvegardes++; return this; }, majConvoi(){ return this; }});
-    C.saveConvoi = (l) => C._boiteComptePlus.enregistrer("convoi", l, "cible");
+    const enregistrer = (l) => C._boiteComptePlus.enregistrer("convoi", l, "cible");
     const t = m(), liste = [{cible : 'A', exp : t.clone().add(60, 's')}];
-    C.saveConvoi(liste);
-    chk('saveConvoi : premier enregistrement', sauvegardes == 1 && C._boiteComptePlus.convoi === liste);
-    C.saveConvoi([{cible : 'A', exp : t.clone().add(60, 's')}]);
-    chk('saveConvoi : identique -> rien', sauvegardes == 1);
-    C.saveConvoi([{cible : 'A', exp : t.clone().add(30, 's')}]);
-    chk('saveConvoi : échéance avancée -> enregistré (avant : ignoré)', sauvegardes == 2);
-    C.saveConvoi([{cible : 'B', exp : t.clone().add(30, 's')}]);
-    chk('saveConvoi : autre cible -> enregistré', sauvegardes == 3);
-    C.saveConvoi([]);
-    chk('saveConvoi : liste vidée -> enregistré, startConvoi à 0', sauvegardes == 4 && C._boiteComptePlus.startConvoi === 0);
+    enregistrer(liste);
+    chk('convois : premier enregistrement', sauvegardes == 1 && C._boiteComptePlus.convoi === liste);
+    enregistrer([{cible : 'A', exp : t.clone().add(60, 's')}]);
+    chk('convois : identique -> rien', sauvegardes == 1);
+    enregistrer([{cible : 'A', exp : t.clone().add(30, 's')}]);
+    chk('convois : échéance avancée -> enregistré (avant : ignoré)', sauvegardes == 2);
+    enregistrer([{cible : 'B', exp : t.clone().add(30, 's')}]);
+    chk('convois : autre cible -> enregistré', sauvegardes == 3);
+    enregistrer([]);
+    chk('convois : liste vidée -> enregistré, startConvoi à 0', sauvegardes == 4 && C._boiteComptePlus.startConvoi === 0);
     console.log(`\n${ok} OK, ${ko} KO`);
     process.exit(ko ? 1 : 0);
 })();

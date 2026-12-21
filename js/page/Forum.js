@@ -5,8 +5,8 @@
  **********************************************************************/
 
 /**
- * Enrichissement de la page du forum d'alliance. Les requêtes au forum viennent de ForumAlliance :
- * new PageForum() et PageForum.texteReponse(...) restent utilisables partout.
+ * Page du forum d'alliance : à chaque affichage de la liste des sections, la section des demandes de convois est
+ * retenue (ou créée par un administrateur). La page sert de client du forum (ForumAlliance) à ForumConvois.
  *
  * @class PageForum
  * @extends ForumAlliance
@@ -28,32 +28,26 @@ class PageForum extends ForumAlliance
     {
         // Si le forum est déjà chargé, lance le traitement
         if ($("#cat_forum").length) {
-            this.traitementSection("#alliance");
+            this.traitementSection();
         }
-        // un seul traitement par élément pour un lot de mutations rapprochées
-        const aTraiter = new Set();
+        // un seul traitement pour un lot de mutations rapprochées
         let minuteur = null;
-        const observer = new MutationObserver((mutationsList) => {
-            mutationsList.forEach((mutation) => aTraiter.add(mutation.target));
+        const observer = new MutationObserver(() => {
             clearTimeout(minuteur);
-            minuteur = setTimeout(() => {
-                const elements = [...aTraiter];
-                aTraiter.clear();
-                elements.forEach((element) => this.traitementSection(element));
-            }, 50);
+            minuteur = setTimeout(() => this.traitementSection(), 50);
         });
-        observer.observe($("#alliance")[0], { childList: true });
+        // conteneur du forum absent (page inattendue) : rien à observer
+        if ($("#alliance").length) observer.observe($("#alliance")[0], { childList: true });
         return this;
     }
 
     /**
-     * Traite les sections du forum et ajoute les fonctionnalités Allianzzz
+     * Section des demandes de convois, quand la liste des sections est affichée
      *
      * @method traitementSection
-     * @param {jQuery|String} element - Élément à traiter
      * @return {PageForum} Instance de la classe pour le chaînage
      */
-    traitementSection(element)
+    traitementSection()
     {
         // section des demandes de convois : retenue si elle existe, créée par un administrateur sinon
         if ($("#cat_forum").length && typeof ForumConvois !== "undefined") {

@@ -38,7 +38,7 @@ class PageCommerce
     plus()
     {
         // sauvegarde des convois pour la boîte Compte+
-        const listeConvoi = this._convois.map((c) => ({cible : c.joueur, sens : c.sens, nou : c.nourriture, mat : c.materiaux, exp : c.fin}));
+        const listeConvoi = this._convois.map((c) => ({cible : c.joueur, envoi : c.envoi, nou : c.nourriture, mat : c.materiaux, exp : c.fin}));
         listeConvoi.sort((a, b) => moment(a.exp).diff(moment(b.exp)));
         // une liste vide (dernier convoi annulé ou rentré) doit aussi être enregistrée
         this._boiteComptePlus.enregistrer("convoi", listeConvoi, "cible");
@@ -74,19 +74,18 @@ class PageCommerce
     * « - Vous allez livrer N [img] et M [img] à <a>Pseudo</a> dans 9H 38m 20s » suivi du lien Annuler.
     * Pour un envoi, « dans » est le retour des ouvrières (aller-retour).
     *
-    * @return {Array} [{elt, envoi, sens, joueur, nourriture, materiaux, ouvrieres, secondes, fin}]
+    * @return {Array} [{elt, envoi (vous livrez), joueur, nourriture, materiaux, secondes, fin}]
     */
     static lireConvois()
     {
-        const entier = (t) => parseInt(String(t).replace(/\D/g, "")) || 0, capacite = Couts.chargeOuvriere();
+        const entier = (t) => parseInt(String(t).replace(/\D/g, "")) || 0;
         return $("#centre > strong").toArray().filter((elt) => $(elt).find("a").length && /\bdans\b/.test($(elt).text())).map((elt) => {
             const texte = $(elt).text(), [charge, duree] = texte.split(/\bdans\b/),
                 nombres = charge.replace(/\s/g, "").match(/\d+/g) || [],
                 envoi = /Vous allez livrer/.test(texte),
                 nourriture = entier(nombres[0]), materiaux = entier(nombres[1]),
                 secondes = Temps.timeToInt(duree.trim());
-            return {elt, envoi, sens : texte.includes("livrer"), joueur : $(elt).find("a").first().text().trim(), nourriture, materiaux,
-                ouvrieres : envoi ? Math.ceil((nourriture + materiaux) / capacite) : 0, secondes, fin : moment().add(secondes, "s")};
+            return {elt, envoi, joueur : $(elt).find("a").first().text().trim(), nourriture, materiaux, secondes, fin : moment().add(secondes, "s")};
         });
     }
 }

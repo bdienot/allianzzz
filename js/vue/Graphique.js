@@ -1,6 +1,6 @@
 /*
  * vue/Graphique.js
- * Graphiques de l'extension (courbes et nuages de points), dessinés avec Chart.js.
+ * Graphiques de l'extension (courbes et nuages de points sur un axe de dates), dessinés avec Chart.js.
  **********************************************************************/
 
 /**
@@ -8,13 +8,12 @@
 * la configuration de Chart.js. Changer de bibliothèque de graphiques ne touche donc que ce fichier.
 *
 * Description d'un graphique :
-* - titre       : titre affiché au-dessus (facultatif) ;
 * - hauteur     : hauteur du conteneur en pixels (facultatif, sinon celle donnée par la feuille de style) ;
-* - couleurTexte: couleur des textes (titres, graduations, légende) ;
-* - x           : {titre, libelles} pour un axe de catégories, ou {titre, dates : true} pour un axe de dates ;
-* - axes        : axes verticaux [{titre, couleur, log, min, max, droite, format : (valeur) => texte}] ;
-* - series      : [{nom, axe (rang dans axes), couleur, masquee, nuage (points seuls), symbole, rayon, points}]
-*                 points : valeurs dans l'ordre des libellés, ou, sur un axe de dates, [t, valeur] ou {x, y, …} ;
+* - couleurTexte: couleur des textes (titres des axes, graduations, légende) ;
+* - x           : {titre} : axe horizontal des dates ;
+* - axes        : axes verticaux [{titre, couleur, min, max, droite, format : (valeur) => texte}] ;
+* - series      : [{nom, axe (rang dans axes), couleur, masquee, nuage (points seuls), symbole, rotation, points}]
+*                 points : [t (ms), valeur] ou {x, y, …} ;
 * - infobulle   : {groupee (toutes les séries du même x), titre : (x) => texte, ligne : (serie, y, point) => texte ou [textes]}.
 * Les textes sont dessinés dans un canevas : rien n'y est interprété comme du HTML.
 *
@@ -68,13 +67,12 @@ class Graphique
     */
     static configuration(description)
     {
-        const {titre = "", couleurTexte = "#000000", x = {}, axes = [{}], series = [], infobulle = {}} = description,
-            dates = !!x.dates,
+        const {couleurTexte = "#000000", x = {}, axes = [{}], series = [], infobulle = {}} = description,
             point = (p) => Array.isArray(p) ? {x : p[0], y : p[1]} : p;
         const datasets = series.map((serie, rang) => {
             const couleur = serie.couleur || Graphique.COULEURS[rang % Graphique.COULEURS.length],
-                points = dates ? serie.points.map(point) : serie.points,
-                rayon = serie.rayon !== undefined ? serie.rayon : serie.nuage ? 6 : points.length <= Graphique.POINTS_MARQUES ? 3 : 0;
+                points = serie.points.map(point),
+                rayon = serie.nuage ? 6 : points.length <= Graphique.POINTS_MARQUES ? 3 : 0;
             return {
                 type : serie.nuage ? "scatter" : "line",
                 label : serie.nom,
@@ -93,22 +91,17 @@ class Graphique
                 pointHitRadius : 6,
                 // les nuages de points passent devant les courbes
                 order : serie.nuage ? 0 : 1,
-                ...(dates ? {parsing : false} : {})
+                parsing : false
             };
         });
-        const scales = {x : dates ? Graphique._axeDates(x, couleurTexte, datasets) : {
-            type : "category",
-            title : {display : !!x.titre, text : x.titre || "", color : couleurTexte},
-            ticks : {color : couleurTexte}
-        }};
+        const scales = {x : Graphique._axeDates(x, couleurTexte, datasets)};
         axes.forEach((axe, rang) => {
             const couleur = axe.couleur || couleurTexte, format = axe.format || ((valeur) => String(valeur));
             scales["y" + rang] = {
-                type : axe.log ? "logarithmic" : "linear",
+                type : "linear",
                 position : axe.droite ? "right" : "left",
                 title : {display : !!axe.titre, text : axe.titre || "", color : couleur},
-                // échelle logarithmique : seules les graduations 1, 2 et 5 × 10ⁿ portent un texte
-                ticks : {color : couleur, callback : (valeur) => axe.log && !Graphique._graduationRonde(valeur) ? "" : format(valeur)},
+                ticks : {color : couleur, callback : (valeur) => format(valeur)},
                 // une seule grille, celle du premier axe
                 grid : {drawOnChartArea : rang === 0},
                 ...(axe.min !== undefined ? {min : axe.min} : {}),
@@ -117,23 +110,22 @@ class Graphique
         });
         return {
             type : "line",
-            data : {labels : dates ? undefined : x.libelles || [], datasets},
+            data : {datasets},
             options : {
                 responsive : true,
                 maintainAspectRatio : false,
                 animation : false,
-                normalized : dates,
+                normalized : true,
                 color : couleurTexte,
                 interaction : infobulle.groupee ? {mode : "index", intersect : false} : {mode : "nearest", intersect : true},
                 scales,
                 plugins : {
-                    title : {display : !!titre, text : titre, color : couleurTexte, font : {size : 15}},
                     legend : {labels : {color : couleurTexte, usePointStyle : true}},
                     tooltip : {
                         callbacks : {
                             title : (elements) => {
                                 if(!elements.length) return "";
-                                const valeur = dates ? elements[0].parsed.x : elements[0].label;
+                                const valeur = elements[0].parsed.x;
                                 return infobulle.titre ? infobulle.titre(valeur) : String(valeur);
                             },
                             label : (element) => {
@@ -187,17 +179,6 @@ class Graphique
         if(jour.valueOf() < min) jour.add(1, "day");
         for(; jour.valueOf() <= max ; jour.add(pas, "day")) graduations.push(jour.valueOf());
         return graduations;
-    }
-    /**
-    * La valeur est-elle de la forme 1, 2 ou 5 × 10ⁿ ?
-    *
-    * @private
-    */
-    static _graduationRonde(valeur)
-    {
-        if(!(valeur > 0)) return false;
-        const mantisse = valeur / Math.pow(10, Math.floor(Math.log10(valeur)));
-        return [1, 2, 5].some((ronde) => Math.abs(mantisse - ronde) < 1e-6);
     }
 }
 // graphiques dessinés, par identifiant de conteneur

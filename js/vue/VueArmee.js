@@ -1,7 +1,8 @@
 /*
  * vue/VueArmee.js
  * Affichage de l'armée complète : garnison par lieu, troupes en chasse et en attaque, sorties en cours,
- * journal des sorties et évolution. Sert à la page Armee.php et à l'onglet Armée de la synthèse.
+ * journal des sorties et évolution. Sert à la page Armee.php (sorties), à la boîte Armée du bandeau et à l'onglet Armée
+ * de la synthèse.
  * Données : TroupesDehors (état courant) et StockageArmee (historique). Styles : css/armee.css (préfixe o_ar_).
  **********************************************************************/
 
@@ -240,7 +241,7 @@ class VueArmee
         Graphique.tracer(id, {
             hauteur : 380,
             couleurTexte : typeof VueHistorique !== "undefined" ? VueHistorique.couleurTexte() : "#000000",
-            x : {dates : true},
+            x : {},
             axes : [
                 {titre : "Unités", min : 0, format : (valeur) => numeral(valeur).format("0[.]0a")},
                 {titre : "Vie, attaque, défense", min : 0, droite : true, format : (valeur) => numeral(valeur).format("0[.]0a")}

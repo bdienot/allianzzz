@@ -31,10 +31,7 @@ class Joueur
         this._y = parametres["y"] || -1;
         this._terrain = parametres["terrain"] || -1;
         this._niveauRecherche = parametres["niveauRecherche"] || new Array(10).fill(-1);
-        this._technologie = parametres["technologie"] || -1;
         this._niveauConstruction = parametres["niveauConstruction"] || new Array(13).fill(-1);
-        this._fourmiliere = parametres["fourmiliere"] || -1;
-        this._mv = parametres["mv"] || false;
         /**
         * Préférence du joueur.
         *
@@ -51,8 +48,8 @@ class Joueur
         this._parametre["couleurTitre"] = new Parametre("couleurTitre", "Couleur des titres", "color", "#787423");
         this._parametre["dockPosition"] = new Parametre("dockPosition", "Position des outils", "select", 0, ["Droite", "Bas"]);
         this._parametre["dockVisible"] = new Parametre("dockVisible", "Outils toujours visible ?", "checkbox", true);
-        this._parametre["boiteShow"] = new Parametre("boiteShow", "Effet appariation des boites", "select", 0, EFFET);
-        this._parametre["boiteHide"] = new Parametre("boiteHide", "Effet disparition des boites", "select", 0, EFFET);
+        this._parametre["boiteShow"] = new Parametre("boiteShow", "Effet d'apparition des boîtes", "select", 0, EFFET);
+        this._parametre["boiteHide"] = new Parametre("boiteHide", "Effet de disparition des boîtes", "select", 0, EFFET);
         // parametres utilitaires
         this._parametre["rappelConvois"] = new Parametre("rappelConvois", "Rappel des demandes de convois sous les membres", "checkbox", true);
         return this;
@@ -70,14 +67,8 @@ class Joueur
     set terrain(newTerrain) { this._terrain = newTerrain; }
     get niveauRecherche() { return this._niveauRecherche; }
     set niveauRecherche(newNiveau) { this._niveauRecherche = newNiveau; }
-    get technologie() { return this._technologie; }
-    set technologie(newTechnologie) { this._technologie = newTechnologie; }
     get niveauConstruction() { return this._niveauConstruction; }
     set niveauConstruction(newNiveau) { this._niveauConstruction = newNiveau; }
-    get fourmiliere() { return this._fourmiliere; }
-    set fourmiliere(newFourmiliere) { this._fourmiliere = newFourmiliere; }
-    get mv() { return this._mv; }
-    set mv(newMV) { this._mv = newMV; }
     /**
     * Renvoie les paramètres de l'extension (Parametre par clé).
     *
@@ -87,7 +78,7 @@ class Joueur
     get parametre() { return this._parametre; }
     toJSON()
     {
-        return {id : this._id, pseudo : this._pseudo, x : this._x, y : this._y, terrain : this._terrain, mv : this._mv, niveauConstruction : this._niveauConstruction, niveauRecherche : this._niveauRecherche};
+        return {id : this._id, pseudo : this._pseudo, x : this._x, y : this._y, terrain : this._terrain, niveauConstruction : this._niveauConstruction, niveauRecherche : this._niveauRecherche};
     }
     /**
     * Règle de portée du jeu : un joueur peut attaquer une cible dont le terrain est compris
@@ -189,10 +180,7 @@ class Joueur
         this._id = joueur.id;
         this._x = joueur.x;
         this._y = joueur.y;
-        this._mv = joueur.onHoliday;
         this._terrain = joueur.field;
-        this._fourmiliere = joueur.buildingScore;
-        this._technologie = joueur.technologyScore;
         if(monProfil.pseudo === this._pseudo)
             this.sauvegarder();
         return true;

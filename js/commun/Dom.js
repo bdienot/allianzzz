@@ -1,11 +1,11 @@
 /*
  * commun/Dom.js
- * Outils de page : analyse de HTML, traitement par lots, observation des ajouts, adresses, tableaux triables.
+ * Outils de page : analyse de HTML, traitement par lots, suggestions de la recherche de joueurs et d'alliances.
  * Hraesvelg
  **********************************************************************/
 
 /**
-* Outils de page : analyse de HTML, traitement par lots, observation des ajouts, adresses, tableaux triables.
+* Outils de page : analyse de HTML, traitement par lots, suggestions de la recherche de joueurs et d'alliances.
 *
 * @class Dom
 */
@@ -42,34 +42,20 @@ class Dom
         return resultats;
     }
     /**
-    * Extrait les paramétres d'une URL.
+    * Suggestions de la recherche de la boîte Compte+ : 3 joueurs et 3 alliances au plus. Une alliance est affichée
+    * avec son tag, pour la distinguer d'un joueur du même nom (texte affiché par l'autocomplétion, jamais du HTML).
     *
-    * @static
-    * @method extractUrlParams
-    * @return {Array} La liste associatives des paramétres.
+    * @param {Object} data résultat de ApiFourmizzz.rechercher (export public de l'API) ; toute autre donnée est ignorée
+    * @return {Array} [{value, label, url}]
     */
-    static extractUrlParams()
+    static extraitRecherche(data)
     {
-        let f = new Array(), t = location.search.substring(1).split('&');
-        if(t.join("&") !== ""){
-            for(let elt of t){
-                let x = elt.split('=');
-                f["" + x[0]] = "" + x[1];
-            }
-        }
-        return f;
-    }
-    static extraitRecherche(data, joueur = true, alliance = true)
-    {
-        let element = new Array(), cptJ = alliance ? 3 : 6, cptA = joueur ? 3 : 6;
-        // résultat de ApiFourmizzz.rechercher (export public de l'API) ; toute autre donnée est ignorée
+        const element = [];
         if(!data || !data.api) return element;
-        if(joueur)
-            for(const j of data.joueurs.slice(0, cptJ))
-                element.push({value : j.pseudo, value_avec_html : Texte.echapper(j.pseudo), url : "Membre.php?Pseudo=" + encodeURIComponent(j.pseudo)});
-        if(alliance)
-            for(const a of data.alliances.slice(0, cptA))
-                element.push({value : a.name, value_avec_html : `<span class="o_nowrap"><strong>${Texte.echapper(a.tag)}</strong> ${Texte.echapper(a.name)}</span>`, tag : a.tag, url : "classementAlliance.php?alliance=" + encodeURIComponent(a.tag)});
+        for(const j of data.joueurs.slice(0, 3))
+            element.push({value : j.pseudo, url : "Membre.php?Pseudo=" + encodeURIComponent(j.pseudo)});
+        for(const a of data.alliances.slice(0, 3))
+            element.push({value : a.name, label : `[${a.tag}] ${a.name}`, url : "classementAlliance.php?alliance=" + encodeURIComponent(a.tag)});
         return element;
     }
 }
