@@ -1,7 +1,7 @@
 # Allianzzz
 
 Allianzzz est une extension Chrome pour le jeu [Fourmizzz](https://www.fourmizzz.fr). Elle ajoute au jeu des
-outils pour jouer en alliance : membres de l'alliance dans la boîte Compte+, demandes de convois, suivi de l'armée,
+outils pour jouer en alliance : membres de l'alliance sous la boîte Compte+, demandes de convois, suivi de l'armée,
 historique du terrain de chasse (TDC), synthèse de la fourmilière. Version actuelle : **1.0.0**.
 
 Dépôt : <https://github.com/bdienot/allianzzz>
@@ -56,8 +56,8 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
   d'ouverture des fenêtres), export et import des données.
 
 ### Pages du jeu ###
-- **Compte+** : liste des membres de l'alliance (état, portée d'attaque et de défense) sous la boîte du jeu, suivie
-  du rappel des demandes de convois. Sans Compte+, l'extension recrée la boîte : pontes, constructions, recherches,
+- **Compte+** : boîte « Alliance » à part, sous la boîte Compte+ du jeu : liste des membres (état, portée d'attaque
+  et de défense), arrêtée au bas de la fenêtre et qui défile, suivie du rappel des demandes de convois. Sans Compte+, l'extension recrée la boîte : pontes, constructions, recherches,
   attaques, convois et chasses en cours, relevés au passage sur les pages du jeu.
 - **Synthèse** de la fourmilière (ressources, reine, constructions, recherches, armée, historique TDC), par l'entrée
   « Synthèse » ajoutée au menu « Fourmilière » du jeu.

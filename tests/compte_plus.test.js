@@ -48,17 +48,38 @@ chk('membres : icône « Attaquable » ouvre l\'attaque du membre', icA('ennemie
 chk('membres : sans lien sûr, icône « Attaquable » non cliquable', [undefined,'','javascript:x','ennemie.php?Attaquer=1&lieu=1\' onclick=\'x'].every((l)=>!icA(l).find('[data-o-href]').length && icA(l).find('img').length===1));
 // titre de la liste des membres : « Alliance » suivi du tag lu dans l'entête du jeu (#tag_alliance)
 w.eval("var Alliance = {membresActuels : () => ({Bob : {etat : 'Actif', terrain : 1000}}), tagActuel : () => String(Jeu.alliance || '').trim()}; var monProfil = {pseudo : 'Moi'};");
-const titreMembres=(tag)=>{w.document.body.innerHTML=(tag===null?'':'<span id="tag_alliance">'+tag+'</span>')+'<div id="o_membresAlliance"></div>';
-    B.prototype.afficherMembresAlliance.call({afficherRappelConvois(){return this;}}); return w.$('.o_membresTitre').text();};
-chk('membres : titre « Alliance GDD », tag échappé ; sans alliance, ni liste ni invitation à la mettre à jour',
-    titreMembres('GDD')==='Alliance GDD' && titreMembres('&lt;b&gt;')==='Alliance <b>' && !w.$('.o_membresTitre b').length
-    && titreMembres(null)==='' && w.$('#o_membresAlliance').html()==='');
+const titreMembres=(tag)=>{w.document.body.innerHTML=(tag===null?'':'<span id="tag_alliance">'+tag+'</span>')+'<div id="boiteComptePlus"></div>';
+    B.prototype.creerBoiteAlliance.call(Object.assign(Object.create(B.prototype),{afficherRappelConvois(){return this;},surveillerPlacement(){}}));
+    return w.$('#o_boiteAlliance').css('display')==='none' ? null : w.$('#o_titreAlliance').text();};
+chk('boîte Alliance : à part, juste après la boîte Compte+, titre « Alliance GDD », tag échappé ; sans alliance, cachée et vide',
+    titreMembres('GDD')==='Alliance GDD' && w.$('#boiteComptePlus').next().is('#o_boiteAlliance') && !w.$('#boiteComptePlus #o_membresAlliance').length
+    && titreMembres('&lt;b&gt;')==='Alliance <b>' && !w.$('#o_titreAlliance b').length
+    && titreMembres(null)===null && w.$('#o_membresAlliance').html()==='');
 // infobulle de la ponte : le nom d'unité (lu sur la page, puis enregistré) est échappé
 w.eval("var TEMPS_UNITE = [1, 1]; var indiceNomUnite = () => 1; monProfil.getTDP = () => 0;");
 let titrePonte = null;
 B.prototype.majPonte.call({_ponte : [{unite : '<img src=x onerror=alert(1)>', nombre : 5, exp : m().add(1, 'h')}], _startPonte : m(),
     majLigne(suffixe, o){ titrePonte = o.titre; return this; }});
 chk('ponte : nom d\'unité échappé dans l\'infobulle', titrePonte && !titrePonte.includes('<img') && titrePonte.includes('&lt;img'));
+
+// placement : sous la boîte Compte+, alignée sur elle ; liste arrêtée au bas de la fenêtre et à la partie unie du fond
+w.document.body.innerHTML='<div id="boiteComptePlus"><div class="contenu_boite_compte_plus"></div></div><div id="o_boiteAlliance"><div class="contenu_boite_compte_plus"><div class="o_membresListe"></div></div></div>';
+const cp=w.document.getElementById('boiteComptePlus'), cpc=cp.firstChild, ba=w.document.getElementById('o_boiteAlliance'), bac=ba.firstChild, li=bac.firstChild;
+const taille={bas:0,haut:0,cl:200};
+const fixer=(e,p,f)=>Object.defineProperty(e,p,{get:f,configurable:true});
+fixer(cp,'offsetTop',()=>200); fixer(cp,'offsetLeft',()=>15); fixer(cpc,'offsetTop',()=>25); fixer(cpc,'offsetHeight',()=>300);
+fixer(bac,'offsetHeight',()=>taille.haut); fixer(li,'clientHeight',()=>taille.cl);
+bac.getBoundingClientRect=()=>({bottom:taille.bas});
+const placer=()=>{B.prototype.placerBoiteAlliance.call({}); return li.style.maxHeight;};
+taille.bas=w.innerHeight-B.MARGE_BAS+40; taille.haut=250;
+const p1=placer();
+chk('placement : boîte Alliance sous le Compte+ (bas du contenu + écart), à la même gauche',
+    ba.style.top===(200+25+300+B.ECART_BOITES)+'px' && ba.style.left==='15px');
+taille.bas=w.innerHeight-B.MARGE_BAS-60; taille.cl=160; const p2=placer();
+taille.bas=w.innerHeight-B.MARGE_BAS-500; taille.haut=B.HAUTEUR_FOND-20; taille.cl=180; const p3=placer();
+taille.bas=w.innerHeight+800; taille.haut=900; const p4=placer();
+chk('placement : liste raccourcie au bas de la fenêtre, rallongée quand la place revient, bornée par le fond, jamais sous le minimum',
+    p1==='160px' && p2==='220px' && p3==='200px' && p4===B.HAUTEUR_LISTE_MIN+'px');
 
 /* ---------- pages Reine, construction, laboratoire : la page du jeu fait foi ---------- */
 w.eval(['js/page/Construction.js','js/page/Reine.js'].map((f)=>fs.readFileSync(R+'/'+f,'utf8')).join('\n')+';window.PageConstruction=PageConstruction;window.PageReine=PageReine;');

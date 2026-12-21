@@ -233,20 +233,26 @@
     vertical-align: middle;
 }
 #o_rechercheBoite {text-align:center;margin-top:5px;}
-#o_membresAlliance {margin-top:10px;}
+/* Boîte Alliance, sous la boîte Compte+ (placée par BoiteComptePlus.placerBoiteAlliance) */
+#o_boiteAlliance {position:absolute;text-align:center;color:#d3d9b8;}
+#o_titreAlliance {color:#d3d9b8;}
 
-/* Compte+ : membres de l'alliance */
+/* Membres de l'alliance */
 .o_membresMaj {width:100%;font-size:12px;padding:5px;}
 .o_membresMajIci {width:100%;font-size:10px;padding:2px;margin-top:2px;background:#f0f0f0;}
 .o_membresMajIci::before {content:"\1F504";}
 .o_membres {width:95%;padding:5px;}
 .o_membresTitre {width:100%;background-color:rgb(54, 52, 52);color:white;height:24px;margin-top:7px;cursor:pointer;border-radius:4px;}
-.o_membresListe {max-height:200px;overflow-y:auto;border-radius:4px;padding:3px;}
+.o_membresListe {box-sizing:border-box;max-height:300px;overflow-y:auto;border-radius:4px;padding:3px;}
 /* barre de défilement fine, du gris clair des membres, sur un rail discret */
 .o_membresListe::-webkit-scrollbar {width:6px;}
 .o_membresListe::-webkit-scrollbar-track {background:rgba(255, 255, 255, 0.15);border-radius:3px;}
 .o_membresListe::-webkit-scrollbar-thumb {background:rgb(240, 240, 240);border-radius:3px;}
 .o_membresListe::-webkit-scrollbar-thumb:hover {background:#fff;}
+/* Firefox ne connaît pas ::-webkit-scrollbar : barre fine aux mêmes couleurs */
+@supports not selector(::-webkit-scrollbar) {
+    .o_membresListe {scrollbar-width:thin;scrollbar-color:rgb(240, 240, 240) rgba(255, 255, 255, 0.15);}
+}
 .o_membre {position:relative;border-radius:6px;border:0px solid black;border-left:solid 6px #666;font-size:10px;text-align:left;width:95%;cursor:pointer;margin-bottom:2px;}
 .o_membre.o_etatActif {border-left-color:#2EBF23;}
 .o_membre.o_etatInactif3 {border-left-color:#FFA500;}

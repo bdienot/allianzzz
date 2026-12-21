@@ -149,11 +149,9 @@ class BoiteComptePlus
             $("#boiteComptePlus").replaceWith("<div id='boiteComptePlus' class='boite_compte_plus'><div class='titre_colonne_cliquable'><span class='titre_compte_plus'>Allianzzz " + VERSION.substring(0, 2) + "<span class='o_reduce'>" + VERSION.substring(2) + "</span></span></div><div class='contenu_boite_compte_plus'><table>"
                 + BoiteComptePlus.LIGNES.map(ligne).join("")
                 // Formulaire de recherche
-                + "</table><form method='post' action='classementAlliance.php' id='o_rechercheBoite'><input type='text' name='requete' id='o_rechercheAlliance' placeholder='Joueur ou Alliance'/></form>"
-                // Section membres d'alliance
-                + "<div id='o_membresAlliance'></div></div></div>");
+                + "</table><form method='post' action='classementAlliance.php' id='o_rechercheBoite'><input type='text' name='requete' id='o_rechercheAlliance' placeholder='Joueur ou Alliance'/></form></div></div>");
             // Remplissage des champs
-            this.verifierDonnees().majPonte().majConstruction().majRecherche().majAttaque().majConvoi().majChasse().afficherMembresAlliance();
+            this.verifierDonnees().majPonte().majConstruction().majRecherche().majAttaque().majConvoi().majChasse().creerBoiteAlliance();
 
             // Exposer l'instance pour les mises à jour
             window.boiteComptePlus = this;
@@ -166,7 +164,7 @@ class BoiteComptePlus
             });
         }else{
             window.boiteComptePlus = this;
-            this.ajouterAuCompteJeu();
+            this.creerBoiteAlliance();
         }
         // effet highlight si du terrain est decouvert
         const scriptConso = $("#tableau_boite_info").next().text();
@@ -176,17 +174,69 @@ class BoiteComptePlus
             $("#boite_info_tdc .jauge").addClass("o_highlight_error");
     }
     /**
-    * Avec le Compte+, le jeu garde sa propre boîte : les membres d'alliance s'ajoutent en bas
-    * de son contenu.
+    * Boîte « Alliance » à part, sous la boîte Compte+ (celle du jeu, ou celle recréée sans Compte+) : même titre
+    * et même fond que les boîtes du jeu, sans toucher au contenu de la sienne. Elle porte les membres de
+    * l'alliance et le rappel des demandes de convois.
     *
-    * @method ajouterAuCompteJeu
+    * @method creerBoiteAlliance
     */
-    ajouterAuCompteJeu()
+    creerBoiteAlliance()
     {
-        const boite = $("#boiteComptePlus"), contenu = boite.find(".contenu_boite_compte_plus");
-        if(!boite.length || $("#o_membresAlliance").length) return this;
-        (contenu.length ? contenu : boite).append("<div id='o_membresAlliance'></div>");
+        const compte = $("#boiteComptePlus");
+        if(!compte.length) return this;
+        if(!$("#o_boiteAlliance").length){
+            compte.after("<div id='o_boiteAlliance' class='boite_compte_plus'><div class='titre_colonne_cliquable' data-o-href='alliance.php?Membres' title='Membres de l&#39;alliance'><span id='o_titreAlliance'>Alliance</span></div>"
+                + "<div class='contenu_boite_compte_plus'><div id='o_membresAlliance'></div></div></div>");
+            this.surveillerPlacement();
+        }
         return this.afficherMembresAlliance();
+    }
+    /**
+    * Replace la boîte Alliance quand la boîte Compte+, la boîte Alliance ou la fenêtre changent de taille.
+    *
+    * @private
+    * @method surveillerPlacement
+    */
+    surveillerPlacement()
+    {
+        let attente = false;
+        // mesure à l'image suivante : la boîte a fini de se dessiner, et aucune boucle de ResizeObserver
+        const placer = () => {
+            if(attente) return;
+            attente = true;
+            requestAnimationFrame(() => { attente = false; this.placerBoiteAlliance(); });
+        };
+        window.addEventListener("resize", placer);
+        if(typeof ResizeObserver === "function"){
+            const observateur = new ResizeObserver(placer);
+            for(const e of document.querySelectorAll("#boiteComptePlus .contenu_boite_compte_plus, #o_boiteAlliance .contenu_boite_compte_plus"))
+                observateur.observe(e);
+        }
+    }
+    /**
+    * Place la boîte Alliance juste sous la boîte Compte+, alignée sur elle, puis règle la hauteur de la
+    * liste des membres (qui défile) : elle s'arrête au bas de la fenêtre (les boîtes du jeu sont fixes et ne
+    * défilent pas), et la boîte reste dans la partie unie de son fond (HAUTEUR_FOND : au-delà, le fond du jeu,
+    * le bas d'une image commune, montre une autre partie de l'image).
+    *
+    * @method placerBoiteAlliance
+    */
+    placerBoiteAlliance()
+    {
+        const boite = document.getElementById("o_boiteAlliance"), compte = document.getElementById("boiteComptePlus");
+        if(!boite || !compte) return this;
+        const contenuCompte = compte.querySelector(".contenu_boite_compte_plus");
+        const bas = compte.offsetTop + (contenuCompte ? contenuCompte.offsetTop + contenuCompte.offsetHeight : compte.offsetHeight);
+        boite.style.left = compte.offsetLeft + "px";
+        boite.style.top = (bas + BoiteComptePlus.ECART_BOITES) + "px";
+        const contenu = boite.querySelector(".contenu_boite_compte_plus"), liste = boite.querySelector(".o_membresListe");
+        if(!contenu || !liste) return this;
+        // place restante, sous la fenêtre et sous le fond : la liste grandit ou rétrécit d'autant
+        const place = Math.min(window.innerHeight - BoiteComptePlus.MARGE_BAS - contenu.getBoundingClientRect().bottom,
+            BoiteComptePlus.HAUTEUR_FOND - contenu.offsetHeight);
+        const hauteur = Math.max(BoiteComptePlus.HAUTEUR_LISTE_MIN, Math.round(liste.clientHeight + place)) + "px";
+        if(liste.style.maxHeight !== hauteur) liste.style.maxHeight = hauteur;
+        return this;
     }
     /**
     * Met à jour une ligne de la boite : libellé, barre de progression, temps restant (décompté à moins d'une heure,
@@ -324,20 +374,23 @@ class BoiteComptePlus
         if(!section.length || typeof CommerceConvois === "undefined") return this;
         if(!$("#o_rappelConvois").length) section.after("<div id='o_rappelConvois' class='o_membres'></div>");
         CommerceConvois.afficherRappel($("#o_rappelConvois"));
-        return this;
+        return this.placerBoiteAlliance();
     }
     /**
-     * Affiche les membres d'alliance dans la boîte ComptePlus
+     * Affiche les membres d'alliance dans la boîte Alliance (titre « Alliance TAG ») ; sans alliance, la boîte est cachée.
      */
     afficherMembresAlliance()
     {
         const membres = Alliance.membresActuels();
         const section = $("#o_membresAlliance");
-        // sans alliance : ni liste ni invitation à la mettre à jour
+        // sans alliance : ni boîte, ni liste, ni invitation à la mettre à jour
         if (!Alliance.tagActuel()) {
             section.empty();
+            $("#o_boiteAlliance").hide();
             return this;
         }
+        $("#o_boiteAlliance").show();
+        $("#o_titreAlliance").text(("Alliance " + Jeu.alliance.trim()).trim());
 
         if (Object.keys(membres).length === 0) {
             section.html(`
@@ -354,7 +407,6 @@ class BoiteComptePlus
 
         let html = `
             <div class="o_membres">
-            <button class='o_membresTitre' data-o-href='alliance.php?Membres'>${Texte.echapper(("Alliance " + Jeu.alliance.trim()).trim())}</button>
             <div class="o_membresListe">
         `;
 
@@ -405,6 +457,12 @@ BoiteComptePlus.iconeAttaquable = (membre) => /^ennemie\.php\?Attaquer=\d+&lieu=
 // membre colonisé : icône d'alerte de la page des membres du jeu
 BoiteComptePlus.IMG_COLONISE = "<img src='images/attention.gif' class='o_membreColo' alt='Colonisé' title='Colonisé' width='12' height='12'/>";
 BoiteComptePlus.IMG_MENACE = "<img src='images/icone/icone_degat_defense.gif' class='o_membreIcone' alt='Peut vous attaquer' title='Peut vous attaquer : vous êtes à sa portée' width='14' height='14'/>";
+// boîte Alliance : hauteur de la partie unie du fond des boîtes du jeu, hauteur minimale de la liste des membres,
+// écart avec la boîte Compte+ et marge laissée au bas de la fenêtre
+BoiteComptePlus.HAUTEUR_FOND = 450;
+BoiteComptePlus.HAUTEUR_LISTE_MIN = 100;
+BoiteComptePlus.ECART_BOITES = 5;
+BoiteComptePlus.MARGE_BAS = 10;
 // bordure des membres selon leur état
 BoiteComptePlus.CLASSES_ETAT = {"Actif" : "o_etatActif", "Inactif depuis 3 jours" : "o_etatInactif3", "Inactif depuis 10 jours" : "o_etatInactif10", "Vacances" : "o_etatVacances", "Bannie" : "o_etatBannie"};
 // accesseurs publics : boiteComptePlus.attaque, .startAttaque… lisent et écrivent _attaque, _startAttaque…
