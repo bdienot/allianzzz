@@ -1,6 +1,6 @@
 # Allianzzz
 
-Allianzzz est une extension Chrome pour le jeu [Fourmizzz](https://www.fourmizzz.fr). Elle ajoute au jeu des
+Allianzzz est une extension Chrome et Firefox pour le jeu [Fourmizzz](https://www.fourmizzz.fr). Elle ajoute au jeu des
 outils pour jouer en alliance : membres de l'alliance sous la boîte Compte+, demandes de convois, suivi de l'armée,
 historique du terrain de chasse (TDC), synthèse de la fourmilière. Version actuelle : **1.0.0**.
 
@@ -11,9 +11,19 @@ service extérieur au jeu.
 
 ## Installation ##
 
-1. Télécharger ou cloner le dépôt : <https://github.com/bdienot/allianzzz>.
-2. Dans Chrome (version 111 ou plus récente), ouvrir `chrome://extensions` et activer le **mode développeur**.
-3. Cliquer sur **Charger l'extension non empaquetée** et choisir le dossier du dépôt.
+Allianzzz est publiée séparément pour chaque navigateur, à partir du même code :
+
+- **Chrome** (version 111 ou plus récente) : sur la Chrome Web Store ;
+- **Firefox** (version 140 ou plus récente) : sur addons.mozilla.org.
+
+Pour essayer la version du dépôt :
+
+- **Chrome** : télécharger ou cloner le dépôt, ouvrir `chrome://extensions`, activer le **mode développeur**, puis
+  **Charger l'extension non empaquetée** et choisir le dossier du dépôt ;
+- **Firefox** : produire le paquet Firefox (voir « Paquets » plus bas), ouvrir `about:debugging`, puis **Ce
+  Firefox** → **Charger un module complémentaire temporaire…** et choisir `dist/allianzzz-<version>-firefox.zip`.
+  Firefox le retire à sa fermeture. Le dossier du dépôt ne se charge pas directement dans Firefox : son manifeste est
+  celui de Chrome.
 
 L'extension n'agit que sur les pages `https://*.fourmizzz.fr`. Ses permissions :
 
@@ -22,13 +32,14 @@ L'extension n'agit que sur les pages `https://*.fourmizzz.fr`. Ses permissions :
 | `storage`, `unlimitedStorage` | conserver l'historique TDC et l'historique de l'armée sans limite de taille |
 | `webRequest` | retenir la composition des chasses et des attaques envoyées, par le formulaire du jeu ou par un outil tiers (requêtes vers `AcquerirTerrain.php` et `ennemie.php` seulement, observées sans être bloquées ni modifiées) |
 
-Chrome n'affiche aucun avertissement pour ces permissions.
+À l'installation, le navigateur indique que l'extension peut lire et modifier les données des sites fourmizzz.fr.
 
 ### Changer d'installation ###
 
-L'historique TDC et l'historique de l'armée sont liés à l'extension installée, c'est-à-dire au dossier depuis lequel
-Chrome la charge. Pour les emporter vers un autre dossier ou un autre ordinateur : **Préférences → Mes données →
-Exporter**, puis **Importer…** dans la nouvelle installation.
+L'historique TDC et l'historique de l'armée sont liés à l'extension installée : à la version de la boutique, ou au
+dossier depuis lequel Chrome la charge en mode développeur. Ils ne passent pas non plus d'un navigateur à l'autre.
+Pour les emporter vers une autre installation, un autre ordinateur ou un autre navigateur : **Préférences → Mes
+données → Exporter**, puis **Importer…** dans la nouvelle installation.
 
 ## Fonctionnalités ##
 
@@ -94,7 +105,8 @@ Pas de bundler : les scripts sont chargés dans l'ordre du `manifest.json` et pa
 | `js/page/` | enrichissement de chaque page du jeu (une classe par page) |
 | `js/content.js` | démarrage et table des routes (page du jeu → classe de page) |
 | `css/` | `allianzzz.css` (rangée en sections, avec un sommaire en tête), `historique.css`, `armee.css` |
-| `tests/` | tests automatiques (Node.js et jsdom), hors de l'extension chargée par Chrome |
+| `tests/` | tests automatiques (Node.js et jsdom), hors des paquets de l'extension |
+| `outils/` | production des paquets Chrome et Firefox, hors des paquets de l'extension |
 
 Conventions : indentation de 4 espaces (voir `.editorconfig`), textes en français, identifiants et classes CSS
 préfixés `o_` en camelCase, en-tête de chaque fichier « chemin / rôle / origine », fins de ligne LF.
@@ -129,11 +141,11 @@ Toutes les clés enregistrées par l'extension commencent par `allianzzz_` (`js/
 
 - **stockage du site** (`localStorage`, `sessionStorage`), propre à chaque serveur du jeu : préférences, caches,
   états en cours ;
-- **stockage de l'extension** (`chrome.storage.local`) : historique TDC et historique de l'armée, une clé par serveur ;
+- **stockage de l'extension** (`chrome.storage.local`, que Firefox fournit aussi) : historique TDC et historique de l'armée, une clé par serveur ;
 - **IndexedDB** (`allianzzz_api`) : copie des exports publics de Fourmizzz, retéléchargée au besoin.
 
-Le stockage de l'extension est lié à l'extension installée : installée depuis un autre dossier, elle repart sans
-historique. Pour le garder, utiliser **Préférences → Mes données → Exporter** dans l'ancienne installation, puis
+Le stockage de l'extension est lié à l'extension installée : installée depuis un autre dossier, une autre boutique
+ou dans un autre navigateur, elle repart sans historique. Pour le garder, utiliser **Préférences → Mes données → Exporter** dans l'ancienne installation, puis
 **Importer…** dans la nouvelle. L'import ajoute ce qui manque et ne remplace rien.
 
 ### Tests ###
@@ -151,6 +163,23 @@ manifeste, encodage, fins de ligne). `node lancer.js convois bandeau` ne lance q
 
 Certains tests lisent de vraies pages du jeu, rangées dans `tests/donnees/`. Ce dossier contient des données de
 compte : il n'est pas publié, et ces tests sont sautés quand il est absent.
+
+### Paquets ###
+
+```
+sh outils/empaqueter.sh
+```
+
+produit, à partir du dernier commit (les modifications non commitées n'y sont pas), les deux paquets à déposer :
+
+- `dist/allianzzz-<version>-chrome.zip` pour la Chrome Web Store, avec `manifest.json` tel quel ;
+- `dist/allianzzz-<version>-firefox.zip` pour addons.mozilla.org, avec un manifeste adapté par
+  `outils/manifeste-firefox.js`. Les différences sont rangées dans `outils/firefox.json` : service d'arrière-plan
+  en `scripts` (Firefox ne lance pas de `service_worker`), identifiant Firefox `allianzzz@bdienot.github.io`,
+  Firefox 140 et Firefox pour Android 142 au minimum, aucune collecte de données déclarée.
+
+Le code, les styles et les images sont les mêmes dans les deux paquets. Il faut Node.js pour le paquet Firefox.
+Avant un dépôt sur addons.mozilla.org, `addons-linter` (paquet npm de Mozilla) contrôle le paquet Firefox.
 
 ## Auteurs ##
 

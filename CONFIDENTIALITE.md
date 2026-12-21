@@ -1,9 +1,9 @@
 # Politique de confidentialité d'Allianzzz
 
-Dernière mise à jour : 21 décembre 2026
+Dernière mise à jour : 22 décembre 2026
 
-Allianzzz est une extension Chrome pour le jeu Fourmizzz. Cette page décrit les données qu'elle utilise et ce qu'elle
-en fait.
+Allianzzz est une extension Chrome et Firefox pour le jeu Fourmizzz. Cette page décrit les données qu'elle utilise
+et ce qu'elle en fait.
 
 ## En bref
 
@@ -38,10 +38,12 @@ Elles ne quittent pas votre ordinateur, sauf si vous les exportez vous-même dan
 
 Pour les effacer entièrement :
 
-1. désinstallez l'extension : Chrome supprime alors le stockage de l'extension ;
-2. effacez les données du site fourmizzz.fr : dans Chrome, Paramètres → Confidentialité et sécurité → Paramètres des
-   sites → Afficher les autorisations et les données stockées sur les sites, puis supprimez `fourmizzz.fr`.
-   Attention : cela vous déconnecte aussi du jeu.
+1. désinstallez l'extension : le navigateur supprime alors le stockage de l'extension ;
+2. effacez les données du site fourmizzz.fr. Attention : cela vous déconnecte aussi du jeu.
+   - Dans Chrome : Paramètres → Confidentialité et sécurité → Paramètres des sites → Afficher les autorisations et
+     les données stockées sur les sites, puis supprimez `fourmizzz.fr`.
+   - Dans Firefox : Paramètres → Vie privée et sécurité → Cookies et données de sites → Gérer les données…, puis
+     supprimez `fourmizzz.fr`.
 
 ## Données envoyées
 
