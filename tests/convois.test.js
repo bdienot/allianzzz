@@ -109,6 +109,8 @@ const enAvant = faux("Convoi envoyé.\nALZ1;c;i=zz;n=999999999;m=999999999;a=0")
 verifier("faux convoi arrivé en 1970 (a=0) : ignoré", enAvant.convois.length === 2 && !enAvant.estComplete(maintenant), enAvant.convois.map((c) => c.id).join());
 const enorme = faux(`Convoi envoyé.\nALZ1;c;i=zz;n=999999999;m=999999999;a=${Math.round(enRoute / 1000)}`), bz = enorme.bilan(maintenant);
 verifier("convoi démesuré : compté pour le reste de la demande seulement", enorme.convois.find((c) => c.id === "zz").nourriture === 150000 && enorme.convois.find((c) => c.id === "zz").materiaux === 50000 && bz.route.n + bz.livre.n === 400000 && bz.route.m + bz.livre.m === 100000, JSON.stringify(bz));
+const en2100 = faux("Convoi envoyé.\nALZ1;c;i=zz;n=999999999;m=999999999;a=4102444800");
+verifier("faux convoi arrivant en 2100 : ignoré, la demande reste à livrer", !en2100.convois.some((c) => c.id === "zz") && (en2100.bilan(maintenant).reste.n > 0 || en2100.bilan(maintenant).reste.m > 0));
 const sansArrivee = faux("Convoi envoyé.\nALZ1;c;i=zz;n=1000;m=0");
 verifier("convoi sans arrivée : ignoré", !sansArrivee.convois.some((c) => c.id === "zz"));
 // cadenas : celui du jeu en fin de sujet, pas une image dans un message
@@ -262,5 +264,26 @@ const decoder = (o) => {
     const fc3 = new F({creerSujet : () => Promise.resolve(), consulterSection : (() => { let n = 0; return () => ++n === 1 ? Promise.resolve(docXml(xml(listeEcrits()))) : Promise.reject(new Error("réseau")); })()});
     const incertain = await fc3.creerDemande(new D({nourriture : 1})).then(() => null, (e) => e);
     verifier("relecture impossible après l'envoi : erreur « incertain »", incertain && incertain.code === "incertain" && /rechargez la page/.test(incertain.message), incertain && incertain.message);
+
+    // ---- 4 quater. réponses inattendues du forum (session expirée) ----
+    w.$.ajax = () => Promise.resolve("<html><body><form action='connexion.php'><input name='pseudo'></form></body></html>");
+    const lecture = await echoue(new FA().consulterSection("950")), lectureSujet = await echoue(new FA().consulterSujet("500"));
+    verifier("page de connexion au lieu du forum : la lecture échoue (pas une section ou un sujet vides)", /session expirée/.test(lecture || "") && /session expirée/.test(lectureSujet || ""), lecture);
+    // sujet lu sans aucun message : pas gardé en mémoire, relu la fois suivante
+    w.localStorage.clear(); w.sessionStorage.clear(); w.localStorage.setItem(F.CLE_SECTION, "950"); w.sessionStorage.setItem(F.CLE_VERIFIEE, "1");
+    appels = [];
+    const fcVide = new F({...faux, consulterSujet : (id) => { appels.push("T" + id); return Promise.resolve(docXml(xml("", "forum"))); }});
+    await fcVide.demandes(); await fcVide.demandes();
+    verifier("sujet lu sans message : relu à la lecture suivante, la demande ne disparaît pas pour de bon", appels.filter((a) => a === "T500").length === 2, appels.join());
+    // section retenue renommée depuis (« Archives ») : la demande n'y est pas publiée
+    const ecritsAilleurs = [];
+    w.localStorage.setItem(F.CLE_SECTION, "980"); w.sessionStorage.setItem(F.CLE_VERIFIEE, "1");
+    w.$.ajax = () => Promise.resolve(pageForum);
+    const fcRenomme = new F({...faux,
+        consulterSection : (id) => id === "980" ? Promise.resolve(docXml(xml(`<span class="forum980 ligne_paire">Archives</span><form id="form_cat"><table></table></form>`))) : faux.consulterSection(id),
+        creerSujet : (titre, message, id) => { ecritsAilleurs.push(id); return Promise.resolve(); }});
+    await echoue(fcRenomme.creerDemande(new D({nourriture : 1000})));
+    verifier("section retenue renommée : rien n'y est publié, la vraie section est cherchée", !ecritsAilleurs.includes("980") && ecritsAilleurs.every((id) => id === "950"), ecritsAilleurs.join());
+
     console.log(`${ok} OK, ${ko} KO`);
 })().catch((e) => { console.log("ERREUR", e); console.log(`${ok} OK, ${ko + 1} KO`); });

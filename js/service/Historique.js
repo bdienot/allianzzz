@@ -83,14 +83,31 @@ class Historique
         // pas l'historique entre la lecture et l'écriture
         const nouvelles = Texte.neutraliser(this._tabHistoTdc);
         await Donnees.avecVerrou(StockageHistorique._cle(), async () => {
-            this._tabHistoTdc = Historique.nettoyer({
-                ...(await this.chargerHistorique()),
-                ...nouvelles
-            });
+            this._tabHistoTdc = Historique.nettoyer(Historique.fusionner(await this.chargerHistorique(), nouvelles));
             await StockageHistorique.ecrire(this._tabHistoTdc);
         });
         this._chargement = Promise.resolve();
         this._rafraichirAffichage();
+    }
+
+    /**
+     * Fusionne les entrées relues de la messagerie dans l'historique enregistré : une entrée relue remplace l'ancienne,
+     * mais garde l'alliance qu'avait la cible à l'époque (la relecture ne connaît que son alliance actuelle, ou aucune
+     * si l'API ne répond pas).
+     *
+     * @static
+     * @param {Object} enregistre historique enregistré
+     * @param {Object} nouvelles entrées relues
+     * @return {Object} historique fusionné
+     */
+    static fusionner(enregistre, nouvelles)
+    {
+        const resultat = {...(enregistre || {})};
+        for (const [cle, entree] of Object.entries(nouvelles || {})) {
+            const ancienne = resultat[cle];
+            resultat[cle] = ancienne && ancienne.alliance && entree ? {...entree, alliance: ancienne.alliance} : entree;
+        }
+        return resultat;
     }
 
     /**

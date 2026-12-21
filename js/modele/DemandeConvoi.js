@@ -137,9 +137,10 @@ class DemandeConvoi
     * Demande relue des messages de son sujet (ForumConvois.lireSujet), dans l'ordre de leurs id.
     *
     * @param {Object} sujet {id, titre, ferme, messages : [{id, auteur, texte}]}
+    * @param {Number} maintenant ms : un convoi annoncé pour plus tard que maintenant + DUREE_MAX_CONVOI est ignoré
     * @return {DemandeConvoi|null} null si le premier message n'est pas une demande
     */
-    static depuisSujet(sujet)
+    static depuisSujet(sujet, maintenant = Date.now())
     {
         const messages = [...(sujet.messages || [])].sort((a, b) => Number(a.id) - Number(b.id)),
             entier = (v) => Math.max(0, parseInt(v) || 0),
@@ -156,8 +157,10 @@ class DemandeConvoi
             const {type, champs} = ligne, duDemandeur = message.auteur === demande.demandeur;
             if(type === "f" && duDemandeur)
                 demande.close = true;
-            // convoi d'un autre membre, avec une arrivée plausible (un convoi n'arrive pas avant 2020)
-            else if(type === "c" && !duDemandeur && champs.i && !demande.convois.some((c) => c.id === champs.i) && entier(champs.a) >= DemandeConvoi.ARRIVEE_MIN)
+            // convoi d'un autre membre, avec une arrivée plausible : pas avant 2020, et pas plus loin que la plus longue
+            // durée d'un convoi (une ligne écrite à la main avec une arrivée en 2100 bloquerait la demande « en route »)
+            else if(type === "c" && !duDemandeur && champs.i && !demande.convois.some((c) => c.id === champs.i)
+                && entier(champs.a) >= DemandeConvoi.ARRIVEE_MIN && entier(champs.a) * 1000 <= maintenant + DemandeConvoi.DUREE_MAX_CONVOI)
                 demande.convois.push({id : champs.i, expediteur : message.auteur, nourriture : entier(champs.n), materiaux : entier(champs.m), arrivee : entier(champs.a) * 1000});
             else if(type === "x")
                 demande.convois = demande.convois.filter((c) => !(c.id === champs.i && c.expediteur === message.auteur));
@@ -214,5 +217,7 @@ class DemandeConvoi
 DemandeConvoi.MARQUE = "ALZ1";
 // arrivée minimale d'un convoi (secondes depuis 1970 : 1er janvier 2020)
 DemandeConvoi.ARRIVEE_MIN = 1577836800;
+// durée maximale plausible d'un convoi (ms)
+DemandeConvoi.DUREE_MAX_CONVOI = 15 * 24 * 3600 * 1000;
 DemandeConvoi.OUVERTE = "[Ouverte]";
 DemandeConvoi.CLOSE = "[Close]";

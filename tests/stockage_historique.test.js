@@ -71,5 +71,16 @@ const env = (avecChrome, serveur = 'S1') => {
     const autres = ['js/service/ForumAlliance.js', 'js/donnees/constantes.js', 'js/service/AnalyseMessagerie.js', 'js/vue/VueHistorique.js', 'js/page/Fourmiliere.js', 'js/content.js'].filter((f) => /STOCKAGE\.HISTORIQUE\b(?!_)/.test(lire(f)));
     chk('aucun autre fichier ne lit l\'historique dans localStorage', autres.length === 0, json(autres));
 
+    console.log('--- 2. Fusion des entrées relues ---');
+    const ctxH = vm.createContext({console, Object, JSON});
+    vm.runInContext(lire('js/service/Historique.js') + '\n;this.Historique = Historique;', ctxH);
+    const enregistre = {a : {type : 'Attaque', cible : 'Bob', alliance : 'ANCIENNE', qte : 10}, b : {type : 'Chasse', qte : 5}};
+    const relues = {a : {type : 'Attaque', cible : 'Bob', alliance : 'ACTUELLE', qte : 12}, c : {type : 'Butin', cible : 'Zed', alliance : 'ZZ', qte : 1}};
+    const fus = ctxH.Historique.fusionner(enregistre, relues);
+    chk('entrée relue : données mises à jour, alliance de l\'époque gardée ; entrées non relues et nouvelles gardées',
+        fus.a.qte === 12 && fus.a.alliance === 'ANCIENNE' && fus.b.qte === 5 && fus.c.alliance === 'ZZ', json(fus));
+    const sansAlliance = ctxH.Historique.fusionner({a : {cible : 'Bob'}}, {a : {cible : 'Bob', alliance : 'NOUV'}});
+    chk('entrée enregistrée sans alliance : celle de la relecture est prise', sansAlliance.a.alliance === 'NOUV', json(sansAlliance));
+
     console.log(`\n${ok} OK, ${ko} KO`);
 })();

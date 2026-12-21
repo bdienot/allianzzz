@@ -211,7 +211,8 @@ class ForumConvois
                 lu = ForumConvois.lireSujet(ForumAlliance.contenuReponse(await this._client.consulterSujet(sujet.id)), sujet.id);
                 await new Promise((r) => setTimeout(r, ForumConvois.PAUSE));
             }
-            garde[sujet.id] = {signature, sujet : lu};
+            // un sujet lu sans aucun message (réponse inattendue) n'est pas gardé : il sera relu la prochaine fois
+            if(lu && lu.messages && lu.messages.length) garde[sujet.id] = {signature, sujet : lu};
             const demande = DemandeConvoi.depuisSujet(lu);
             if(demande && !demande.close) demandes.push(demande);
         }
@@ -244,14 +245,21 @@ class ForumConvois
     */
     async creerDemande(demande, options = {})
     {
-        const id = await this.section();
+        let id = await this.section();
         if(!id) throw new Error("Section des convois introuvable : un administrateur du forum doit ouvrir le forum avec Allianzzz.");
         const titre = DemandeConvoi.titre(monProfil.pseudo, demande.nourriture, demande.materiaux),
             moi = String(monProfil.pseudo).toLowerCase(), espaces = (t) => String(t).replace(/\s+/g, " ").trim(),
             miens = (liste) => (liste || []).filter((s) => s.titre === espaces(titre) && s.auteur.toLowerCase() === moi).length;
         // le sujet créé doit apparaître dans la section : on compte les sujets du joueur au même titre avant et après
         const erreur = (message, code) => Object.assign(new Error(message), {code});
-        const avant = miens(await this._liste(id));
+        // section retenue renommée ou supprimée depuis : elle est cherchée à nouveau, et rien n'est publié ailleurs
+        let liste = await this._liste(id);
+        if(!liste){
+            id = await this.section(true);
+            liste = id ? await this._liste(id) : null;
+            if(!liste) throw new Error("Section des convois introuvable sur le forum : la demande n'a pas été publiée.");
+        }
+        const avant = miens(liste);
         if(avant > 0 && !options.doublon) throw erreur("Une demande identique est déjà ouverte sur le forum.", "doublon");
         await this._client.creerSujet(titre, DemandeConvoi.messageDemande(demande), id);
         let apres;

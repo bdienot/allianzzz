@@ -252,7 +252,7 @@ class BoiteComptePlus
         this._ponte.forEach((ponte, i) => {
             let nombreU = ponte["nombre"], tempsU = TEMPS_UNITE[indiceNomUnite(ponte.unite)];
             if(i === 0) nombreU = Math.ceil((moment(ponte.exp).diff(moment()) / 1000) / (tempsU * Math.pow(0.9, monProfil.getTDP())));
-            table += `<tr><td class='o_gras o_right'>${(nombreU < 1000 ? nombreU : numeral(nombreU).format("0[.]00a"))}</td><td>${ponte.unite}</td><td>${BoiteComptePlus.retour(ponte.exp)}</td></tr>`;
+            table += `<tr><td class='o_gras o_right'>${(nombreU < 1000 ? nombreU : numeral(nombreU).format("0[.]00a"))}</td><td>${Texte.echapper(ponte.unite)}</td><td>${BoiteComptePlus.retour(ponte.exp)}</td></tr>`;
         });
         return this.majLigne("Unite", {actif : this._ponte.length > 0, libelle : this._ponte.length ? this._ponte[0].unite : "", debut : this._startPonte, fin : this._ponte.length ? this._ponte[0].exp : 0,
             rang : 0, titre : table + "</table>", vide : "<span class='o_red_light'>Aucune ponte</span>"});
@@ -331,8 +331,13 @@ class BoiteComptePlus
      */
     afficherMembresAlliance()
     {
-        const membres = Alliance.chargerMembres();
+        const membres = Alliance.membresActuels();
         const section = $("#o_membresAlliance");
+        // sans alliance : ni liste ni invitation à la mettre à jour
+        if (!Alliance.tagActuel()) {
+            section.empty();
+            return this;
+        }
 
         if (Object.keys(membres).length === 0) {
             section.html(`

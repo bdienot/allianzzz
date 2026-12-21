@@ -34,11 +34,28 @@ verifier("membre colonisé repéré, son état gardé ; les autres non colonisé
 verifier("lien d'attaque du jeu relevé ; aucun lien sans icône", colo.Dragonox.lienAttaque === "ennemie.php?Attaquer=4242&lieu=1" && colo.Libre.lienAttaque === "", JSON.stringify(colo));
 
 /* ---------- liste enregistrée sans lien d'attaque (version précédente) : relue sans attendre l'heure ---------- */
-w.eval("var STOCKAGE = {ALLIANCE : 'a'}; var cacheAlliance; var Donnees = {lireStockage : () => cacheAlliance, ecrireStockage(){}}; var appelsPage = 0;"
+w.eval("Jeu.alliance = 'GDD'; var STOCKAGE = {ALLIANCE : 'a'}; var cacheAlliance; var Donnees = {lireStockage : () => cacheAlliance, ecrireStockage(){}}; var appelsPage = 0;"
     + "$.post = function(){ appelsPage++; return {fail(){ return this; }}; };");
-const relue = (membres, source) => { w.eval("appelsPage = 0"); w.cacheAlliance = {membres, timestamp : new Date().toISOString(), source}; w.Alliance.recupererMembres(); return w.appelsPage === 1; };
+const relue = (membres, source, tag) => { w.eval("appelsPage = 0"); w.cacheAlliance = {membres, timestamp : new Date().toISOString(), source, tag}; w.Alliance.recupererMembres(); return w.appelsPage === 1; };
 verifier("cache récent sans lien d'attaque : relu ; avec liens, ou venu de l'API : gardé",
     relue({A : {attaque : true}}) && !relue({A : {attaque : true, lienAttaque : "ennemie.php?Attaquer=1&lieu=1"}}) && !relue({A : {attaque : false}}) && !relue({A : {attaque : true}}, "api"));
+
+/* ---------- alliance quittée ou changée, joueur sans alliance ---------- */
+const avecLien = {A : {attaque : true, lienAttaque : "ennemie.php?Attaquer=1&lieu=1"}};
+verifier("liste d'une autre alliance : relue ; de la même alliance : gardée", relue(avecLien, undefined, "XYZ") && !relue(avecLien, undefined, "GDD"));
+w.eval("Jeu.alliance = '';");
+verifier("joueur sans alliance : aucune requête, aucun membre affichable", !relue({A : {attaque : true}}) && Object.keys(w.Alliance.membresActuels()).length === 0);
+w.eval("Jeu.alliance = 'GDD';");
+w.cacheAlliance = {membres : {A : {}}, tag : "XYZ"};
+verifier("membres d'une autre alliance : non affichés", Object.keys(w.Alliance.membresActuels()).length === 0);
+w.cacheAlliance = {membres : {A : {}}};
+verifier("liste sans tag (version précédente) : gardée", Object.keys(w.Alliance.membresActuels()).length === 1);
+
+/* ---------- l'état n'est lu que dans les icônes : pseudo ou grade contenant « Actif », « Vacances »… ---------- */
+const etat = w.Alliance.analyserMembres(w.$(`<div><table id="tabMembresAlliance"><tr><th>Pseudo</th><th>Rang</th><th>Etat</th></tr>
+    <tr><td><a href="Membre.php?Pseudo=Actifou">Actifou</a></td><td>En Vacances bientôt</td><td><img src="/images/icone/3rondrouge.gif" title="Inactif depuis 10 jours"></td></tr>
+    <tr><td><a href="Membre.php?Pseudo=Autre">Autre</a></td><td>Membre</td><td><img src="/images/icone/vacances.gif" title="En vacances" alt="Vacances"></td></tr></table></div>`));
+verifier("pseudo « Actifou » et grade « En Vacances… » : pas pris pour des états", etat.Actifou && etat.Actifou.etat === "Inactif depuis 10 jours" && etat.Autre && etat.Autre.etat === "Vacances", JSON.stringify(etat));
 
 console.log(`\n${ok} OK, ${ko} KO`);
 process.exit(ko ? 1 : 0);

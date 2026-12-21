@@ -66,8 +66,8 @@ class Armee
         let unite9 = new RegExp("(\\bcom?\\b)|(Commandos?)|(\\bse\\b)|(Soldates? d')|(Soldates? d’)|(Top soldiers?)", "gi");
         let unite10 = new RegExp("(\\bnu?\\b)|(Nucleotrons?)|(\\bta\\b)|(\\btk\\b)|(Tanks?)", "gi");
         let unite11 = new RegExp("(\\btae\\b)|(\\btke\\b)|(Tanks? d')|(Tanks? d’)|(Top tanks?)", "gi");
-        let unite12 = new RegExp("(\\bche?\\b)|(Chevaliers?)|(\\btu\\b)|(Tueuses?)|(Killers?)", "gi");
-        let unite13 = new RegExp("(\\bpa?\\b)|(Paladins?)|(\\btue\\b)|(Tueuses? d'?)|(Tueuses? d’?)|(Top killers?)", "gi");
+        let unite12 = new RegExp("(\\bche?\\b)|(Chevaliers?)|(\\btu\\b)|(\\bt\\b)|(Tueuses?)|(Killers?)", "gi");
+        let unite13 = new RegExp("(\\bpa?\\b)|(Paladins?)|(\\btue\\b)|(\\bte\\b)|(Tueuses? d'?)|(Tueuses? d’?)|(Top killers?)", "gi");
         let unite = new Array (unite0, unite1, unite2, unite3, unite4, unite5, unite6, unite7, unite8, unite9, unite10, unite11, unite12, unite13);
         let interdit = new RegExp("(Vos raiders.*secondes?)|(Vos chasseuses.*secondes?)|(Vous allez attaquer.*secondes?)|(inflige.*\.)|(Arriv.*[0-9]{2}h[0-9]{2})|(\\(s\\))", "gi");
         let kilo = new RegExp("([0-9]+)k\\b|(kilos?)", "gi");

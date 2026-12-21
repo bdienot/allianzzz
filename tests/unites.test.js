@@ -28,6 +28,13 @@ const variantes = {
 };
 const fautes = Object.entries(variantes).filter(([libelle, attendu]) => w.indiceNomUnite(libelle) !== attendu).map(([l]) => `${l} → ${w.indiceNomUnite(l)}`);
 verifier("indiceNomUnite : accents, apostrophes, casse et pluriel ignorés", !fautes.length, fautes.join(" ; "));
+// abréviations des Tueuses : « T » et « TE », comme le jeu (page Armee.php) ; « tu » et « tue » toujours acceptés à la saisie
+verifier("abréviations des Tueuses comme le jeu : T et TE", w.NOM_RAC_UNITE[13] === "T" && w.NOM_RAC_UNITE[14] === "TE", w.NOM_RAC_UNITE.slice(13).join());
+const saisie = (texte) => { const a = new w.Armee(); a.parseArmee(texte); return a.unite; };
+const tueuses = saisie("1 000 T, 500 TE"), anciennes = saisie("10 tu 20 tue"), tera = saisie("2t JSN");
+verifier("saisie : « 1 000 T, 500 TE » et « 10 tu 20 tue » lus comme des Tueuses ; « 2t » reste 2 téra",
+    tueuses[12] === 1000 && tueuses[13] === 500 && anciennes[12] === 10 && anciennes[13] === 20 && tera[0] === 2e12,
+    JSON.stringify({tueuses, anciennes, tera}));
 verifier("indiceNomUnite : chaque nom de NOM_UNITE et NOM_UNITES retrouve son numéro", w.NOM_UNITE.every((n, i) => w.indiceNomUnite(n) === i && w.indiceNomUnite(w.NOM_UNITES[i]) === i));
 
 const armee = new w.Armee({unite : {"Jeune Soldate Naine" : 5, "Tank d’Élite" : 7, "Soldate d'Elite" : 3, "Inconnue" : 9}});

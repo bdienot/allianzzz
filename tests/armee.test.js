@@ -185,7 +185,8 @@ const CLE = "chrome:allianzzz_armee_S4";
     const P = contexte(lirePage("Armee.php.html"), "https://s4.fourmizzz.fr/Armee.php"), pw = P.w;
     P.charger(["js/page/Armee.js"]);
     pw.localStorage.setItem("allianzzz_troupesDehors", w.localStorage.getItem("allianzzz_troupesDehors"));
-    pw.$.ajax = ({url}) => Promise.resolve(page(url.split("/").pop() + ".html"));
+    const demandees = [];
+    pw.$.ajax = ({url}) => { demandees.push(url.split("/").pop()); return Promise.resolve(page(url.split("/").pop() + ".html")); };
     pw.TroupesDehors.surveiller();
     const pa = new pw.PageArmee({enregistrer(){}});
     pa.recupererArmees();
@@ -197,8 +198,14 @@ const CLE = "chrome:allianzzz_armee_S4";
     verifier("Armee.php : bloc des sorties sous le tableau", pw.$("#o_ar_bloc").length == 1 && /Chasses en cours \(3\)/.test(pw.$("#o_ar_bloc").text()) && /Troupes dehors/.test(pw.$("#o_ar_bloc").text()) && /sans l'extension/.test(pw.$("#o_ar_bloc").text()));
     verifier("Armee.php : les 14 unités reconnues, élites comprises (aucune ligne laissée vide)", table.find("tr[align=center]:lt(14) td.o_ar_ajout[colspan=3]").length == 0 && table.find("tr[align=center]:lt(14)").toArray().every((tr) => pw.TroupesDehors.indiceUnite(pw.$(tr).find(".pas_sur_telephone").text()) >= 0));
     verifier("Armee.php : cellules de titre élargies", table.find("td[colspan=10]").length == 0 && table.find("td[colspan=13]").length >= 1);
+    verifier("Armee.php : la page affichée n'est pas redemandée au jeu", !demandees.includes("Armee.php"), demandees.join());
     pa.afficherArmeeComplete(); await pause(60);
     verifier("Armee.php : réaffichage sans doublon", pw.$("#o_ar_bloc").length == 1 && table.find("tr[align=center]").first().children("td.o_ar_ajout").length == 3);
+    // « Actualiser » : garnison relue avec les sorties (une chasse rentrée passe de « En chasse » à la garnison)
+    pw.$.ajax = ({url}) => Promise.resolve(page(url.split("/").pop() + ".html").replace("122 826 676", "100 000 000"));
+    pw.$("#o_ar_actualiser").click(); await pause(80);
+    const l1b = pw.$(".simulateur:first").find("tr[align=center]").first().children("td");
+    verifier("Actualiser : total calculé avec la garnison relue", l1b.eq(-1).text().replace(/\D/g, "") == String(100000000 + 262000), l1b.eq(-1).text());
 
     /* ---------- 7. formulaires du jeu ---------- */
     const F = contexte(lirePage("AcquerirTerrain.php.html"), "https://s4.fourmizzz.fr/AcquerirTerrain.php"), fw = F.w;

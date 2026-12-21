@@ -32,14 +32,17 @@ class CommerceConvois
     /* ---- Fonctions pures --------------------------------------------- */
     /* ------------------------------------------------------------------ */
     /**
-    * Quantité saisie : « 400000 », « 400 000 », « 400k », « 2M », « 1,5M ».
+    * Quantité saisie : « 400000 », « 400 000 », « 400.000 », « 400k », « 2M », « 1,5M ».
     *
     * @return {Number} NaN si illisible
     */
     static lireQuantite(texte)
     {
-        const m = String(texte || "").replace(/\s/g, "").match(/^(\d+(?:[.,]\d+)?)([kKmM]?)$/);
-        if(!m) return String(texte || "").trim() ? NaN : 0;
+        const brut = String(texte || "").replace(/\s/g, "");
+        // « 400.000 » ou « 1,500,000 » sans suffixe : séparateurs de milliers (groupes d'exactement 3 chiffres)
+        if(/^\d{1,3}(?:([.,])\d{3})(?:\1\d{3})*$/.test(brut)) return parseInt(brut.replace(/[.,]/g, ""));
+        const m = brut.match(/^(\d+(?:[.,]\d+)?)([kKmM]?)$/);
+        if(!m) return brut ? NaN : 0;
         const mult = {k : 1e3, m : 1e6}[m[2].toLowerCase()] || 1;
         return Math.round(parseFloat(m[1].replace(",", ".")) * mult);
     }
@@ -122,10 +125,22 @@ class CommerceConvois
     /**
     * Résumé pour le rappel : demandes des autres qui attendent encore des ressources, et demandes du joueur.
     */
+    /**
+    * Le joueur est-il membre de l'alliance d'après la liste des membres enregistrée ? Vrai si la liste est inconnue :
+    * seule une demande d'un ancien membre (qui a quitté l'alliance) n'est plus proposée à la livraison.
+    */
+    static estMembre(pseudo)
+    {
+        const membres = typeof Alliance !== "undefined" ? Object.keys(Alliance.membresActuels() || {}) : [];
+        if(!membres.length) return true;
+        const cherche = String(pseudo).toLowerCase();
+        return membres.some((p) => p.toLowerCase() === cherche);
+    }
     static resume(demandes, maintenant = Date.now())
     {
         const moi = String(monProfil.pseudo).toLowerCase(), miennes = demandes.filter((d) => d.demandeur.toLowerCase() === moi);
-        const autres = demandes.filter((d) => d.demandeur.toLowerCase() !== moi && (d.bilan(maintenant).reste.n > 0 || d.bilan(maintenant).reste.m > 0));
+        const autres = demandes.filter((d) => d.demandeur.toLowerCase() !== moi && CommerceConvois.estMembre(d.demandeur)
+            && (d.bilan(maintenant).reste.n > 0 || d.bilan(maintenant).reste.m > 0));
         return {date : maintenant, autres : autres.length, miennes : miennes.length};
     }
     /* ------------------------------------------------------------------ */
@@ -157,7 +172,7 @@ class CommerceConvois
             demandes = await this._forum.demandes();
         }catch(erreur){
             console.warn("Allianzzz : demandes de convois illisibles", erreur);
-            $("#o_convoisEtat").text("Les demandes de convois n'ont pas pu être lues sur le forum (erreur réseau).");
+            $("#o_convoisEtat").text("Les demandes de convois n'ont pas pu être lues sur le forum (erreur réseau ou session expirée : rechargez la page).");
             return this;
         }
         if(demandes === null){
@@ -180,10 +195,10 @@ class CommerceConvois
             echeance = (d) => d.echeance ? `<span class="${d.estEnRetard(maintenant) ? "o_red" : ""}">${moment(d.echeance, "YYYY-MM-DD").format("DD/MM/YYYY")}</span>` : "-";
         let html = `<table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Demandeur</th><th>Reste à envoyer</th><th>En route</th><th>Échéance</th><th></th></tr></thead><tbody>`;
         html += autres.map((d, i) => {
-            const {reste, route} = d.bilan(maintenant), rien = !reste.n && !reste.m;
+            const {reste, route} = d.bilan(maintenant), rien = !reste.n && !reste.m, membre = CommerceConvois.estMembre(d.demandeur);
             return `<tr class="${i % 2 ? "ligne_paire" : ""}"><td title="${Texte.echapper(d.commentaire)}">${Texte.echapper(d.demandeur)}${d.commentaire ? " *" : ""}</td>
                 <td>${q(reste.n, reste.m)}</td><td>${q(route.n, route.m)}</td><td>${echeance(d)}</td>
-                <td>${rien ? "" : `<button class="o_livrer" data-sujet="${Texte.echapper(d.sujet)}">Livrer</button>`}</td></tr>`;
+                <td>${rien ? "" : membre ? `<button class="o_livrer" data-sujet="${Texte.echapper(d.sujet)}">Livrer</button>` : `<span class="o_red_light">N'est plus dans l'alliance</span>`}</td></tr>`;
         }).join("") || `<tr><td colspan=5>Aucune demande ouverte.</td></tr>`;
         html += `</tbody></table><h3 class="o_marginT15">Mes demandes</h3><table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Demandé</th><th>Livré</th><th>En route</th><th>Reste</th><th>Échéance</th><th></th></tr></thead><tbody>`;
         html += miennes.map((d, i) => {
@@ -302,7 +317,7 @@ class CommerceConvois
     */
     livrer(demande)
     {
-        if(!demande) return this;
+        if(!demande || !CommerceConvois.estMembre(demande.demandeur)) return this;
         if(this._horsCommerce){
             Donnees.ecrireStockage(CommerceConvois.CLE_LIVRER, {sujet : demande.sujet, date : Date.now()});
             Jeu.naviguer("commerce.php");

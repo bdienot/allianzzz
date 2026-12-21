@@ -47,9 +47,35 @@ const icA=(l)=>w.$('<div>'+B.iconeAttaquable({lienAttaque:l})+'</div>');
 chk('membres : icône « Attaquable » ouvre l\'attaque du membre', icA('ennemie.php?Attaquer=4242&lieu=1').find('.o_membreAttaquer').attr('data-o-href')==='ennemie.php?Attaquer=4242&lieu=1' && icA('ennemie.php?Attaquer=4242&lieu=1').find('img[src*="icone_degat_attaque"]').length===1);
 chk('membres : sans lien sûr, icône « Attaquable » non cliquable', [undefined,'','javascript:x','ennemie.php?Attaquer=1&lieu=1\' onclick=\'x'].every((l)=>!icA(l).find('[data-o-href]').length && icA(l).find('img').length===1));
 // titre de la liste des membres : « Alliance » suivi du tag lu dans l'entête du jeu (#tag_alliance)
-w.eval("var Alliance = {chargerMembres : () => ({Bob : {etat : 'Actif', terrain : 1000}})}; var monProfil = {pseudo : 'Moi'};");
+w.eval("var Alliance = {membresActuels : () => ({Bob : {etat : 'Actif', terrain : 1000}}), tagActuel : () => String(Jeu.alliance || '').trim()}; var monProfil = {pseudo : 'Moi'};");
 const titreMembres=(tag)=>{w.document.body.innerHTML=(tag===null?'':'<span id="tag_alliance">'+tag+'</span>')+'<div id="o_membresAlliance"></div>';
     B.prototype.afficherMembresAlliance.call({afficherRappelConvois(){return this;}}); return w.$('.o_membresTitre').text();};
-chk('membres : titre « Alliance GDD », simplement « Alliance » sans tag, tag échappé',
-    titreMembres('GDD')==='Alliance GDD' && titreMembres(null)==='Alliance' && titreMembres('&lt;b&gt;')==='Alliance <b>' && !w.$('.o_membresTitre b').length);
+chk('membres : titre « Alliance GDD », tag échappé ; sans alliance, ni liste ni invitation à la mettre à jour',
+    titreMembres('GDD')==='Alliance GDD' && titreMembres('&lt;b&gt;')==='Alliance <b>' && !w.$('.o_membresTitre b').length
+    && titreMembres(null)==='' && w.$('#o_membresAlliance').html()==='');
+// infobulle de la ponte : le nom d'unité (lu sur la page, puis enregistré) est échappé
+w.eval("var TEMPS_UNITE = [1, 1]; var indiceNomUnite = () => 1; monProfil.getTDP = () => 0;");
+let titrePonte = null;
+B.prototype.majPonte.call({_ponte : [{unite : '<img src=x onerror=alert(1)>', nombre : 5, exp : m().add(1, 'h')}], _startPonte : m(),
+    majLigne(suffixe, o){ titrePonte = o.titre; return this; }});
+chk('ponte : nom d\'unité échappé dans l\'infobulle', titrePonte && !titrePonte.includes('<img') && titrePonte.includes('&lt;img'));
+
+/* ---------- pages Reine, construction, laboratoire : la page du jeu fait foi ---------- */
+w.eval(['js/page/Construction.js','js/page/Reine.js'].map((f)=>fs.readFileSync(R+'/'+f,'utf8')).join('\n')+';window.PageConstruction=PageConstruction;window.PageReine=PageReine;');
+const enregistres=[], boiteFaux={enregistrer(type,liste){enregistres.push([type,liste.length]);return this;}};
+w.document.body.innerHTML='<form method="post" action="Reine.php"></form>';
+w.eval('Jeu.comptePlus=false;');
+new w.PageReine(boiteFaux).plus();
+chk('Reine : plus aucune ponte (dernière annulée) : liste vide enregistrée', enregistres.some(([t,n])=>t==='ponte' && n===0));
+enregistres.length=0; w.document.body.innerHTML='<p>Page de connexion</p>'; new w.PageReine(boiteFaux).plus();
+chk('Reine : page sans formulaire de ponte (session expirée) : rien d\'enregistré', !enregistres.length);
+// construction : l'évolution relue sur la page remplace une autre évolution retenue (annulée depuis un autre appareil)
+w.document.body.innerHTML='<div id="boiteComptePlus"></div><div id="centre"><strong>- Champignonnière 12 se termine dans <span>(7200, 1)</span></strong></div>';
+const boiteC={construction:'Entrepôt 5',expConstruction:m().add(5,'h'),startConstruction:m().subtract(1,'h'),sauvegarder(){this.sauve=true;return this;},majConstruction(){return this;}};
+w.PageConstruction.suivreEvolution(boiteC,'Construction','#centre > strong','se termine','Annuler');
+chk('construction : une autre évolution sur la page remplace celle retenue', boiteC.sauve && boiteC.construction.startsWith('Champignonnière') && Math.abs(m(boiteC.expConstruction).diff(m(),'s')-7200)<5);
+boiteC.sauve=false;
+w.PageConstruction.suivreEvolution(boiteC,'Construction','#centre > strong','se termine','Annuler');
+chk('construction : même évolution, même échéance : rien n\'est réécrit', !boiteC.sauve);
+
 console.log(`\n${ok} OK, ${ko} KO`);

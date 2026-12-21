@@ -17,13 +17,21 @@ class Alliance
     static recupererMembres(forcer = false)
     {
         const defer = $.Deferred();
+        // joueur sans alliance : rien à lire (aucune requête à chaque page vue)
+        const tag = Alliance.tagActuel();
+        if (!tag) {
+            defer.resolve({});
+            return defer.promise();
+        }
         // pas plus d'une mise à jour par heure (appelé à chaque chargement de page)
         if (!forcer) {
             try {
                 const cache = Donnees.lireStockage(STOCKAGE.ALLIANCE, {});
                 // liste lue sur la page avant que le lien d'attaque soit relevé : relue sans attendre l'heure
                 const sansLiens = cache.source !== "api" && Object.values(cache.membres || {}).some((m) => m && m.attaque && m.lienAttaque === undefined);
-                if (cache.membres && cache.timestamp && !sansLiens && Date.now() - new Date(cache.timestamp).getTime() < 3600 * 1000) {
+                // liste d'une autre alliance (le joueur en a changé) : relue
+                const autreAlliance = cache.tag !== undefined && cache.tag !== tag;
+                if (cache.membres && cache.timestamp && !sansLiens && !autreAlliance && Date.now() - new Date(cache.timestamp).getTime() < 3600 * 1000) {
                     defer.resolve(cache.membres);
                     return defer.promise();
                 }
@@ -34,6 +42,25 @@ class Alliance
             Alliance.recupererMembresApi().then((membres) => defer.resolve(membres), () => defer.reject(erreur));
         });
         return defer.promise();
+    }
+
+    /**
+     * Tag de l'alliance du joueur, lu dans l'entête du jeu ("" sans alliance).
+     */
+    static tagActuel()
+    {
+        return String(Jeu.alliance || "").trim();
+    }
+
+    /**
+     * Membres enregistrés, s'ils sont ceux de l'alliance actuelle du joueur ({} sans alliance ou après en avoir changé).
+     */
+    static membresActuels()
+    {
+        const tag = Alliance.tagActuel();
+        if (!tag) return {};
+        const data = Donnees.lireStockage(STOCKAGE.ALLIANCE, {});
+        return data.tag !== undefined && data.tag !== tag ? {} : (data.membres || {});
     }
 
     /**
@@ -73,7 +100,7 @@ class Alliance
             }
             membres[joueur.pseudo] = membre;
         }
-        Donnees.ecrireStockage(STOCKAGE.ALLIANCE, {membres: membres, timestamp: new Date().toISOString(), source: "api"});
+        Donnees.ecrireStockage(STOCKAGE.ALLIANCE, {membres: membres, timestamp: new Date().toISOString(), source: "api", tag: Alliance.tagActuel()});
         return membres;
     }
 
@@ -101,7 +128,8 @@ class Alliance
                 // Sauvegarder dans localStorage
                 Donnees.ecrireStockage(STOCKAGE.ALLIANCE, {
                     membres: membres,
-                    timestamp: new Date().toISOString()
+                    timestamp: new Date().toISOString(),
+                    tag: Alliance.tagActuel()
                 });
 
                 defer.resolve(membres);
@@ -150,18 +178,21 @@ class Alliance
             $('td', $(row)).each(function(index, item) {
                 const cont = $(item).html();
                 const text = $(item).text();
+                // l'état et « Colonisé » sont des icônes du jeu : seuls leurs title/alt sont lus, jamais le texte des
+                // cellules (un pseudo « Actifou » ou un grade « En Vacances bientôt » ne sont pas des états)
+                const titres = $(item).find("img").map((i, img) => (img.getAttribute("title") || "") + " " + (img.getAttribute("alt") || "")).get().join(" ");
 
                 // l'icône « Colonisé » peut partager la cellule de l'état : les deux sont lus
-                if (cont.match(/Colonisé/)) arrayItem.colo = true;
-                if (cont.match(/Actif/)) {
+                if (titres.match(/Colonisé/)) arrayItem.colo = true;
+                if (titres.match(/Actif/)) {
                     arrayItem.etat = "Actif";
-                } else if (cont.match(/Inactif depuis 3 jours/)) {
+                } else if (titres.match(/Inactif depuis 3 jours/)) {
                     arrayItem.etat = "Inactif depuis 3 jours";
-                } else if (cont.match(/Inactif depuis 10 jours/)) {
+                } else if (titres.match(/Inactif depuis 10 jours/)) {
                     arrayItem.etat = "Inactif depuis 10 jours";
-                } else if (cont.match(/Vacances/)) {
+                } else if (titres.match(/Vacances/)) {
                     arrayItem.etat = "Vacances";
-                } else if (cont.match(/Bannie/)) {
+                } else if (titres.match(/Bannie/)) {
                     arrayItem.etat = "Bannie";
                 } else {
                     arrayItem[headers[index]] = cont;

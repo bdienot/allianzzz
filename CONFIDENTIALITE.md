@@ -1,6 +1,6 @@
 # Politique de confidentialité d'Allianzzz
 
-Dernière mise à jour : 20 décembre 2026
+Dernière mise à jour : 21 décembre 2026
 
 Allianzzz est une extension Chrome pour le jeu Fourmizzz. Cette page décrit les données qu'elle utilise et ce qu'elle
 en fait.
@@ -27,17 +27,33 @@ Elle observe aussi les requêtes d'envoi de chasses et d'attaques vers `Acquerir
 
 ## Données conservées
 
-Les données sont conservées dans votre navigateur (stockage de l'extension et stockage local du site du jeu) :
-historique du terrain de chasse, historique de l'armée, troupes en sortie, membres de l'alliance, préférences.
+Les données sont conservées dans votre navigateur, à deux endroits :
+
+- le stockage de l'extension : historique du terrain de chasse, historique de l'armée, envois de troupes des
+  dernières heures ;
+- le stockage du site du jeu (`*.fourmizzz.fr`) : troupes en sortie, membres de l'alliance, préférences, demandes de
+  convois déjà lues et une copie des exports publics de l'API du jeu.
+
 Elles ne quittent pas votre ordinateur, sauf si vous les exportez vous-même dans un fichier depuis les Préférences.
 
-Pour les effacer, désinstallez l'extension : Chrome supprime alors toutes ses données.
+Pour les effacer entièrement :
+
+1. désinstallez l'extension : Chrome supprime alors le stockage de l'extension ;
+2. effacez les données du site fourmizzz.fr : dans Chrome, Paramètres → Confidentialité et sécurité → Paramètres des
+   sites → Afficher les autorisations et les données stockées sur les sites, puis supprimez `fourmizzz.fr`.
+   Attention : cela vous déconnecte aussi du jeu.
 
 ## Données envoyées
 
-L'extension n'envoie des données qu'aux serveurs du jeu, et seulement à votre demande : par exemple quand vous
-publiez ou clôturez une demande de convoi sur le forum de votre alliance. Ces messages sont visibles par les membres
-de votre alliance, comme tout message du forum.
+L'extension n'envoie des données qu'aux serveurs du jeu :
+
+- quand vous publiez ou clôturez une demande de convoi, ou quand vous livrez un convoi demandé : un message est écrit
+  sur le forum de votre alliance ;
+- une seule fois, automatiquement : si vous êtes administrateur du forum de votre alliance et qu'il n'a pas encore de
+  section « Convois Allianzzz », l'extension la crée quand vous ouvrez le forum.
+
+Ces messages sont visibles par les membres de votre alliance, comme tout message du forum. Les autres requêtes de
+l'extension au jeu ne font que lire des pages (armée, ressources, membres, messagerie, forum).
 
 Aucune donnée n'est vendue, transmise ou partagée avec qui que ce soit d'autre, ni utilisée à d'autres fins que les
 fonctions de l'extension.

@@ -44,7 +44,8 @@ class PageReine
                 temps = Temps.timeToInt($(".tableau_leger:eq(0) tr:eq(" + i + ") td:eq(3)").text());
             listePonte.push({"unite" : unite.substr(0,1).toUpperCase() + unite.substr(1), "nombre" : nombre, "exp" : moment().add(temps, 's')});
         }
-        if(listePonte.length) this._boiteComptePlus.enregistrer("ponte", listePonte);
+        // liste vide enregistrée aussi (dernière ponte terminée ou annulée), si la page est bien celle de la reine (formulaire de ponte)
+        if(listePonte.length || $("form[action='Reine.php']").length) this._boiteComptePlus.enregistrer("ponte", listePonte);
         return this;
     }
 }

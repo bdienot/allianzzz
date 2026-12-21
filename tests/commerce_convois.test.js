@@ -33,6 +33,16 @@ const {CommerceConvois : CC, PageCommerce : P, DemandeConvoi : D} = w;
 const attendre = () => new Promise((r) => setTimeout(r, 0));
 
 // ---- 1. Fonctions pures ----
+verifier("séparateurs de milliers : « 400.000 », « 1,500,000 », « 1.500 » ; décimales avec suffixe gardées",
+    CC.lireQuantite("400.000") === 400000 && CC.lireQuantite("1,500,000") === 1500000 && CC.lireQuantite("1.500") === 1500 && CC.lireQuantite("1.5k") === 1500 && CC.lireQuantite("1,5M") === 1500000 && isNaN(CC.lireQuantite("1.500.00")));
+// ancien membre de l'alliance : sa demande n'est plus proposée à la livraison (liste des membres inconnue : tout le monde l'est)
+w.Alliance = {membresActuels : () => ({Bob : {}, Moi : {}})};
+const demandeParti = new D({sujet : "1", demandeur : "Parti", nourriture : 1000}), demandeBob = new D({sujet : "2", demandeur : "bob", nourriture : 1000});
+verifier("ancien membre : ni « Livrer » ni rappel ; membre actuel (casse ignorée) : oui", !CC.estMembre("Parti") && CC.estMembre("bob")
+    && CC.resume([demandeParti, demandeBob]).autres === 1);
+w.Alliance = {membresActuels : () => ({})};
+verifier("liste des membres inconnue : toutes les demandes restent livrables", CC.estMembre("Parti"));
+delete w.Alliance;
 verifier("quantités saisies", CC.lireQuantite("400 000") === 400000 && CC.lireQuantite("400k") === 400000 && CC.lireQuantite("2M") === 2000000 && CC.lireQuantite("1,5M") === 1500000 && CC.lireQuantite("") === 0 && isNaN(CC.lireQuantite("beaucoup")));
 verifier("à livrer : le reste si tout est disponible", JSON.stringify(CC.aLivrer({n : 1000, m : 500}, {nourriture : 1e9, materiaux : 1e9, transport : 1e9})) === '{"n":1000,"m":500}');
 verifier("à livrer : borné par le transport, pommes d'abord", JSON.stringify(CC.aLivrer({n : 1000, m : 500}, {nourriture : 1e9, materiaux : 1e9, transport : 1200})) === '{"n":1000,"m":200}');

@@ -71,9 +71,26 @@ class ForumAlliance
     }
 
     /**
-     * Vérifie la réponse du forum à une écriture : une réponse xajax (XML <xjx>) sans alerte ni refus d'accès.
-     * Une page de connexion (session expirée), une page d'erreur ou une alerte du forum lèvent une erreur : rien
-     * n'a été enregistré. Une réponse correcte ne prouve pas l'enregistrement : ForumConvois relit le forum.
+     * Vérifie la réponse du forum à une lecture : une réponse xajax (XML <xjx>). Une page de connexion (session
+     * expirée) ou une page d'erreur lèvent une erreur, au lieu d'être lues comme une section ou un sujet vides.
+     *
+     * @static
+     * @method verifierLecture
+     * @param {Document|String} data - Réponse xajax
+     * @return {Document|String} la réponse
+     */
+    static verifierLecture(data)
+    {
+        const doc = typeof data === "string" ? new DOMParser().parseFromString(data, "text/xml") : data,
+            racine = doc && doc.documentElement;
+        if (!racine || racine.nodeName !== "xjx" || doc.getElementsByTagName("parsererror").length) {
+            throw new Error("Le forum n'a pas répondu comme prévu (session expirée ?).");
+        }
+        return data;
+    }
+
+    /**
+     * Vérifie la réponse du forum à une écriture : réponse xajax, sans alerte ni refus d'accès.
      *
      * @static
      * @method verifierEcriture
@@ -176,7 +193,7 @@ class ForumAlliance
      */
     consulterSection(id)
     {
-        return this._xajax("callGetForum", id);
+        return Promise.resolve(this._xajax("callGetForum", id)).then(ForumAlliance.verifierLecture);
     }
 
     /**
@@ -217,7 +234,7 @@ class ForumAlliance
      */
     consulterSujet(id)
     {
-        return this._xajax("callGetTopic", id);
+        return Promise.resolve(this._xajax("callGetTopic", id)).then(ForumAlliance.verifierLecture);
     }
 
     /**

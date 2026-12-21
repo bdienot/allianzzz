@@ -45,11 +45,17 @@ class PageConstruction
         const nom = type.toLowerCase(), exp = "exp" + type, start = "start" + type;
         // Sauvegarde de l'évolution en cours
         const ligne = $(selecteur).text(), fin = ligne.indexOf(finNom), evolution = fin > 2 ? ligne.substring(2, fin - 1) : "";
-        if(evolution && (!boite[nom] || moment().diff(moment(boite[exp]), 's') > 0) && !Jeu.comptePlus && $("#boiteComptePlus").length){
-            boite[nom] = evolution.substr(0,1).toUpperCase() + evolution.substr(1);
-            boite[exp] = moment().add(Temps.secondesRestantes(ligne), 's');
-            boite[start] = moment();
-            boite.sauvegarder()["maj" + type]();
+        if(evolution && $("#boiteComptePlus").length){
+            const libelle = evolution.substr(0,1).toUpperCase() + evolution.substr(1), fin = moment().add(Temps.secondesRestantes(ligne), 's'),
+                memeEvolution = boite[nom] === libelle;
+            // la page fait foi : une évolution différente (l'ancienne annulée ailleurs) ou une autre échéance remplace
+            // celle retenue, qui sinon ajouterait à son échéance un niveau faux au profil
+            if(!memeEvolution || !boite[exp] || Math.abs(moment(boite[exp]).diff(fin, 's')) > PageConstruction.ECART_ECHEANCE){
+                boite[nom] = libelle;
+                boite[exp] = fin;
+                if(!memeEvolution || !boite[start]) boite[start] = moment();
+                boite.sauvegarder()["maj" + type]();
+            }
         }
         // Suppression de l'évolution en cours si on annule
         $(`a:contains('${lienAnnuler}')`).click(() => {
@@ -60,3 +66,5 @@ class PageConstruction
         });
     }
 }
+// écart toléré (s) entre l'échéance retenue et celle relue sur la page (secondes arrondies par le jeu)
+PageConstruction.ECART_ECHEANCE = 60;

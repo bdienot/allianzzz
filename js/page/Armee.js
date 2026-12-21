@@ -47,7 +47,8 @@ class PageArmee
         if(typeof TroupesDehors === "undefined" || typeof VueArmee === "undefined") return this;
         TroupesDehors.compter(forcer).then((compte) => {
             const table = $(".simulateur:first"), nombre = (n) => n ? numeral(n).format() : "",
-                garnison = [this._armeeTdc, this._armeeDome, this._armeeLoge].map((a) => a.unite);
+                // garnison de la dernière lecture (relue par « Actualiser ») ; celle du tableau affiché sinon
+                garnison = compte.lieux || [this._armeeTdc, this._armeeDome, this._armeeLoge].map((a) => a.unite);
             $(".o_ar_ajout").remove();
             // trois colonnes de plus dans le tableau du jeu
             table.find("td[colspan=10]").attr("colspan", 13);

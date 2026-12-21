@@ -69,6 +69,10 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
 
 ### Vos données et le jeu ###
 - **Rien ne quitte votre navigateur**, sauf les demandes de convois, écrites sur le forum de votre alliance.
+- **Section des convois créée automatiquement** : si vous êtes administrateur du forum de l'alliance et qu'il n'a
+  pas encore de section « Convois Allianzzz », elle est créée (une seule fois) quand vous ouvrez le forum.
+- **Effacer vos données** : désinstaller l'extension efface son propre stockage ; le reste (membres, sorties,
+  préférences, copie de l'API) est rangé dans le stockage du site fourmizzz.fr et s'efface avec les données du site.
 - **Données publiques** : les profils et les alliances viennent de l'[API officielle de Fourmizzz](https://www.fourmizzz.fr/developer.php),
   avec une copie locale téléchargée une fois par publication.
 - **Aucune action de jeu automatique** : « Livrer » remplit le formulaire de convoi du jeu, et le convoi ne part

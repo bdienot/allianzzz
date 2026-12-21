@@ -122,15 +122,23 @@ class TroupesDehors
     * @param {Number} lancee moment (ms) de l'envoi
     * @return {Boolean} enregistré (false : composition vide, ou envoi déjà connu)
     */
-    static enregistrer(type, unite, infos = {}, lancee = Date.now())
+    static enregistrer(type, unite, infos = {}, lancee = Date.now(), source = "page")
     {
         if(!Array.isArray(unite) || !unite.some((nb) => nb > 0)) return false;
-        const liste = TroupesDehors.charger(), envoi = {type, id : null, unite : unite.map((nb) => parseInt(nb) || 0), lancee, retour : null, vu : null, ...TroupesDehors._infos(infos)};
-        // le même envoi vu deux fois (formulaire de la page et service d'arrière-plan) n'est gardé qu'une fois
+        const liste = TroupesDehors.charger(), envoi = {type, id : null, unite : unite.map((nb) => parseInt(nb) || 0), lancee, retour : null, vu : null, source, ...TroupesDehors._infos(infos)};
+        // le même envoi vu deux fois (formulaire de la page ET service d'arrière-plan) n'est gardé qu'une fois : un envoi
+        // n'est apparié qu'à un seul envoi identique venu de l'AUTRE source. Plusieurs envois identiques d'une même source
+        // (un outil qui lance 3 chasses pareilles) sont bien plusieurs sorties.
         const identique = (t) => t.type === type && Array.isArray(t.unite) && t.unite.join() === envoi.unite.join()
+            && !t.apparie && t.source !== source
             && Math.abs((t.lancee || 0) - lancee) < DELAI_DOUBLON_TROUPES * 1000
             && String(t.cible || "").toLowerCase() === String(envoi.cible || "").toLowerCase() && (t.terrain || 0) === (envoi.terrain || 0);
-        if(liste.some(identique)) return false;
+        const double = liste.find(identique);
+        if(double){
+            double.apparie = true;
+            TroupesDehors.sauvegarder(liste);
+            return false;
+        }
         liste.push(envoi);
         TroupesDehors.sauvegarder(liste);
         try{ sessionStorage.removeItem(CLE_PAGES_TROUPES); }catch(e){}
@@ -156,7 +164,7 @@ class TroupesDehors
                 dernier = Math.max(dernier, e.lancee);
                 const unite = TroupesDehors.uniteChamps((champ) => e.unites ? e.unites[champ] : undefined),
                     infos = e.type === "chasse" ? {terrain : numeral(e.terrain).value()} : {cible : e.cible, lieu : e.lieu};
-                if(TroupesDehors.enregistrer(e.type, unite, infos, e.lancee)) n++;
+                if(TroupesDehors.enregistrer(e.type, unite, infos, e.lancee, "fond")) n++;
             });
         try{ localStorage.setItem(CLE_ENVOIS_REPRIS, String(dernier)); }catch(e){}
         return n;
@@ -416,7 +424,7 @@ class TroupesDehors
         m[1].split(/,|\bet\b/).forEach((morceau) => {
             const p = morceau.trim().match(/^(\d[\d\s\u00a0\u202f.]*?)\s*([^\d\s].*)$/);
             if(!p) return;
-            const libelle = p[2].trim(), rac = NOM_RAC_UNITE.indexOf(libelle), indice = (rac > 0 ? rac : indiceNomUnite(libelle)) - 1;
+            const libelle = p[2].trim(), rac = NOM_RAC_UNITE.indexOf({Tu : "T", TuE : "TE"}[libelle] || libelle), indice = (rac > 0 ? rac : indiceNomUnite(libelle)) - 1;
             if(indice >= 0) unite[indice] += parseInt(p[1].replace(/\D/g, "")) || 0;
         });
         return unite.some((nb) => nb > 0) ? unite : null;
@@ -516,8 +524,11 @@ class TroupesDehors
                     delete cache[cle];
                 }
             };
-        await lire("armee", "/Armee.php", (page, t) => ({...TroupesDehors.garnisons(page), attaques : TroupesDehors.extraireAttaques(page, t)}));
-        await lire("ressources", "/Ressources.php", (page, t) => ({chasses : TroupesDehors.extraireChasses(page, t)}));
+        // une page sans ses repères (connexion après une session expirée, maintenance, erreur) n'est pas lue : prise pour
+        // une page vide, elle archiverait toutes les sorties comme annulées et écrirait une armée à zéro
+        const verifier = (page, repere) => { if(!page.find(repere).length) throw new Error("page du jeu illisible"); return page; };
+        await lire("armee", "/Armee.php", (page, t) => (verifier(page, TroupesDehors.REPERE_ARMEE), {...TroupesDehors.garnisons(page), attaques : TroupesDehors.extraireAttaques(page, t)}));
+        await lire("ressources", "/Ressources.php", (page, t) => (verifier(page, TroupesDehors.REPERE_RESSOURCES), {chasses : TroupesDehors.extraireChasses(page, t)}));
         TroupesDehors.memoriserPages(cache);
         return cache;
     }
@@ -544,6 +555,8 @@ class TroupesDehors
     static async compter(forcer = false)
     {
         await TroupesDehors.reprendreEnvois();
+        // la page affichée (Armee.php, Ressources.php) est lue sur place : elle n'est pas redemandée au jeu
+        if(!forcer) TroupesDehors.synchroniserPage();
         const pages = await TroupesDehors.lirePages(forcer);
         if(pages.armee) TroupesDehors.synchroniserAttaques(pages.armee.attaques, pages.armee.t);
         if(pages.ressources) TroupesDehors.synchroniserChasses(pages.ressources.chasses, pages.ressources.t);
@@ -586,14 +599,14 @@ class TroupesDehors
         const t = Date.now();
         let cache = null;
         try{ cache = JSON.parse(sessionStorage.getItem(CLE_PAGES_TROUPES)) || {}; }catch(e){ cache = {}; }
-        if(location.pathname === "/Armee.php" && $(".simulateur tr[align='center']").length){
+        if(location.pathname === "/Armee.php" && $(TroupesDehors.REPERE_ARMEE).length){
             const attaques = TroupesDehors.extraireAttaques($(document), t);
             TroupesDehors.synchroniserAttaques(attaques, t);
             cache.armee = {t, ...TroupesDehors.garnisons($(document)), attaques};
             TroupesDehors.memoriserPages(cache);
         }
         // AcquerirTerrain.php liste les mêmes chasses que Ressources.php, y compris dans sa réponse à un envoi
-        if((location.pathname === "/Ressources.php" && $("#boite_tdc").length) || (location.pathname === "/AcquerirTerrain.php" && $("#formulaireChoixArmee").length)){
+        if((location.pathname === "/Ressources.php" && $(TroupesDehors.REPERE_RESSOURCES).length) || (location.pathname === "/AcquerirTerrain.php" && $("#formulaireChoixArmee").length)){
             const chasses = TroupesDehors.extraireChasses($(document), t);
             TroupesDehors.synchroniserChasses(chasses, t);
             cache.ressources = {t, chasses};
@@ -636,3 +649,6 @@ class TroupesDehors
         });
     }
 }
+/** Repères qui prouvent qu'une réponse est bien la page Armée ou la page Ressources du jeu. */
+TroupesDehors.REPERE_ARMEE = "table.simulateur";
+TroupesDehors.REPERE_RESSOURCES = "#boite_tdc";

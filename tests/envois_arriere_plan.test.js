@@ -86,6 +86,29 @@ verifier("s5 : l'attaque reprise est liée à sa ligne (cible « Alice(GDD) » :
     && a.find((x) => x.id === 77).unite[0] === 1590 && a.find((x) => x.id === 77).unite[1] === 305 && a.find((x) => x.id === 77).lieu === 1, JSON.stringify(a));
 verifier("formulaire de la page inchangé : uniteFormulaire lit toujours les champs", JSON.stringify(P4.TD.uniteFormulaire(P4.w.$(`<form><input name="unite1" value="1 000"><input name="unite13" value="7"></form>`))) === JSON.stringify([1000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0]));
 
+/* ---------- 3. plusieurs chasses identiques lancées par un outil : autant de sorties ---------- */
+const T1 = Date.now();
+const trois = [0, 1, 2].map((i) => ({type : "chasse", hote : "s4.fourmizzz.fr", lancee : T1 + i, terrain : "25000", unites : {1 : "12000"}}));
+const P4b = page("https://s4.fourmizzz.fr/Ressources.php");
+P4b.w.localStorage.setItem("chrome:allianzzz_envois", JSON.stringify(trois));
+await P4b.TD.reprendreEnvois();
+verifier("3 chasses identiques relevées par le service : 3 sorties", P4b.TD.charger().length === 3, JSON.stringify(P4b.TD.charger()));
+const unite = P4b.TD.charger()[0].unite;
+P4b.TD.enregistrerChasse(unite, 25000);
+P4b.TD.enregistrerChasse(unite, 25000);
+verifier("2 de ces chasses vues aussi par le formulaire : toujours 3 sorties", P4b.TD.charger().length === 3, JSON.stringify(P4b.TD.charger()));
+P4b.TD.enregistrerChasse(unite, 25000);
+P4b.TD.enregistrerChasse(unite, 25000);
+verifier("une 4e chasse identique lancée depuis la page : 4 sorties", P4b.TD.charger().length === 4, JSON.stringify(P4b.TD.charger().length));
+
+/* ---------- 4. page du jeu illisible (session expirée) : rien n'est lu ni effacé ---------- */
+const P4c = page("https://s4.fourmizzz.fr/Reine.php");
+P4c.TD.sauvegarder([{type : "chasse", id : 5, unite : unite, lancee : Date.now() - 6e5, retour : Date.now() + 3.6e6, vu : Date.now() - 6e5, terrain : 25000}]);
+P4c.w.$.ajax = async () => "<html><body><form action='connexion.php'><input name='pseudo'></form></body></html>";
+const compte = await P4c.TD.compter(true);
+verifier("page de connexion à la place d'Armee.php et de Ressources.php : sortie gardée, armée non lue", P4c.TD.charger().some((t) => t.id === 5)
+    && compte && compte.garnison === null, JSON.stringify({registre : P4c.TD.charger(), garnison : compte && compte.garnison}));
+
 console.log(`\n${ok} OK, ${ko} KO`);
 process.exit(ko ? 1 : 0);
 })();
