@@ -46,6 +46,11 @@ const ext = (w, cle) => JSON.parse(w.localStorage.getItem("chrome:" + cle));
         {journal : [sortie(1), sortie(2), {type : "attaque", rapport : 77, pertes : 1}], photos : {"2026-12-01" : {t : 1}}});
     verifier("armée : sorties et rapports déjà connus non doublés, photo du jour existante gardée",
         f1.valeur.journal.length === 5 && f1.valeur.journal[1].terrain === undefined && f1.valeur.photos["2026-12-01"].t === 1 && f1.valeur.photos["2026-12-02"].t === 2 && f1.ajouts === 3, JSON.stringify(f1));
+    // même chasse connue ici par son rapport seul (relu après une réinstallation), là par sa sortie complète
+    const f2 = w2.Donnees.fusionner("armee_S4", {journal : [sortie(9, {rapport : "message_2631274", pertes : [85]})]},
+        {journal : [{type : "chasse", id : null, lancee : null, rapport : "message_2631274", pertes : [85], unite : [85]}]});
+    verifier("fusion : sortie importée reconnue par son numéro de rapport, pas de doublon, départ et id repris",
+        f2.valeur.journal.length === 1 && f2.ajouts === 0 && f2.valeur.journal[0].id === 9 && f2.valeur.journal[0].lancee === 109, JSON.stringify(f2.valeur.journal));
     verifier("fusion : valeurs absentes ou mal formées tolérées", w2.Donnees.fusionner("armee_S4", null, undefined).valeur.journal.length === 0 && w2.Donnees.fusionner("historique_S4", "x", [1]).ajouts === 0);
 
     /* ---- export ---- */

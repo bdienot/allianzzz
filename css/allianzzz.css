@@ -66,14 +66,7 @@
     100% {box-shadow : none;}
 }
 
-/* formulaires (champ à étiquette flottante) */
-.o_group
-{
-    position:relative;
-    width : 250px;
-    margin-top:30px;
-    margin-left:10px;
-}
+/* boutons */
 .o_button
 {
     cursor : pointer;
@@ -85,87 +78,6 @@
 .o_button:hover
 {
     box-shadow: inset 0px 0px 10px 0px #aba;
-}
-.o_input
-{
-    background-color:inherit;
-    font-size:15px;
-    padding:10px 10px 10px 5px;
-    display:block;
-    width:250px;
-    border:none;
-    border-bottom:1px solid #757575;
-    -moz-appearance: none;
-    -webkit-appearance: none;
-    text-indent: 1px;
-    text-overflow: '';
-}
-.o_input:focus
-{
-    outline:none;
-}
-.o_checkbox
-{
-    float:right;
-}
-.o_inputColor
-{
-    position : absolute;
-    right:5px;
-    top:10px;
-}
-.o_label
-{
-    font-size:15px;
-    font-weight:normal;
-    position:absolute;
-    pointer-events:none;
-    left:5px;
-    top:10px;
-    transition:0.2s ease all;
-}
-.o_input:focus ~ .o_label, .o_input:valid ~ .o_label
-{
-    top:-20px;
-    font-size:12px;
-}
-.o_inputBar
-{
-    position:relative;
-    display:block;
-    width:250px;
-}
-.o_inputBar:before, .o_inputBar:after
-{
-    content:'';
-    height:2px;
-    width:0;
-    bottom:1px;
-    position:absolute;
-    background:#5264AE;
-    transition:0.2s ease all;
-}
-.o_inputBar:before
-{
-    left:50%;
-}
-.o_inputBar:after
-{
-    right:50%;
-}
-.o_input:focus ~ .o_inputBar:before, .o_input:focus ~ .o_inputBar:after
-{
-    width:50%;
-}
-.o_inputHighlight
-{
-    position:absolute;
-    height:60%;
-    width:100px;
-    top:25%;
-    left:0;
-    pointer-events:none;
-    opacity:0.5;
 }
 
 /* titre des cadres (synthèse de la fourmilière, historique TDC) */
@@ -346,8 +258,8 @@
 .o_boiteConvoisContenu, #o_boiteArmeeContenu, #o_boiteTdcContenu {max-height:70vh;overflow-y:auto;padding:5px;}
 
 /* préférences */
-.o_prefNote {font-size:0.85em;font-style:italic;margin:2px 0 8px;}
-.o_prefPied {margin-top:12px;text-align:center;font-size:0.9em;}
+.o_prefNote {font-size:0.88em;margin:4px 0 6px;opacity:0.9;}
+.o_prefPied {margin:8px 0 0;text-align:center;font-size:0.8em;opacity:0.7;}
 
 /* titre des boîtes */
 .o_titre
@@ -426,12 +338,108 @@
 .o_close b:nth-child(4) {right:-2px;border-right-color:var(--o-couleur1);}
 
 /* couleurs du thème : textes (onglets : section 5) */
-.o_content p, .o_content .o_label, .o_content label, .o_content table,
+.o_content p, .o_content label, .o_content table,
 .o_content a, .o_content a:link, .o_content a:visited {color:var(--o-texte);}
 
 /* Préférences */
-#o_boiteParametre {min-width:40%;}
-#o_tabsParametre2, #o_tabsParametre3 {max-height: 50vh;overflow-y:auto;}
+/* taille fixe, quel que soit l'onglet affiché : largeur posée, panneaux de même hauteur (défilement au besoin) */
+#o_boiteParametre {width:min(600px, 92vw); min-width:0;}
+#o_tabsParametre2, #o_tabsParametre3, #o_tabsParametre4 {height:min(62vh, 470px); box-sizing:border-box; overflow-y:auto; scrollbar-gutter:stable;}
+#o_boiteParametre .o_ongletPanneau {padding:12px 10px;}
+#o_boiteParametre .o_ongletsNav {font-size:13px;}
+.o_prefSection
+{
+    border:1px solid var(--o-couleur3, #bd8d46);
+    border-radius:6px;
+    background:color-mix(in srgb, var(--o-couleur2, #c9ad63) 30%, transparent);
+    padding:6px 12px 8px;
+    margin:0 0 12px;
+    text-align:left;
+}
+.o_prefSection:last-child {margin-bottom:0;}
+.o_prefSection h4
+{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    margin:0 0 4px;
+    padding-bottom:4px;
+    border-bottom:1px solid color-mix(in srgb, var(--o-couleur3, #bd8d46) 60%, transparent);
+    font-size:1.05em;
+    color:var(--o-titre, #787423);
+}
+.o_prefLigne
+{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    min-height:34px;
+    padding:3px 0;
+}
+.o_prefLigne + .o_prefLigne {border-top:1px dashed color-mix(in srgb, var(--o-couleur3, #bd8d46) 45%, transparent);}
+.o_content .o_prefLibelle {flex:1 1 auto; font-size:1em; color:var(--o-texte); cursor:default;}
+.o_content label.o_prefLibelle {cursor:pointer;}
+.o_prefLibelle small {display:block; font-size:0.85em; opacity:0.75;}
+.o_prefChamp {flex:0 0 auto; display:flex; align-items:center; gap:6px;}
+.o_prefSelect, .o_prefTexte
+{
+    font:inherit;
+    font-size:0.95em;
+    color:var(--o-texte, #000000);
+    background:color-mix(in srgb, #ffffff 55%, transparent);
+    border:1px solid var(--o-couleur3, #bd8d46);
+    border-radius:4px;
+    padding:4px 6px;
+}
+.o_prefSelect {width:auto; min-width:160px; max-width:280px; cursor:pointer;}
+.o_prefTexte {width:72px; font-family:monospace;}
+.o_prefSelect:focus, .o_prefTexte:focus {outline:2px solid color-mix(in srgb, var(--o-titre, #787423) 60%, transparent); outline-offset:1px;}
+.o_prefCouleur
+{
+    width:34px;
+    height:26px;
+    padding:0;
+    border:1px solid var(--o-couleur3, #bd8d46);
+    border-radius:4px;
+    background:none;
+    cursor:pointer;
+}
+.o_prefCouleur::-webkit-color-swatch-wrapper {padding:2px;}
+.o_prefCouleur::-webkit-color-swatch {border:none; border-radius:2px;}
+.o_prefCouleur::-moz-color-swatch {border:none; border-radius:2px;}
+/* case à cocher en interrupteur */
+.o_prefInterrupteur {position:relative; display:inline-block; width:38px; height:20px;}
+.o_prefInterrupteur input {position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; z-index:1;}
+.o_prefInterrupteur span
+{
+    position:absolute;
+    inset:0;
+    border-radius:10px;
+    background:color-mix(in srgb, var(--o-texte, #000000) 25%, transparent);
+    transition:background 0.2s;
+}
+.o_prefInterrupteur span::after
+{
+    content:"";
+    position:absolute;
+    top:2px;
+    left:2px;
+    width:16px;
+    height:16px;
+    border-radius:50%;
+    background:#ffffff;
+    box-shadow:0 1px 2px rgba(0, 0, 0, 0.35);
+    transition:transform 0.2s;
+}
+.o_prefInterrupteur input:checked + span {background:var(--o-titre, #787423);}
+.o_prefInterrupteur input:checked + span::after {transform:translateX(18px);}
+.o_prefInterrupteur input:focus-visible + span {outline:2px solid var(--o-titre, #787423); outline-offset:2px;}
+.o_prefSection .o_button {font-size:0.95em; padding:4px 14px;}
+.o_prefBoutonTitre {font-weight:normal;}
+.o_prefOk::before {content:"✔ "; color:#2a7a2a; font-style:normal;}
+.o_prefAttente::before {content:"⏳ "; font-style:normal;}
 
 
 

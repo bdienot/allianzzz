@@ -90,25 +90,32 @@ class Parametre
         Donnees.ecrireStockage(STOCKAGE.PARAMETRE, monProfil.parametre);
         return this;
     }
+    /**
+    * Ligne du réglage dans la boîte Préférences : libellé à gauche, réglage à droite.
+    * Les id (`id`, et `idPicker` pour une couleur) sont ceux qu'utilise ajouterEvent.
+    *
+    * @return {String} HTML
+    */
     getForm()
     {
-        let html = `<div class="o_group">`;
+        let champ = "";
         switch(this._type){
             case "color" :
-                html += `<input id="${this._id}" class="o_input" type="text" value="${Texte.echapper(this._valeur)}" required/><input id="${this._id}Picker" class="o_inputColor" type="color" value="${Texte.echapper(this._valeur)}"/>`;
+                champ = `<input id="${this._id}Picker" class="o_prefCouleur" type="color" value="${Texte.echapper(this._valeur)}" title="Choisir la couleur"/>`
+                    + `<input id="${this._id}" class="o_prefTexte" type="text" maxlength="7" spellcheck="false" value="${Texte.echapper(this._valeur)}" title="Code de la couleur (#rrggbb)"/>`;
                 break;
             case "checkbox" :
-                return `<div class="o_group o_left"><label for="${this._id}">${this._libelle}</label><input id="${this._id}" class="o_checkbox" type="checkbox" ${this._valeur ? "checked" : ""}/></div>`;
+                champ = `<span class="o_prefInterrupteur"><input id="${this._id}" type="checkbox" ${this._valeur ? "checked" : ""}/><span aria-hidden="true"></span></span>`;
+                break;
             case "select" :
-                html += `<select id="${this._id}" class="o_input" required>`;
-                this._valeurPossible.forEach((item, index, array) => {html += `<option value="${index}" ${String(index) === String(this._valeur) ? "selected" : ""}>${item}</option>`;});
-                html += `</select>`;
+                champ = `<select id="${this._id}" class="o_prefSelect">`
+                    + this._valeurPossible.map((item, index) => `<option value="${index}" ${String(index) === String(this._valeur) ? "selected" : ""}>${Texte.echapper(item)}</option>`).join("")
+                    + `</select>`;
                 break;
             default :
                 break;
         }
-        html += `<span class="o_inputHighlight"></span><span class="o_inputBar"></span><label class='o_label'>${this._libelle}</label></div>`;
-        return html;
+        return `<div class="o_prefLigne"><label class="o_prefLibelle" for="${this._id}">${Texte.echapper(this._libelle)}</label><div class="o_prefChamp">${champ}</div></div>`;
     }
     ajouterEvent()
     {

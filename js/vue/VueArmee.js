@@ -196,12 +196,14 @@ class VueArmee
         const lignes = journal.filter((s) => !type || s.type === type).sort((a, b) => b.retour - a.retour);
         if(!lignes.length) return "<p class='o_ar_vide'>Aucune sortie terminée pour l'instant : le journal se remplit au retour des chasses et des attaques, et avec les rapports de la messagerie.</p>";
         const duree = (s) => s.lancee ? Temps.intToTime(Math.max(0, Math.round((s.retour - s.lancee) / 1000))) : "";
+        // dates courtes (JJ/MM/AA) ; seules les colonnes Sortie et Composition passent à la ligne : le tableau tient dans son cadre
+        const date = (instant) => moment(instant).format("DD/MM/YY HH[h]mm");
         return `<table class="o_ar_sorties o_ar_journal" cellspacing="0">
             <tr class="o_gras"><td class="o_left">Sortie</td><td class="o_left">Départ</td><td class="o_left">Fin</td><td class="o_right">Durée</td><td class="o_left">Composition</td><td class="o_left">Pertes</td></tr>
             ${lignes.slice(0, limite).map((s) => `<tr>
                 <td class="o_left">${VueArmee.libelleSortie(s)}${s.fin === "annulee" ? " <small class='o_ar_annulee'>annulée</small>" : ""}</td>
-                <td class="o_left">${s.lancee ? moment(s.lancee).format("D MMM YYYY HH[h]mm") : ""}</td>
-                <td class="o_left">${moment(s.retour).format("D MMM YYYY HH[h]mm")}</td>
+                <td class="o_left">${s.lancee ? date(s.lancee) : ""}</td>
+                <td class="o_left">${date(s.retour)}</td>
                 <td class="o_right">${duree(s)}</td>
                 <td class="o_left">${VueArmee.composition(s.unite)}</td>
                 <td class="o_left">${s.fin === "annulee" ? "" : VueArmee.pertes(s)}</td>
@@ -224,12 +226,13 @@ class VueArmee
                 return {t : p.t, tout : VueArmee.armee(VueArmee.somme([p.terrain, p.dome, p.loge, dehors])), dehors : VueArmee.armee(dehors)};
             }),
             serie = (name, yAxis, valeur, visible = true) => ({name, yAxis, visible, data : points.map((p) => [p.t, valeur(p)])});
+        // nombres d'unités à gauche, puissance de toute l'armée (bonus du bouclier et des armes compris) à droite
         return [
-            serie("Unités", 0, (p) => p.tout.getSommeUnite()),
-            serie("Unités dehors", 0, (p) => p.dehors.getSommeUnite()),
-            serie("Vie", 1, (p) => p.tout.getTotalVie(bouclier), false),
-            serie("Attaque", 1, (p) => p.tout.getTotalAtt(armes)),
-            serie("Défense", 1, (p) => p.tout.getTotalDef(armes), false)
+            serie("Unités (total)", 0, (p) => p.tout.getSommeUnite()),
+            serie("Unités en sortie", 0, (p) => p.dehors.getSommeUnite()),
+            serie("Vie de l'armée", 1, (p) => p.tout.getTotalVie(bouclier)),
+            serie("Attaque de l'armée", 1, (p) => p.tout.getTotalAtt(armes)),
+            serie("Défense de l'armée", 1, (p) => p.tout.getTotalDef(armes))
         ];
     }
     /**
@@ -243,13 +246,17 @@ class VueArmee
             conteneur.html("<p class='o_ar_vide'>L'évolution apparaîtra ici : une photo de l'armée est gardée chaque jour où cette page ou la page Armée est ouverte.</p>");
             return;
         }
+        // une seule photo : un point par courbe, la ligne viendra avec la photo du lendemain
+        if(series[0].data.length < 2)
+            conteneur.before(`<p class="o_ar_note o_ar_unePhoto">Une seule photo de l'armée pour l'instant (une par jour) : les courbes apparaîtront à partir de demain.</p>`);
+        conteneur.prevAll(".o_ar_unePhoto").slice(series[0].data.length < 2 ? 1 : 0).remove();
         Graphique.tracer(id, {
             hauteur : 380,
             couleurTexte : typeof VueHistorique !== "undefined" ? VueHistorique.couleurTexte() : "#000000",
             x : {},
             axes : [
-                {titre : "Unités", min : 0, format : (valeur) => numeral(valeur).format("0[.]0a")},
-                {titre : "Vie, attaque, défense", min : 0, droite : true, format : (valeur) => numeral(valeur).format("0[.]0a")}
+                {titre : "Nombre d'unités", min : 0, format : (valeur) => numeral(valeur).format("0[.]0a")},
+                {titre : "Vie, attaque, défense de l'armée", min : 0, droite : true, format : (valeur) => numeral(valeur).format("0[.]0a")}
             ],
             series : series.map((serie) => ({nom : serie.name, axe : serie.yAxis, masquee : serie.visible === false, points : serie.data})),
             infobulle : {

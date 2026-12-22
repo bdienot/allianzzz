@@ -55,6 +55,8 @@ sujet, et chaque événement (convoi envoyé, annulé, demande close) un message
 - **Création de la section** : automatique, par l'extension du premier administrateur du forum qui ouvre le forum.
 - **Page Commerce** : demandes de l'alliance (reste à envoyer, en route, échéance) avec un bouton « Livrer » qui
   remplit le formulaire du jeu selon les stocks et les ouvrières disponibles ; mes demandes, nouvelle demande, clôture.
+  Une nouvelle demande est préremplie avec la place restante dans les entrepôts (capacité moins stock), ou au choix
+  leur capacité totale, ou rien (Préférences → Alliance).
 - **Convois comptés** une fois acceptés par le jeu ; un convoi annulé dans le jeu est retiré de la demande.
 - **Demande entièrement livrée** signalée au demandeur, qui la clôt après avoir vérifié ce qu'il a reçu : la
   confirmation liste les convois annoncés sur le forum et leurs expéditeurs (n'importe quel membre peut écrire sur le
@@ -68,7 +70,7 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
   demandes ouvertes.
 - **Armée** : armée complète (terrain, dôme, loge, chasses, attaques) et sorties en cours.
 - **Historique TDC** : terrain actuel, variation sur 24 heures, 7 et 30 jours, derniers événements.
-- **Préférences** : alliance (section des convois), apparence (position et affichage du bandeau, couleurs, effet
+- **Préférences** : alliance (section des convois, préremplissage des demandes), apparence (position et affichage du bandeau, couleurs, effet
   d'ouverture des fenêtres), export et import des données.
 
 ### Pages du jeu ###

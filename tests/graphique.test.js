@@ -61,9 +61,22 @@ verifier("seul Graphique.js appelle Chart.js", ["js/vue/VueArmee.js", "js/vue/Vu
         e.x.min === t(0) && e.x.max === t(39) && e.x.ticks.length >= 5 && e.x.ticks.length <= 12 && e.x.ticks.every((x) => /^\d\d\/\d\d$/.test(x)) && e.x.ticks[0] === "02/11", JSON.stringify(e.x));
     verifier("armée : série masquée au départ, couleurs par défaut distinctes, points au format {x, y}",
         g.data.datasets[1].hidden === true && g.data.datasets[0].hidden === false && g.data.datasets[0].borderColor !== g.data.datasets[1].borderColor && g.data.datasets[0].data[3].y === 1150);
+    const etiquettes = g.options.plugins.legend.labels.generateLabels(g);
+    verifier("armée : courbe masquée estompée dans la légende, pas barrée",
+        etiquettes.length === 2 && etiquettes.every((e) => e.hidden === false) && /^rgba\(.*0\.3\)$/.test(etiquettes[1].fillStyle) && etiquettes[0].fillStyle === g.data.datasets[0].backgroundColor, JSON.stringify(etiquettes.map((e) => [e.text, e.hidden, e.fillStyle])));
     const b = infobulle(g, 0, 3);
     verifier("armée : infobulle (jour en français, nombre)", b.titre === "mercredi 4 nov. 2026" && /^Unités : 1\s150$/.test(b.ligne), JSON.stringify(b));
     verifier("graduations : pas entier de jours, minuit local", Graphique.graduationsJours(t(0), t(39)).every((x, i, l) => new Date(x).getHours() === 0 && (!i || Math.round((x - l[i - 1]) / jour) === 4)), Graphique.graduationsJours(t(0), t(39)).map((x) => new Date(x).toISOString()).join());
+}
+
+/* ---- une seule photo (premier jour, ou après une réinstallation) : un point visible au milieu de l'axe ---- */
+{
+    const t0 = new Date(2026, 11, 22, 14, 0).getTime();
+    const g1 = Graphique.tracer("armee", {hauteur : 380, axes : [{min : 0}, {min : 0, droite : true}],
+        series : [{nom : "Unités (total)", axe : 0, points : [[t0, 6656]]}, {nom : "Vie de l'armée", axe : 1, points : [[t0, 90000]]}]});
+    const e1 = g1 && echelles(g1);
+    verifier("une seule photo : axe des dates élargi autour du point (début < point < fin), axe des unités jusqu'au point",
+        !!g1 && e1.x.min < t0 && e1.x.max > t0 && e1.y0.max >= 6656 && g1.getDatasetMeta(0).data.length === 1 && g1.getDatasetMeta(0).data[0].x > 0, JSON.stringify(e1));
 }
 
 /* ---- historique TDC : courbe et nuages de points, très long historique ---- */

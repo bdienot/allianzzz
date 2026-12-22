@@ -15,14 +15,21 @@ class BoiteParametre extends Boite
 {
     constructor()
     {
-        super("o_boiteParametre", "Préférences", `<div id='o_tabsParametre'><ul><li><a href='#o_tabsParametre2'>Alliance</a></li><li><a href='#o_tabsParametre3'>Apparence</a></li></ul><div id='o_tabsParametre2'></div><div id='o_tabsParametre3'></div></div>
-            <p class="o_prefPied" title="Historique TDC et historique de l'armée de tous les serveurs, préférences de ce serveur. L'import ajoute ce qui manque et ne remplace rien.">Mes données :
-                <button type="button" id="o_prefExporter" class="o_button">Exporter</button> <button type="button" id="o_prefImporter" class="o_button">Importer…</button>
-                <input type="file" id="o_prefFichier" accept=".json,application/json" hidden/></p>
+        super("o_boiteParametre", "Préférences", `<div id='o_tabsParametre'><ul><li><a href='#o_tabsParametre2'>Alliance</a></li><li><a href='#o_tabsParametre3'>Apparence</a></li><li><a href='#o_tabsParametre4'>Mes données</a></li></ul>
+                <div id='o_tabsParametre2'></div><div id='o_tabsParametre3'></div>
+                <div id='o_tabsParametre4'>
+                    <section class="o_prefSection"><h4>Sauvegarde</h4>
+                        <p class="o_prefNote">Historique TDC et historique de l'armée de tous les serveurs, préférences de ce serveur.
+                        Pour garder vos données en changeant d'ordinateur ou de navigateur, ou après une réinstallation.</p>
+                        <div class="o_prefLigne"><span class="o_prefLibelle">Enregistrer dans un fichier</span><div class="o_prefChamp"><button type="button" id="o_prefExporter" class="o_button">Exporter</button></div></div>
+                        <div class="o_prefLigne"><span class="o_prefLibelle">Reprendre un fichier exporté<small>ajoute ce qui manque, ne remplace rien</small></span><div class="o_prefChamp"><button type="button" id="o_prefImporter" class="o_button">Importer…</button></div></div>
+                        <input type="file" id="o_prefFichier" accept=".json,application/json" hidden/>
+                    </section>
+                </div></div>
             <p class="o_prefPied">Allianzzz v${Texte.echapper(VERSION)}</p>`);
         this._paramCouleurs = ["couleurTitre", "couleur1", "couleur2", "couleur3", "couleurTexte"];
         this._paramStyle = [...this._paramCouleurs, "dockPosition", "dockVisible", "boiteShow", "boiteHide"];
-        this._paramUtilitaire = ["rappelConvois"];
+        this._paramUtilitaire = ["rappelConvois", "preremplirConvoi"];
     }
     /**
     * Affiche la boite.
@@ -110,13 +117,10 @@ class BoiteParametre extends Boite
     {
         const champ = BoiteParametre.champ;
         $("#o_tabsParametre3").append(`<form>
-            <p class='o_left o_reduce o_gras'>Couleurs des boîtes</p>
-            ${this._paramCouleurs.map(champ).join("")}
-            <p class='o_left'><button type="button" id="o_prefCouleursDefaut" class="o_button">Couleurs par défaut</button></p>
-            <p class='o_left o_reduce o_gras'>Bandeau d'icônes</p>
-            ${champ("dockPosition")}${champ("dockVisible")}
-            <p class='o_left o_reduce o_gras'>Animations des boîtes</p>
-            ${champ("boiteShow")}${champ("boiteHide")}
+            <section class="o_prefSection"><h4>Couleurs des fenêtres <button type="button" id="o_prefCouleursDefaut" class="o_button o_prefBoutonTitre">Couleurs par défaut</button></h4>
+                ${this._paramCouleurs.map(champ).join("")}</section>
+            <section class="o_prefSection"><h4>Bandeau d'icônes</h4>${champ("dockPosition")}${champ("dockVisible")}</section>
+            <section class="o_prefSection"><h4>Animations</h4>${champ("boiteShow")}${champ("boiteHide")}</section>
         </form>`);
         return this;
     }
@@ -124,10 +128,11 @@ class BoiteParametre extends Boite
     {
         const champ = BoiteParametre.champ;
         $("#o_tabsParametre2").append(`<form>
-            <p class='o_left o_reduce o_gras'>Demandes de convois</p>
-            <p class='o_left o_prefNote' id="o_prefConvoisEtat"></p>
-            <p class='o_left'><button type="button" id="o_prefChercherConvois" class="o_button">Rechercher la section sur le forum</button></p>
-            ${champ("rappelConvois")}
+            <section class="o_prefSection"><h4>Section du forum</h4>
+                <p class="o_prefNote" id="o_prefConvoisEtat"></p>
+                <div class="o_prefLigne"><span class="o_prefLibelle">Relire la liste des sections du forum</span><div class="o_prefChamp"><button type="button" id="o_prefChercherConvois" class="o_button">Rechercher</button></div></div>
+            </section>
+            <section class="o_prefSection"><h4>Demandes de convois</h4>${champ("rappelConvois")}${champ("preremplirConvoi")}</section>
         </form>`);
         return this;
     }
@@ -137,7 +142,8 @@ class BoiteParametre extends Boite
     etatConvois()
     {
         if(typeof ForumConvois === "undefined") return this;
-        $("#o_prefConvoisEtat").text(localStorage.getItem(ForumConvois.CLE_SECTION)
+        const trouvee = !!localStorage.getItem(ForumConvois.CLE_SECTION);
+        $("#o_prefConvoisEtat").toggleClass("o_prefOk", trouvee).toggleClass("o_prefAttente", !trouvee).text(trouvee
             ? `Section « ${ForumConvois.NOM_SECTION} » trouvée sur le forum de l'alliance.`
             : `Section « ${ForumConvois.NOM_SECTION} » pas encore trouvée : elle est créée quand un administrateur du forum ouvre le forum avec Allianzzz.`);
         return this;

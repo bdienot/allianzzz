@@ -218,12 +218,44 @@ class CommerceConvois
         $("#o_convoisListes").html(html);
         $("#o_convoisListes .o_livrer").click((e) => this.livrer(this._trouver($(e.currentTarget).attr("data-sujet"))));
         $("#o_convoisListes .o_clore").click((e) => this.clore(this._trouver($(e.currentTarget).attr("data-sujet")), $(e.currentTarget)));
-        $("#o_nouvelleDemande").click(() => $("#o_formDemande").toggle());
+        $("#o_nouvelleDemande").click(() => {
+            const formulaire = $("#o_formDemande");
+            // à l'ouverture, champs vides seulement : une saisie en cours n'est pas écrasée
+            if(!formulaire.is(":visible")){
+                const quantites = CommerceConvois.quantitesPreremplies();
+                if(quantites){
+                    if(!$("#o_demandeN").val()) $("#o_demandeN").val(quantites.n ? numeral(quantites.n).format("0,0") : "");
+                    if(!$("#o_demandeM").val()) $("#o_demandeM").val(quantites.m ? numeral(quantites.m).format("0,0") : "");
+                }
+            }
+            formulaire.toggle();
+        });
         $("#o_formDemande").on("submit", (e) => {
             e.preventDefault();
             this.publier();
         });
         return this;
+    }
+    /**
+    * Quantités proposées dans une nouvelle demande, selon la préférence « Préremplir une nouvelle demande avec » :
+    * capacité totale des entrepôts (0), place restante = capacité - stock (1, par défaut), rien (2).
+    * La capacité vient du niveau des entrepôts (formule du jeu) ; un niveau inconnu laisse le champ vide.
+    *
+    * @return {Object|null} {n, m} (0 : champ laissé vide), null pour ne rien préremplir
+    */
+    static quantitesPreremplies()
+    {
+        const parametre = typeof monProfil !== "undefined" && monProfil && monProfil.parametre ? monProfil.parametre["preremplirConvoi"] : null,
+            choix = parametre ? Number(parametre.valeur) : 1;
+        if(choix !== 0 && choix !== 1) return null;
+        const niveaux = (typeof monProfil !== "undefined" && monProfil && monProfil.niveauConstruction) || [],
+            quantite = (construction, stock) => {
+                const niveau = parseInt(niveaux[construction]);
+                if(!Number.isInteger(niveau) || niveau < 0) return 0;
+                const capacite = Couts.capaciteEntrepot(niveau);
+                return choix === 0 ? capacite : Math.max(0, capacite - (Number(stock) || 0));
+            };
+        return {n : quantite(CONSTR.ENTREPOT_NOURRITURE, Jeu.nourriture), m : quantite(CONSTR.ENTREPOT_MATERIAUX, Jeu.materiaux)};
     }
     _trouver(sujet)
     {

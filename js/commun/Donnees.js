@@ -118,13 +118,28 @@ class Donnees
             const valeur = {...valides, ...existant};
             return {valeur, ajouts : Object.keys(valeur).length - Object.keys(existant).length};
         }
+        // une sortie est reconnue par son id de sortie OU par le numéro de son rapport (numéro unique du message dans le
+        // jeu) : la même chasse peut être connue d'un côté par son rapport seul (relu après une réinstallation) et de
+        // l'autre par sa sortie complète (départ, id), sans quoi elle apparaissait deux fois
         const journal = Array.isArray(existant.journal) ? [...existant.journal] : [],
-            signature = (e) => e && e.id ? "s" + e.type + "/" + e.id : e && e.rapport ? "r" + e.rapport : JSON.stringify(e),
-            connues = new Set(journal.map(signature)), avant = journal.length;
+            cles = (e) => [e && e.id ? "s" + e.type + "/" + e.id : null, e && e.rapport ? "r" + e.rapport : null].filter(Boolean),
+            index = new Map(), avant = journal.length;
+        const indexer = (e) => (cles(e).length ? cles(e) : [JSON.stringify(e)]).forEach((cle) => index.set(cle, e));
+        journal.forEach(indexer);
         for(const entree of Array.isArray(ajout.journal) ? ajout.journal : []){
-            if(!Donnees.sortieValide(entree) || connues.has(signature(entree))) continue;
-            connues.add(signature(entree));
+            if(!Donnees.sortieValide(entree)) continue;
+            const connue = (cles(entree).length ? cles(entree) : [JSON.stringify(entree)]).map((cle) => index.get(cle)).find(Boolean);
+            if(connue){
+                // connue par son rapport seul : complétée avec le départ et l'id de la sortie importée
+                if(!connue.id && entree.id){
+                    for(const champ of ["id", "lancee", "fin", "saisie", "lieu", "cible", "terrain"])
+                        if(connue[champ] == null && entree[champ] != null) connue[champ] = entree[champ];
+                    indexer(connue);
+                }
+                continue;
+            }
             journal.push(entree);
+            indexer(entree);
         }
         const photosImportees = Object.fromEntries(Object.entries(objet(ajout.photos)).filter(([jour, photo]) => Donnees.photoValide(jour, photo)));
         const photos = {...photosImportees, ...objet(existant.photos)};

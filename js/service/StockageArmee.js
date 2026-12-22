@@ -47,9 +47,32 @@ class StockageArmee
         if(!StockageArmee._disponible()) return {journal : [], photos : {}};
         const cle = StockageArmee._cle(), lu = (await chrome.storage.local.get(cle))[cle] || {};
         return {
-            journal : Array.isArray(lu.journal) ? lu.journal : [],
+            journal : StockageArmee.sansDoublons(Array.isArray(lu.journal) ? lu.journal : []),
             photos : lu.photos && typeof lu.photos === "object" ? lu.photos : {}
         };
+    }
+    /**
+    * Même sortie rapportée deux fois (rapport relu sous un autre identifiant, après une réinstallation ou un import) :
+    * une entrée née d'un rapport seul (sans id ni départ) est écartée quand une autre entrée correspond (même type,
+    * même heure à TOLERANCE_RAPPORT_ARMEE près, même surface ou cible, même composition) avec les mêmes pertes.
+    *
+    * @param {Array} journal
+    * @return {Array} le journal sans ces doublons
+    */
+    static sansDoublons(journal)
+    {
+        const memesPertes = (a, b) => Array.isArray(a.pertes) && Array.isArray(b.pertes) && a.pertes.join() === b.pertes.join();
+        const ecartees = new Set();
+        journal.forEach((e, i) => {
+            if(e.id || e.lancee || !e.rapport) return;
+            const autre = journal.findIndex((j, k) => k !== i && !ecartees.has(k) && j.rapport
+                // même numéro de rapport (numéro unique du message dans le jeu), ou même sortie aux mêmes pertes
+                && (String(j.rapport) === String(e.rapport) || Array.isArray(j.unite) && Array.isArray(e.unite) && StockageArmee._correspond(j, e) && memesPertes(j, e))
+                // entre deux entrées nées d'un rapport seul, la première est gardée
+                && (j.id || j.lancee || k < i));
+            if(autre > -1) ecartees.add(i);
+        });
+        return ecartees.size ? journal.filter((e, i) => !ecartees.has(i)) : journal;
     }
     /**
     * Applique une modification à l'historique, l'une après l'autre : les écritures de la page ne se chevauchent pas, et
@@ -138,6 +161,8 @@ class StockageArmee
                 const {rapport, type, date, unite, pertes, apres, terrain, cible, lieu, echec} = r,
                     lu = {rapport, pertes, apres, ...(echec ? {echec} : {})},
                     entree = StockageArmee._trouver(historique.journal.filter((j) => !j.rapport && j.fin !== "annulee"), {type, retour : date, unite, terrain, cible});
+                // déjà rapportée sous un autre identifiant (relu après une réinstallation ou un import) : pas de seconde entrée
+                if(!entree && StockageArmee.sansDoublons([...historique.journal, {type, id : null, unite, lancee : null, retour : date, terrain, cible, rapport, pertes}]).length === historique.journal.length) return;
                 if(entree){
                     Object.assign(entree, lu);
                     if(!entree.unite) entree.unite = unite;

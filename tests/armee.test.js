@@ -198,6 +198,8 @@ const CLE = "chrome:allianzzz_armee_S4";
     const series = VA.seriesEvolution({"2026-12-12" : {t : 1, terrain : unite(10), dome : unite(0), loge : unite(100, 5), chasse : unite(50), attaque : unite(0)}, ...histo.photos});
     verifier("évolution : séries unités / dehors sur les photos", series.length == 5 && series[0].data.length == 2 && series[0].data[0][1] == 165 && series[1].data[0][1] == 50, JSON.stringify(series.map((x) => x.data[0])));
     verifier("évolution sans photo : aucune série", VA.seriesEvolution({}).length == 0);
+    verifier("évolution : noms explicites, toutes les courbes affichées au départ",
+        series.map((x) => x.name).join("|") === "Unités (total)|Unités en sortie|Vie de l'armée|Attaque de l'armée|Défense de l'armée" && series.every((x) => x.visible !== false), JSON.stringify(series.map((x) => [x.name, x.visible])));
 
     /* ---------- 6. page Armee.php : colonnes ajoutées au tableau du jeu ---------- */
     const P = contexte(lirePage("Armee.php.html"), "https://s4.fourmizzz.fr/Armee.php"), pw = P.w;
@@ -314,6 +316,18 @@ const CLE = "chrome:allianzzz_armee_S4";
     await mw.StockageArmee.archiver([{type : "chasse", id : 5571950, unite : null, lancee : 1, retour : t1811 + 3 * 3600e3 + 20000, fin : "rentree", terrain : 2000000}]);
     await mw.StockageArmee.ajouterRapports([{...rc, rapport : "message_906", date : t1811 + 3 * 3600e3, terrain : 2000000, unite : unite(250000), pertes : unite(1200), apres : unite(248800)}]);
     verifier("sortie sans composition : composition reprise du rapport", journalM().find((j) => j.id == 5571950).unite[0] == 250000 && journalM().find((j) => j.id == 5571950).pertes[0] == 1200);
+    // le même rapport relu sous un autre identifiant (réinstallation, import) : pas de seconde ligne
+    const avantRelu = journalM().length;
+    await mw.StockageArmee.ajouterRapports([{...rc, rapport : "message_906_relu", date : t1811 + 3 * 3600e3 + 60000, terrain : 2000000, unite : unite(250000), pertes : unite(1200), apres : unite(248800)}]);
+    verifier("rapport relu sous un autre identifiant : pas de doublon", journalM().length === avantRelu, JSON.stringify(journalM().length));
+    // doublons déjà enregistrés : écartés à la lecture ; une vraie autre sortie (pertes différentes) est gardée
+    const doublon = {type : "chasse", id : null, unite : unite(250000), lancee : null, retour : t1811 + 3 * 3600e3 + 60000, fin : "rentree", terrain : 2000000, rapport : "message_ancien", pertes : unite(1200)},
+        autre = {...doublon, rapport : "message_autre", pertes : unite(900)};
+    const nettoye = mw.StockageArmee.sansDoublons([...journalM(), doublon, autre]);
+    const memeNumero = mw.StockageArmee.sansDoublons([{type : "chasse", id : 12, lancee : 5, retour : 1000, rapport : "message_2631274", pertes : unite(85)}, {type : "chasse", id : null, lancee : null, retour : 1000 + 3600e3, rapport : "message_2631274"}]);
+    verifier("journal doublé par un import : la ligne du rapport seul, de même numéro, est écartée", memeNumero.length === 1 && memeNumero[0].id === 12, JSON.stringify(memeNumero));
+    verifier("journal déjà doublé : l'entrée du rapport en double est écartée, une sortie aux pertes différentes reste",
+        nettoye.length === avantRelu + 1 && !nettoye.some((j) => j.rapport === "message_ancien") && nettoye.some((j) => j.rapport === "message_autre"), JSON.stringify(nettoye.length));
 
     // intégration : la lecture d'une conversation par l'analyse de la messagerie alimente le journal
     mw.localStorage.removeItem(CLEM);
@@ -334,7 +348,7 @@ const CLE = "chrome:allianzzz_armee_S4";
     let ecritureRatee = null;
     const set = mw.chrome.storage.local.set;
     mw.chrome.storage.local.set = () => Promise.reject(new Error("quota"));
-    ecritureRatee = await mw.StockageArmee.ajouterRapports([{...rc, rapport : "message_999"}]);
+    ecritureRatee = await mw.StockageArmee.ajouterRapports([{...rc, rapport : "message_999", date : t1811 + 9 * 86400e3}]);
     mw.chrome.storage.local.set = set;
     verifier("échec d'écriture du stockage : ajouterRapports renvoie false, la file continue", ecritureRatee === false && (await mw.StockageArmee.ajouterRapports([])) === true);
     // page reçue sans aucun message (session expirée, maintenance) : conversation non lue, à relire

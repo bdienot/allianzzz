@@ -120,7 +120,13 @@ class Graphique
                 interaction : infobulle.groupee ? {mode : "index", intersect : false} : {mode : "nearest", intersect : true},
                 scales,
                 plugins : {
-                    legend : {labels : {color : couleurTexte, usePointStyle : true}},
+                    // une courbe masquée (clic sur la légende) est estompée plutôt que barrée : barrée, elle passait pour une erreur
+                    legend : {labels : {color : couleurTexte, usePointStyle : true, generateLabels : (chart) => {
+                        const base = typeof Chart !== "undefined" && Chart.defaults && Chart.defaults.plugins.legend.labels.generateLabels;
+                        if(!base) return [];
+                        return base(chart).map((item) => item.hidden ? {...item, hidden : false, fontColor : Graphique.attenuer(couleurTexte),
+                            fillStyle : Graphique.attenuer(item.fillStyle), strokeStyle : Graphique.attenuer(item.strokeStyle)} : item);
+                    }}},
                     tooltip : {
                         callbacks : {
                             title : (elements) => {
@@ -152,6 +158,11 @@ class Graphique
                 if(p.x < min) min = p.x;
                 if(p.x > max) max = p.x;
             }
+        // un seul instant (une seule photo de l'armée) : axe de largeur nulle, rien n'était dessiné. Une demi-journée de chaque côté.
+        if(min === max){
+            min -= Graphique.JOUR / 2;
+            max += Graphique.JOUR / 2;
+        }
         const courte = max - min < 2 * Graphique.JOUR;
         return {
             type : "linear",
@@ -184,6 +195,13 @@ class Graphique
 // graphiques dessinés, par identifiant de conteneur
 Graphique._traces = new Map();
 // couleurs des séries qui n'en précisent pas
+/**
+* Couleur « #rrggbb » rendue à demi transparente (autre format : inchangée).
+*/
+Graphique.attenuer = (couleur) => {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(couleur || ""));
+    return m ? `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, 0.3)` : couleur;
+};
 Graphique.COULEURS = ["#3498db", "#e67e22", "#27ae60", "#9b59b6", "#e74c3c", "#16a085", "#7f8c8d"];
 // au-delà de ce nombre de points, une courbe est tracée sans marquer chaque point
 Graphique.POINTS_MARQUES = 60;

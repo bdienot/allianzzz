@@ -43,15 +43,18 @@ class Joueur
         // parametres style des boites
         this._parametre["couleur1"] = new Parametre("couleur1", "Couleur de fond", "color", "#d7c384");
         this._parametre["couleur2"] = new Parametre("couleur2", "Couleur secondaire", "color", "#c9ad63");
-        this._parametre["couleur3"] = new Parametre("couleur3", "Couleur bordure", "color", "#bd8d46");
+        this._parametre["couleur3"] = new Parametre("couleur3", "Couleur des bordures", "color", "#bd8d46");
         this._parametre["couleurTexte"] = new Parametre("couleurTexte", "Couleur du texte", "color", "#000000");
         this._parametre["couleurTitre"] = new Parametre("couleurTitre", "Couleur des titres", "color", "#787423");
-        this._parametre["dockPosition"] = new Parametre("dockPosition", "Position des outils", "select", 0, ["Droite", "Bas"]);
-        this._parametre["dockVisible"] = new Parametre("dockVisible", "Outils toujours visible ?", "checkbox", true);
-        this._parametre["boiteShow"] = new Parametre("boiteShow", "Effet d'apparition des boîtes", "select", 0, EFFET);
-        this._parametre["boiteHide"] = new Parametre("boiteHide", "Effet de disparition des boîtes", "select", 0, EFFET);
+        this._parametre["dockPosition"] = new Parametre("dockPosition", "Position du bandeau", "select", 0, ["Droite", "Bas"]);
+        this._parametre["dockVisible"] = new Parametre("dockVisible", "Bandeau toujours visible", "checkbox", true);
+        this._parametre["boiteShow"] = new Parametre("boiteShow", "Ouverture des fenêtres", "select", 0, EFFET);
+        this._parametre["boiteHide"] = new Parametre("boiteHide", "Fermeture des fenêtres", "select", 0, EFFET);
         // parametres utilitaires
-        this._parametre["rappelConvois"] = new Parametre("rappelConvois", "Rappel des demandes de convois sous les membres", "checkbox", true);
+        this._parametre["rappelConvois"] = new Parametre("rappelConvois", "Rappel des demandes sous les membres", "checkbox", true);
+        // 0 : capacité totale des entrepôts ; 1 (par défaut) : place restante (capacité - stock) ; 2 : rien
+        this._parametre["preremplirConvoi"] = new Parametre("preremplirConvoi", "Préremplir une nouvelle demande avec", "select", 1,
+            ["La capacité totale des entrepôts", "La place restante dans les entrepôts", "Rien (champs vides)"]);
         return this;
 
     }

@@ -125,6 +125,41 @@ const forum = {
     await new CC(accepte, forum).rattacher();
     verifier("livraison prévue trop ancienne : oubliée", !appels.length && w.localStorage.getItem(CC.CLE_PREVU) === null);
 
+    // préremplissage d'une nouvelle demande : capacité des entrepôts (niveau 20 : 500 + 1200 × 2^20) moins le stock
+    {
+        const capacite = 500 + 1200 * Math.pow(2, 20);
+        // stocks de la page capturée gardés, puis remis
+        const stocks = ["#nb_nourriture", "#nb_materiaux"].map((id) => [id, w.$(id).length ? w.$(id).text() : null]);
+        for(const [id] of stocks) if(!w.$(id).length) w.$("body").append(`<span id="${id.slice(1)}"></span>`);
+        w.$("#nb_nourriture").text("1000000"); w.$("#nb_materiaux").text("200");
+        const niveaux = w.monProfil.niveauConstruction, parametre = w.monProfil.parametre;
+        w.monProfil.niveauConstruction = Object.assign([], {[w.CONSTR.ENTREPOT_NOURRITURE] : 20, [w.CONSTR.ENTREPOT_MATERIAUX] : 20});
+        const avec = (valeur) => { w.monProfil.parametre = {preremplirConvoi : {valeur}}; return CC.quantitesPreremplies(); };
+        const restante = avec(1), totale = avec(0), rien = avec(2);
+        w.monProfil.parametre = undefined;
+        const defaut = CC.quantitesPreremplies();
+        w.monProfil.niveauConstruction = [];
+        w.monProfil.parametre = {preremplirConvoi : {valeur : 1}};
+        const inconnu = CC.quantitesPreremplies();
+        verifier("préremplissage : place restante (par défaut), capacité totale, rien ; niveau inconnu : champ vide",
+            restante.n === capacite - 1000000 && restante.m === capacite - 200 && totale.n === capacite && totale.m === capacite && rien === null
+            && defaut.n === restante.n && inconnu.n === 0 && inconnu.m === 0, JSON.stringify({restante, totale, rien, defaut, inconnu}));
+        w.monProfil.niveauConstruction = Object.assign([], {[w.CONSTR.ENTREPOT_NOURRITURE] : 20, [w.CONSTR.ENTREPOT_MATERIAUX] : 20});
+        w.$("#o_demandeN, #o_demandeM").val("");
+        w.$("#o_nouvelleDemande").click();
+        const n = CC.lireQuantite(w.$("#o_demandeN").val()), m = CC.lireQuantite(w.$("#o_demandeM").val());
+        w.$("#o_nouvelleDemande").click();
+        w.$("#o_demandeN").val("5k");
+        w.$("#o_nouvelleDemande").click();
+        verifier("formulaire : champs préremplis à l'ouverture (relus tels quels à la publication), saisie en cours gardée",
+            n === capacite - 1000000 && m === capacite - 200 && w.$("#o_demandeN").val() === "5k", JSON.stringify([w.$("#o_demandeN").val(), n, m]));
+        w.$("#o_nouvelleDemande").click();
+        w.$("#o_demandeN, #o_demandeM").val("");
+        w.monProfil.niveauConstruction = niveaux;
+        w.monProfil.parametre = parametre;
+        for(const [id, texte] of stocks) texte === null ? w.$(id).remove() : w.$(id).text(texte);
+    }
+
     // publication
     w.$("#o_nouvelleDemande").click();
     w.$("#o_demandeN").val("abc");

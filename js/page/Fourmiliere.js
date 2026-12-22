@@ -144,7 +144,10 @@ class PageFourmiliere
                 <div class="o_fm_bloc o_ar_bloc"><h3>⚔️ Armée complète</h3>${VueArmee.tableau(compte)}
                     <p class="o_ar_pied">${compte.lu ? `Lue ${moment(compte.lu).fromNow()}` : "Lecture incomplète"} · <button type="button" id="o_ar_actualiser" class="o_button">Actualiser</button> · <a href="Armee.php">Page Armée</a></p></div>
                 <div class="o_fm_bloc o_ar_bloc"><h3>🏹 Sorties en cours</h3>${VueArmee.sorties(compte.sorties)}</div>
-                <div class="o_fm_bloc o_ar_bloc"><h3>📈 Évolution</h3><div id="o_ar_graphique"></div></div>
+                <div class="o_fm_bloc o_ar_bloc"><h3>📈 Évolution</h3><div id="o_ar_graphique"></div>
+                    <p class="o_ar_note">À gauche, le nombre d'unités : toute l'armée, et la part en chasse ou en attaque. À droite, la vie,
+                    l'attaque et la défense de toute l'armée, bonus du bouclier et des armes compris (comme dans le tableau ci-dessus).
+                    Un clic sur un nom de la légende affiche ou masque sa courbe.</p></div>
                 <div class="o_fm_bloc o_ar_bloc"><h3>📜 Journal des sorties (${historique.journal.length})</h3>
                     <p class="o_ar_filtres">${bouton("", "Tout")} ${bouton("chasse", "Chasses")} ${bouton("attaque", "Attaques")}</p>
                     ${VueArmee.bilanPertes(historique.journal.filter((s) => !filtre || s.type === filtre))}

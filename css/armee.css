@@ -5,6 +5,11 @@
 .o_ar_tableau, .o_ar_sorties {width:100%; border-collapse:collapse;}
 .o_ar_tableau td, .o_ar_sorties td {padding:3px 8px; white-space:nowrap;}
 .o_ar_sorties td:last-child {white-space:normal;}
+/* journal : la sortie et la composition passent à la ligne, les dates, la durée et les pertes non ; au pire, défilement */
+.o_ar_journal td {vertical-align:top;}
+.o_ar_journal td:first-child, .o_ar_journal td:nth-child(5) {white-space:normal;}
+.o_ar_journal td:last-child {white-space:nowrap;}
+.o_ar_bloc {overflow-x:auto;}
 .o_ar_tableau tr:nth-child(even), .o_ar_sorties tr:nth-child(even) {background:rgba(0, 0, 0, 0.05);}
 .o_ar_tableau tr.o_ar_stat td {border-top:1px solid var(--o-couleur3, #dee2e6);}
 .o_ar_tableau td.o_right, .o_ar_sorties td.o_right {text-align:right;}
