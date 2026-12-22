@@ -84,6 +84,17 @@ chk('placement : colonne du jeu (boîtes empilées) : la boîte Alliance y entre
 chk('placement : liste raccourcie au bas de la fenêtre, rallongée quand la place revient, bornée par le fond, jamais sous le minimum',
     p1==='160px' && p2==='220px' && p3==='200px' && p4===B.HAUTEUR_LISTE_MIN+'px');
 
+// molette au-dessus de la boîte Alliance : jamais la page ; la liste seulement quand elle a de quoi défiler
+w.document.body.innerHTML='<div id="o_boiteAlliance"><div class="titre_colonne_cliquable"><span>Alliance</span></div><div class="o_membresListe"><button class="o_membre"><span class="o_membrePseudo">A</span></button></div></div>';
+const bA=w.document.getElementById('o_boiteAlliance'), lA=bA.querySelector('.o_membresListe'), dim={sc:600,cl:200};
+fixer(lA,'scrollHeight',()=>dim.sc); fixer(lA,'clientHeight',()=>dim.cl);
+B.bloquerDefilementPage(bA);
+const molette=(cible)=>{const e=new w.WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true}); cible.dispatchEvent(e); return e.defaultPrevented;};
+const surTitre=molette(bA.querySelector('span')), surListe=molette(bA.querySelector('.o_membrePseudo'));
+dim.sc=200; const listeCourte=molette(bA.querySelector('.o_membrePseudo'));
+chk('molette sur la boîte Alliance : titre bloqué, liste qui défile laissée à la liste, liste trop courte bloquée',
+    surTitre && !surListe && listeCourte);
+
 /* ---------- pages Reine, construction, laboratoire : la page du jeu fait foi ---------- */
 w.eval(['js/page/Construction.js','js/page/Reine.js'].map((f)=>fs.readFileSync(R+'/'+f,'utf8')).join('\n')+';window.PageConstruction=PageConstruction;window.PageReine=PageReine;');
 const enregistres=[], boiteFaux={enregistrer(type,liste){enregistres.push([type,liste.length]);return this;}};

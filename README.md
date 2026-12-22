@@ -76,7 +76,8 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
   graphique d'évolution, statistiques et filtres ; historique conservé sans limite, uniquement sur votre ordinateur.
 - **Armée** : colonnes « En chasse », « En attaque » et « Total » ajoutées au tableau du jeu, et sorties en cours
   sous le tableau. La composition et le lieu de chaque sortie sont retenus à l'envoi (formulaire du jeu ou outil
-  tiers) ; pour une attaque, ils sont aussi lus dans la ligne que le jeu affiche, même lancée depuis un autre appareil.
+  tiers) ; ils sont aussi lus dans la ligne que le jeu affiche, même pour une sortie lancée depuis un autre appareil
+  ou avant l'installation : toujours pour une attaque (page Armée), avec le Compte+ pour une chasse (page Ressources).
 
 ### Vos données et le jeu ###
 - **Rien ne quitte votre navigateur**, sauf les demandes de convois, écrites sur le forum de votre alliance.

@@ -105,6 +105,16 @@ const CLE = "chrome:allianzzz_armee_S4";
     verifier("lieu et cible du jeu : gardés pour l'attaque lancée ailleurs, celui de l'envoi conservé", s.find((x) => x.id == 900).lieu === 2 && s.find((x) => x.id == 900).cible === "Autre" && s.find((x) => x.id == 901).lieu === 3, JSON.stringify(s.filter((x) => x.type == "attaque")));
     verifier("saisie d'une composition inconnue", TD.completer("chasse", chasses[0].id, unite(250000)) && TD.total("chasse")[0] == 256000 && TD.sorties().find((x) => x.id == chasses[0].id).saisie === true);
     verifier("saisie vide refusée", !TD.completer("chasse", chasses[1].id, unite(0)));
+    // Compte+ : composition écrite par le jeu sous chaque chasse de Ressources.php (balisage relevé sur s5, déc. 2026)
+    {
+        const ligneChasse = (id, cm, compo) => `<span>- Vos chasseuses vont conquérir ${cm} cm² dans <span id="chasse_${id}">1 heure</span></span><script>reste(3815, "chasse_${id}");</script><br><small>Troupes en chasses :  ${compo}.\n\t\tArrivée à 02h12</small><br><br>`;
+        const d = w.document.createElement("div");
+        d.innerHTML = `<table><tr><td>${ligneChasse(438339, 1, "85 Jeunes Soldates Naines, 7 Naines d’Élites")}${ligneChasse(438340, "2 000", "1 200 Jeunes Soldates Naines")}</td></tr></table>`;
+        const lc2 = TD.extraireChasses(w.$(d), 1000), ne = new Array(14).fill(0);
+        ne[0] = 85; ne[2] = 7;
+        verifier("Ressources.php avec Compte+ : composition de chaque chasse lue", lc2.length === 2 && lc2[0].unite && lc2[0].unite.join(",") === ne.join(",") && lc2[1].unite && lc2[1].unite.join(",") === unite(1200).join(",") && lc2[1].terrain === 2000, JSON.stringify(lc2.map((l) => [l.terrain, l.unite])));
+        verifier("Ressources.php sans Compte+ : composition inconnue", chasses.every((c) => c.unite === null));
+    }
 
     /* ---------- 3. journal : retour et annulation ---------- */
     // la mini-chasse (retour dans 60 s) est rentrée ; la chasse de 300 cm² disparaît bien avant son retour

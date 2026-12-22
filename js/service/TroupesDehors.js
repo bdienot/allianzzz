@@ -301,11 +301,15 @@ class TroupesDehors
         return m ? parseInt(m[1]) : NaN;
     }
     /**
-    * Chasses en cours listées par Ressources.php.
+    * Chasses en cours listées par Ressources.php. Avec le Compte+, le jeu écrit la composition sous chaque chasse,
+    * comme pour les attaques sur Armee.php (balisage relevé sur s5, déc. 2026) :
+    *   <span>- Vos chasseuses vont conquérir 1 cm² dans <span id="chasse_N">…</span></span><script>reste(…)</script>
+    *   <br><small>Troupes en chasses : 85 Jeunes Soldates Naines, 7 Naines d’Élites. Arrivée à 02h12</small>
     *
     * @param {jQuery} racine document (ou fragment) de Ressources.php
     * @param {Number} instant moment (ms) de la lecture
-    * @return {Array} [{id, retour, terrain (cm², 0 si illisible)}]
+    * @return {Array} [{id, retour, terrain (cm², 0 si illisible), unite (composition affichée par le jeu, ordre
+    *     d'Armee.unite ; null sans Compte+)}]
     */
     static extraireChasses(racine = $(document), instant = Date.now())
     {
@@ -316,7 +320,8 @@ class TroupesDehors
                 id = parseInt(elt.id.split("_")[1]),
                 surface = $(elt).parent().text().match(/([\d\s\u00a0\u202f]+)cm/);
             if(!isNaN(secondes) && !isNaN(id))
-                lignes.push({id, retour : instant + secondes * 1000, terrain : surface ? parseInt(surface[1].replace(/\D/g, "")) || 0 : 0});
+                lignes.push({id, retour : instant + secondes * 1000, terrain : surface ? parseInt(surface[1].replace(/\D/g, "")) || 0 : 0,
+                    unite : TroupesDehors.compositionLigne(elt)});
         });
         return lignes;
     }

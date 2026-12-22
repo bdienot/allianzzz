@@ -188,8 +188,27 @@ class BoiteComptePlus
             compte.after("<div id='o_boiteAlliance' class='boite_compte_plus'><div class='titre_colonne_cliquable' data-o-href='alliance.php?Membres' title='Membres de l&#39;alliance'><span id='o_titreAlliance'>Alliance</span></div>"
                 + "<div class='contenu_boite_compte_plus'><div id='o_membresAlliance'></div></div></div>");
             this.surveillerPlacement();
+            BoiteComptePlus.bloquerDefilementPage(document.getElementById("o_boiteAlliance"));
         }
         return this.afficherMembresAlliance();
+    }
+    /**
+    * La molette au-dessus de la boîte Alliance ne fait jamais défiler la page : elle fait défiler la liste des
+    * membres quand elle est au-dessus d'elle et qu'il y a de quoi défiler, sinon elle ne fait rien. Arrivée en haut
+    * ou en bas de la liste, la page ne prend pas le relais (overscroll-behavior:contain, dans allianzzz.css).
+    *
+    * @static
+    * @method bloquerDefilementPage
+    * @param {HTMLElement} boite boîte Alliance
+    */
+    static bloquerDefilementPage(boite)
+    {
+        if(!boite) return;
+        boite.addEventListener("wheel", (e) => {
+            const liste = e.target instanceof Element ? e.target.closest(".o_membresListe") : null;
+            if(liste && boite.contains(liste) && liste.scrollHeight > liste.clientHeight) return;
+            e.preventDefault();
+        }, {passive : false});
     }
     /**
     * Replace la boîte Alliance quand la boîte Compte+, la boîte Alliance ou la fenêtre changent de taille.
