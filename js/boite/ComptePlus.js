@@ -209,13 +209,19 @@ class BoiteComptePlus
         window.addEventListener("resize", placer);
         if(typeof ResizeObserver === "function"){
             const observateur = new ResizeObserver(placer);
+            // le conteneur des boîtes grandit aussi quand une boîte du jeu au-dessus change de taille (boîte d'infos)
+            const compte = document.getElementById("boiteComptePlus");
+            if(compte && compte.parentElement) observateur.observe(compte.parentElement);
             for(const e of document.querySelectorAll("#boiteComptePlus .contenu_boite_compte_plus, #o_boiteAlliance .contenu_boite_compte_plus"))
                 observateur.observe(e);
         }
     }
     /**
     * Place la boîte Alliance juste sous la boîte Compte+, alignée sur elle, puis règle la hauteur de la
-    * liste des membres (qui défile) : elle s'arrête au bas de la fenêtre (les boîtes du jeu sont fixes et ne
+    * liste des membres (qui défile). Le jeu empile ses boîtes de deux façons : positionnées une à une (position
+    * absolute, ancienne mise en page) ou les unes sous les autres dans une colonne (flex) ; dans la seconde, la
+    * boîte Alliance entre dans la colonne, juste après le Compte+, et suit les boîtes du dessus quand elles
+    * changent de taille. La liste elle s'arrête au bas de la fenêtre (les boîtes du jeu sont fixes et ne
     * défilent pas), et la boîte reste dans la partie unie de son fond (HAUTEUR_FOND : au-delà, le fond du jeu,
     * le bas d'une image commune, montre une autre partie de l'image).
     *
@@ -225,10 +231,21 @@ class BoiteComptePlus
     {
         const boite = document.getElementById("o_boiteAlliance"), compte = document.getElementById("boiteComptePlus");
         if(!boite || !compte) return this;
-        const contenuCompte = compte.querySelector(".contenu_boite_compte_plus");
-        const bas = compte.offsetTop + (contenuCompte ? contenuCompte.offsetTop + contenuCompte.offsetHeight : compte.offsetHeight);
-        boite.style.left = compte.offsetLeft + "px";
-        boite.style.top = (bas + BoiteComptePlus.ECART_BOITES) + "px";
+        const styleCompte = getComputedStyle(compte);
+        if(styleCompte.position === "absolute"){
+            const contenuCompte = compte.querySelector(".contenu_boite_compte_plus");
+            const bas = compte.offsetTop + (contenuCompte ? contenuCompte.offsetTop + contenuCompte.offsetHeight : compte.offsetHeight);
+            boite.style.position = boite.style.order = "";
+            boite.style.left = compte.offsetLeft + "px";
+            boite.style.top = (bas + BoiteComptePlus.ECART_BOITES) + "px";
+        }else{
+            // dans la colonne du jeu : même rang que le Compte+ (order ; placée après lui dans la page, elle vient
+            // juste dessous), même décalage (left), écart donné par la colonne
+            boite.style.position = "relative";
+            boite.style.order = styleCompte.order;
+            boite.style.left = styleCompte.left;
+            boite.style.top = "";
+        }
         const contenu = boite.querySelector(".contenu_boite_compte_plus"), liste = boite.querySelector(".o_membresListe");
         if(!contenu || !liste) return this;
         // place restante, sous la fenêtre et sous le fond : la liste grandit ou rétrécit d'autant

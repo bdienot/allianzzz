@@ -63,7 +63,7 @@ B.prototype.majPonte.call({_ponte : [{unite : '<img src=x onerror=alert(1)>', no
 chk('ponte : nom d\'unité échappé dans l\'infobulle', titrePonte && !titrePonte.includes('<img') && titrePonte.includes('&lt;img'));
 
 // placement : sous la boîte Compte+, alignée sur elle ; liste arrêtée au bas de la fenêtre et à la partie unie du fond
-w.document.body.innerHTML='<div id="boiteComptePlus"><div class="contenu_boite_compte_plus"></div></div><div id="o_boiteAlliance"><div class="contenu_boite_compte_plus"><div class="o_membresListe"></div></div></div>';
+w.document.body.innerHTML='<div id="boiteComptePlus" style="position:absolute"><div class="contenu_boite_compte_plus"></div></div><div id="o_boiteAlliance"><div class="contenu_boite_compte_plus"><div class="o_membresListe"></div></div></div>';
 const cp=w.document.getElementById('boiteComptePlus'), cpc=cp.firstChild, ba=w.document.getElementById('o_boiteAlliance'), bac=ba.firstChild, li=bac.firstChild;
 const taille={bas:0,haut:0,cl:200};
 const fixer=(e,p,f)=>Object.defineProperty(e,p,{get:f,configurable:true});
@@ -78,6 +78,9 @@ chk('placement : boîte Alliance sous le Compte+ (bas du contenu + écart), à l
 taille.bas=w.innerHeight-B.MARGE_BAS-60; taille.cl=160; const p2=placer();
 taille.bas=w.innerHeight-B.MARGE_BAS-500; taille.haut=B.HAUTEUR_FOND-20; taille.cl=180; const p3=placer();
 taille.bas=w.innerHeight+800; taille.haut=900; const p4=placer();
+cp.style.position='relative'; cp.style.left='165px'; cp.style.order='3'; placer();
+chk('placement : colonne du jeu (boîtes empilées) : la boîte Alliance y entre au rang du Compte+, même décalage, sans position imposée',
+    ba.style.position==='relative' && ba.style.order==='3' && ba.style.left==='165px' && ba.style.top==='');
 chk('placement : liste raccourcie au bas de la fenêtre, rallongée quand la place revient, bornée par le fond, jamais sous le minimum',
     p1==='160px' && p2==='220px' && p3==='200px' && p4===B.HAUTEUR_LISTE_MIN+'px');
 
