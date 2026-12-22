@@ -162,9 +162,10 @@ class AnalyseMessagerie
         }
         try {
             // l'ID du sous-message sert de clé (il n'est pas recopié dans l'entrée)
-            AnalyseMessagerie.fusionnerButins(this.analyserDetailMessage(page, cibleRebellion)).forEach(detail => {
+            // sans ID, la position dans la conversation : deux détails ne s'écrasent pas, et une relecture retombe sur la même clé
+            AnalyseMessagerie.fusionnerButins(this.analyserDetailMessage(page, cibleRebellion)).forEach((detail, i) => {
                 const { messageId, ...entree } = detail;
-                this._entrees[messageId || `${msgId}_detail_${Date.now()}`] = entree;
+                this._entrees[messageId || `${msgId}_detail_${i}`] = entree;
             });
         } catch (erreur) {
             console.warn("Allianzzz : erreur lors de l'analyse du détail :", erreur);

@@ -332,18 +332,8 @@ class Historique
     getTdcActuel()
     {
         try {
-            // le terrain affiché dans l'en-tête du jeu est la valeur la plus fraîche
-            if (Jeu.terrain > 0)
-                return Jeu.terrain;
-            const donneesJoueur = Donnees.lireStockage(STOCKAGE.JOUEUR, {});
-            const terrain = donneesJoueur.terrain || donneesJoueur.Terrain || 0;
-
-            // Convertir en nombre si c'est une chaîne
-            if (typeof terrain === 'string') {
-                return Texte.analyserNombre(terrain) || 0;
-            }
-
-            return terrain || 0;
+            // le terrain affiché dans l'en-tête du jeu (le profil enregistré ne le garde pas)
+            return Jeu.terrain > 0 ? Jeu.terrain : 0;
         } catch (error) {
             console.warn("Allianzzz : erreur lors de la récupération du TDC actuel :", error);
             return 0;

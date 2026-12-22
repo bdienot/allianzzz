@@ -60,7 +60,7 @@ Code source (licence GPL v3) : https://github.com/bdienot/allianzzz
 
 | Permission | Justification |
 |---|---|
-| `storage` | Conserver dans le navigateur l'historique du terrain de chasse, l'historique de l'armée, les troupes en sortie et les préférences. |
+| `storage` | Conserver dans le stockage de l'extension l'historique du terrain de chasse, l'historique de l'armée et les envois de la dernière heure (les troupes en sortie et les préférences sont rangées dans le stockage du site du jeu). |
 | `unlimitedStorage` | L'historique du terrain de chasse et celui de l'armée grandissent avec le temps (plusieurs serveurs, plusieurs mois) et dépassent la limite de 10 Mo du stockage de l'extension. |
 | `webRequest` | Observer, sans les bloquer ni les modifier, les envois de chasses et d'attaques vers AcquerirTerrain.php et ennemie.php sur *.fourmizzz.fr, pour retenir la composition des troupes envoyées : le jeu ne l'affiche jamais pour les chasses. |
 | Accès à `https://*.fourmizzz.fr/*` | L'extension ajoute ses outils aux pages du jeu, lit les pages du jeu (armée, membres, messagerie, forum de l'alliance) et l'API publique du jeu. Elle n'agit sur aucun autre site. |

@@ -136,6 +136,8 @@ class TroupesDehors
         const double = liste.find(identique);
         if(double){
             double.apparie = true;
+            // l'envoi du service d'arrière-plan absorbé ici : un autre onglet ne doit pas le reprendre une seconde fois
+            if(source === "fond") double.lanceeFond = lancee;
             TroupesDehors.sauvegarder(liste);
             return false;
         }
@@ -153,6 +155,14 @@ class TroupesDehors
     static async reprendreEnvois()
     {
         if(typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return 0;
+        // deux onglets ouverts en même temps liraient la même marque et reprendraient deux fois les mêmes envois
+        return Donnees.avecVerrou(CLE_ENVOIS_REPRIS, () => TroupesDehors._reprendreEnvois());
+    }
+    /**
+    * @private
+    */
+    static async _reprendreEnvois()
+    {
         let envois = [];
         try{ envois = (await chrome.storage.local.get(CLE_ENVOIS_TROUPES))[CLE_ENVOIS_TROUPES] || []; }catch(e){ return 0; }
         let repris = 0;
@@ -162,6 +172,8 @@ class TroupesDehors
             .sort((a, b) => a.lancee - b.lancee)
             .forEach((e) => {
                 dernier = Math.max(dernier, e.lancee);
+                // déjà repris (par un autre onglet avant la marque, ou absorbé par l'envoi de la page)
+                if(TroupesDehors.charger().some((t) => t.type === e.type && (t.source === "fond" && t.lancee === e.lancee || t.lanceeFond === e.lancee))) return;
                 const unite = TroupesDehors.uniteChamps((champ) => e.unites ? e.unites[champ] : undefined),
                     infos = e.type === "chasse" ? {terrain : numeral(e.terrain).value()} : {cible : e.cible, lieu : e.lieu};
                 if(TroupesDehors.enregistrer(e.type, unite, infos, e.lancee, "fond")) n++;
@@ -410,21 +422,34 @@ class TroupesDehors
     * Composition écrite par le jeu : « Troupes en attaques : 1 590 Jeunes Soldates Naines, 305 Soldates Naines. »
     * (noms au singulier ou au pluriel, ou abréviations JSN, SN… ; séparateurs : virgule, « et »).
     *
+    * La liste s'arrête à la fin de la phrase (point suivi d'une espace ou en fin de texte : « 1.590 » reste un nombre),
+    * à un saut de ligne ou à « Arrivée ». Un morceau illisible ou une unité inconnue rendent toute la lecture nulle :
+    * une composition lue en partie ne doit pas remplacer celle, exacte, retenue à l'envoi. Les ouvrières sont ignorées.
+    *
     * @param {String} texte
-    * @return {Array|null} nombre par unité, ordre d'Armee.unite ; null si le texte n'en contient pas
+    * @return {Array|null} nombre par unité, ordre d'Armee.unite ; null si le texte n'en contient pas ou s'il est illisible
     */
     static lireComposition(texte)
     {
-        const m = String(texte || "").match(/Troupes en [^:]{1,20}:\s*([^.\n]+)/i);
+        const m = String(texte || "").match(/Troupes en [^:]{1,20}:\s*([^\n]+)/i);
         if(!m) return null;
+        const liste = m[1].split(/\.(?=\s|$)|\bArriv/i)[0];
         const unite = new Array(NB_UNITES).fill(0);
-        m[1].split(/,|\bet\b/).forEach((morceau) => {
-            const p = morceau.trim().match(/^(\d[\d\s\u00a0\u202f.]*?)\s*([^\d\s].*)$/);
-            if(!p) return;
+        let lisible = true;
+        liste.split(/,|\bet\b/).forEach((morceau) => {
+            if(!morceau.trim()) return;
+            // nombre : chiffres et séparateurs de milliers (espaces, points), terminé par un chiffre
+            const p = morceau.trim().match(/^(\d(?:[\d\s\u00a0\u202f.]*\d)?)\s*([^\d\s.].*)$/);
+            if(!p){
+                lisible = false;
+                return;
+            }
             const libelle = p[2].trim(), rac = NOM_RAC_UNITE.indexOf({Tu : "T", TuE : "TE"}[libelle] || libelle), indice = (rac > 0 ? rac : indiceNomUnite(libelle)) - 1;
             if(indice >= 0) unite[indice] += parseInt(p[1].replace(/\D/g, "")) || 0;
+            // -1 : ouvrières, hors armée ; en dessous : unité inconnue
+            else if(indice < -1) lisible = false;
         });
-        return unite.some((nb) => nb > 0) ? unite : null;
+        return lisible && unite.some((nb) => nb > 0) ? unite : null;
     }
     /**
     * Attaques en cours et renforts, sous la forme gardée dans le registre et le cache de session.
@@ -626,9 +651,15 @@ class TroupesDehors
         // envoie toute l'armée du terrain de chasse, relue juste avant l'envoi puis le formulaire est
         // renvoyé tel quel, quoi qu'il arrive à la lecture
         $("form[action='AcquerirTerrain.php']").each((i, form) => {
-            let relue = false;
+            // null : rien en cours ; "lecture" : page Armée relue, envoi retenu ; "envoi" : renvoi du formulaire, laissé passer
+            let etat = null;
             $(form).on("submit.o_troupesDehors", (e) => {
-                if(relue || !(numeral($(form).find("#AcquerirTerrain").val()).value() > 0)) return;
+                if(etat === "lecture"){
+                    // second clic pendant la relecture : il partirait en plus de l'envoi retenu (deux chasses)
+                    e.preventDefault();
+                    return;
+                }
+                if(etat === "envoi" || !(numeral($(form).find("#AcquerirTerrain").val()).value() > 0)) return;
                 const unite = TroupesDehors.uniteFormulaire($(form)), terrain = numeral($(form).find("#AcquerirTerrain").val()).value();
                 if(unite){
                     TroupesDehors.enregistrerChasse(unite, terrain);
@@ -636,12 +667,15 @@ class TroupesDehors
                 }
                 if(typeof form.requestSubmit !== "function") return;
                 e.preventDefault();
-                relue = true;
+                etat = "lecture";
                 const bouton = e.originalEvent && e.originalEvent.submitter;
                 Promise.resolve($.ajax({url : location.origin + "/Armee.php", timeout : 4000}))
                     .then((html) => TroupesDehors.enregistrerChasse(TroupesDehors.lireArmee(Dom.parseHtml(html), 1), terrain))
                     .catch(() => {})
-                    .finally(() => form.requestSubmit(bouton || undefined));
+                    .finally(() => {
+                        etat = "envoi";
+                        form.requestSubmit(bouton || undefined);
+                    });
             });
         });
     }

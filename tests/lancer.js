@@ -9,6 +9,7 @@ const RACINE = path.join(__dirname, "..");
 const lister = (dossier) => fs.readdirSync(dossier, {withFileTypes : true}).flatMap((e) => e.isDirectory() ? lister(path.join(dossier, e.name)) : [path.join(dossier, e.name)]);
 const relatif = (fichier) => path.relative(RACINE, fichier).replace(/\\/g, "/");
 let echecs = 0;
+const sautes = [];
 const ligne = (nom, resultat) => console.log(nom.padEnd(28) + resultat);
 
 /* ---- tests ---- */
@@ -20,7 +21,10 @@ for(const test of tests){
     const ok = lignes.filter((l) => /^OK\b/.test(l)).length, ko = lignes.filter((l) => /^KO\b/.test(l)).length;
     const saute = lignes.find((l) => l.startsWith("SAUTÉ"));
     const plante = r.status !== 0 || /^ERREUR/m.test(sortie) || (!ok && !ko && !saute);
-    if(saute && !ok && !ko) ligne(test, saute);
+    if(saute && !ok && !ko){
+        ligne(test, saute);
+        sautes.push(test);
+    }
     else{
         ligne(test, `${ok} OK, ${ko} KO${plante ? " — ERREUR" : ""}`);
         if(ko || plante){
@@ -48,5 +52,7 @@ if(!voulus.length){
     statique("fins de ligne (LF)", textes.filter((f) => fs.readFileSync(f, "utf8").includes("\r")).map(relatif));
 }
 
-console.log(echecs ? `\n${echecs} échec(s)` : "\nTout passe.");
+// un test sauté n'a rien vérifié : le bilan le dit au lieu d'annoncer « Tout passe » sans réserve
+const reserve = sautes.length ? ` (${sautes.length} fichier(s) sauté(s), faute de tests/donnees : ${sautes.join(", ")})` : "";
+console.log(echecs ? `\n${echecs} échec(s)${reserve}` : `\nTout passe${reserve}.`);
 process.exit(echecs ? 1 : 0);

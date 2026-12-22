@@ -12,6 +12,7 @@ w.eval("var Jeu = {comptePlus : true}; var EFFET = [\"Fade\"]; var NB_UNITES = 1
 
 /* ---------- icônes attaque / défense : terrain du joueur pris dans l'entête du jeu ---------- */
 w.eval(lire("js/lib/numeral.js") + lire("js/commun/Texte.js") + "\nwindow.Texte = Texte;");
+w.eval(lire("js/commun/Dom.js") + "\nwindow.Dom = Dom;");
 w.eval("Jeu.terrain = 1000000; var monProfil = {terrain : -1};");
 const table = w.$(`<div><table id="tabMembresAlliance"><tr><th>Pseudo</th><th>Terrain</th></tr>
     <tr><td><a href="Membre.php?Pseudo=Proche">Proche</a></td><td>1 500 000</td></tr>
@@ -56,6 +57,19 @@ const etat = w.Alliance.analyserMembres(w.$(`<div><table id="tabMembresAlliance"
     <tr><td><a href="Membre.php?Pseudo=Actifou">Actifou</a></td><td>En Vacances bientôt</td><td><img src="/images/icone/3rondrouge.gif" title="Inactif depuis 10 jours"></td></tr>
     <tr><td><a href="Membre.php?Pseudo=Autre">Autre</a></td><td>Membre</td><td><img src="/images/icone/vacances.gif" title="En vacances" alt="Vacances"></td></tr></table></div>`));
 verifier("pseudo « Actifou » et grade « En Vacances… » : pas pris pour des états", etat.Actifou && etat.Actifou.etat === "Inactif depuis 10 jours" && etat.Autre && etat.Autre.etat === "Vacances", JSON.stringify(etat));
+
+/* ---------- « Mettre à jour depuis cette page » : liste enregistrée avec le tag ; hors page des membres, une explication ---------- */
+{
+    const messages = [];
+    w.eval("var STOCKAGE = {ALLIANCE : 'allianzzz_alliance'}; var TOAST_INFO = {}; var Donnees = {ecrireStockage : (c, v) => localStorage.setItem(c, JSON.stringify(v)), lireStockage : (c, d) => JSON.parse(localStorage.getItem(c)) ?? d};");
+    w.Toast = {afficher : (o) => messages.push(o.text)};
+    w.document.body.innerHTML = '<span id="tag_alliance">GDD</span><p>Reine</p>';
+    const hors = w.Alliance.mettreAJourDepuisPage();
+    w.document.body.innerHTML = '<span id="tag_alliance">GDD</span><table id="tabMembresAlliance"><tr><th>Pseudo</th><th>Terrain</th></tr><tr><td><a href="Membre.php?Pseudo=Proche">Proche</a></td><td>1 500 000</td></tr></table>';
+    const lus2 = w.Alliance.mettreAJourDepuisPage(), enr = JSON.parse(w.localStorage.getItem("allianzzz_alliance"));
+    verifier("mise à jour depuis la page : liste enregistrée avec le tag de l'alliance ; hors page des membres, une explication",
+        Object.keys(hors).length === 0 && messages.length === 1 && lus2.Proche && enr && enr.tag === "GDD" && enr.membres.Proche, JSON.stringify(enr));
+}
 
 console.log(`\n${ok} OK, ${ko} KO`);
 process.exit(ko ? 1 : 0);

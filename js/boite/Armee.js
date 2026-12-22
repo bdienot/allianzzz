@@ -43,7 +43,7 @@ class BoiteArmee extends Boite
             zone.html(`${VueArmee.tableau(compte)}
                 <h3>Sorties en cours</h3>${VueArmee.sorties(compte.sorties)}
                 <p class="o_ar_pied">${compte.lu ? `Lue ${moment(compte.lu).fromNow()}` : "Lecture incomplète"} · <button type="button" id="o_boiteArmeeActualiser" class="o_button">Actualiser</button>
-                    · <a href="fourmiliere.php#armee">Journal et évolution</a> · <a href="Armee.php">Page Armée</a></p>`);
+                    · <a href="fourmiliere.php#o_armee">Journal et évolution</a> · <a href="Armee.php">Page Armée</a></p>`);
             VueArmee.animer(zone, () => this.charger());
             $("#o_boiteArmeeActualiser").click(() => this.charger(true));
         }).catch((erreur) => {

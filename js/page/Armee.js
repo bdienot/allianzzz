@@ -64,7 +64,7 @@ class PageArmee
                 resume = dehors.getSommeUnite() ? `<p class="o_ar_resume">Troupes dehors : <span class="o_gras">${numeral(dehors.getSommeUnite()).format()}</span> unités, ${IMG_ATT} ${numeral(dehors.getTotalAtt(monProfil.niveauRecherche[RECH.ARMES])).format()}, ${IMG_POMME} ${numeral(Math.round(dehors.getConsommation(1))).format()} par jour.</p>` : "",
                 note = inconnues ? `<p class="o_ar_note">${inconnues > 1 ? inconnues + " sorties ont été lancées" : "Une sortie a été lancée"} sans l'extension ou depuis un autre navigateur : sa composition est inconnue et ne compte pas dans les totaux tant qu'elle n'est pas saisie.</p>` : "";
             table.after(`<div id="o_ar_bloc" class="simulateur o_ar_ajout o_ar_bloc"><h3>Sorties en cours</h3>${VueArmee.sorties(compte.sorties)}${resume}${note}
-                <p class="o_ar_pied"><a href="fourmiliere.php#armee">Synthèse et historique de l'armée</a> · <button type="button" id="o_ar_actualiser" class="o_button">Actualiser</button></p></div>`);
+                <p class="o_ar_pied"><a href="fourmiliere.php#o_armee">Synthèse et historique de l'armée</a> · <button type="button" id="o_ar_actualiser" class="o_button">Actualiser</button></p></div>`);
             // même largeur que le tableau de la garnison (qui prend celle de son contenu), centré comme lui
             const caler = () => $("#o_ar_bloc").css({boxSizing : "border-box", width : table.outerWidth() + "px", marginLeft : "auto", marginRight : "auto"});
             caler();

@@ -72,7 +72,7 @@ class BoiteTdc extends Boite
             <table class="o_maxWidth" cellspacing=0><tbody>${periodes.map(([libelle, heures]) => `<tr><td>Sur ${libelle}</td><td class="o_right">${signe(BoiteTdc.variation(entrees, maintenant - heures * heure))}</td></tr>`).join("")}</tbody></table>
             <h3 class="o_marginT15">Derniers événements</h3>
             <table class="o_maxWidth" cellspacing=0><tbody>${lignes || "<tr><td>Aucun événement enregistré : l'historique se remplit à la lecture des rapports de la messagerie.</td></tr>"}</tbody></table>
-            <p class="o_marginT15">${numeral(entrees.length).format()} événement(s) enregistré(s) · <a href="fourmiliere.php#historique">Historique complet</a></p>`);
+            <p class="o_marginT15">${numeral(entrees.length).format()} événement(s) enregistré(s) · <a href="fourmiliere.php#o_historique">Historique complet</a></p>`);
         return this;
     }
 }

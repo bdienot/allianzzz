@@ -205,7 +205,7 @@ class Alliance
         const membres = {};
         $.each(array, function(index, ligne) {
             const membre = {
-                pseudo: $(ligne.Pseudo).filter('a').text(),
+                pseudo: Dom.parseHtml("<div>" + (ligne.Pseudo || "") + "</div>").find('a').first().text(),
                 rang: ligne.Rang,
                 terrain: ligne.Terrain,
                 etat: ligne.etat,
@@ -233,20 +233,6 @@ class Alliance
     }
 
     /**
-     * Charge les membres depuis localStorage
-     */
-    static chargerMembres()
-    {
-        try {
-            const data = Donnees.lireStockage(STOCKAGE.ALLIANCE, {});
-            return data.membres || {};
-        } catch (error) {
-            console.warn("Allianzzz : erreur lors du chargement des membres d'alliance :", error);
-            return {};
-        }
-    }
-
-    /**
      * Force la mise à jour des membres depuis la page actuelle
      */
     static mettreAJourDepuisPage()
@@ -261,6 +247,7 @@ class Alliance
             const tableMembres = $('#tabMembresAlliance');
 
             if (tableMembres.length === 0) {
+                Toast.afficher({...TOAST_INFO, text : "Ouvrez la page des membres de l'alliance (Alliance → Membres), puis cliquez à nouveau sur « Mettre à jour depuis cette page »."});
                 return {};
             }
 
@@ -269,7 +256,8 @@ class Alliance
             // Sauvegarder dans localStorage
             Donnees.ecrireStockage(STOCKAGE.ALLIANCE, {
                 membres: membres,
-                timestamp: new Date().toISOString()
+                timestamp: new Date().toISOString(),
+                tag: Alliance.tagActuel()
             });
 
             // Rafraîchir l'affichage si ComptePlus est disponible

@@ -6,7 +6,8 @@
  **********************************************************************/
 
 /**
-* Remplace le contenu de fourmiliere.php par trois onglets : la synthèse (informations, reine, ressources,
+* Sur fourmiliere.php#o_synthese (ou #o_armee, #o_historique : onglet ouvert), remplace le contenu de la page par trois
+* onglets ; sans ce marqueur, la page « Ma Fourmilière » du jeu reste intacte. Les trois onglets : la synthèse (informations, reine, ressources,
 * constructions, recherches), l'historique TDC (Historique.afficherDans) et l'armée (état complet, évolution,
 * journal des sorties : VueArmee).
 *
@@ -14,6 +15,38 @@
 */
 class PageFourmiliere
 {
+    /**
+    * Onglet demandé par l'adresse : « synthese », « armee » ou « historique » ; null si l'adresse ne demande pas la
+    * synthèse (page du jeu). Les anciens liens #armee et #historique restent acceptés.
+    *
+    * @static
+    * @return {String|null}
+    */
+    static ongletDemande(hash = location.hash)
+    {
+        const m = String(hash || "").match(/^#(?:o_)?(synthese|armee|historique)$/);
+        return m && (m[1] !== "synthese" || hash.startsWith("#o_")) ? m[1] : null;
+    }
+    static demandee()
+    {
+        return PageFourmiliere.ongletDemande() !== null;
+    }
+    /**
+    * Sur fourmiliere.php, passer de la page du jeu à la synthèse (ou l'inverse, ou d'un onglet demandé à un autre par
+    * un lien) ne change que la fin de l'adresse : la page est rechargée pour être affichée par la bonne route.
+    *
+    * @static
+    */
+    static suivreAdresse()
+    {
+        let onglet = PageFourmiliere.ongletDemande();
+        window.addEventListener("hashchange", () => {
+            const nouveau = PageFourmiliere.ongletDemande();
+            if(nouveau === onglet) return;
+            onglet = nouveau;
+            location.reload();
+        });
+    }
     constructor()
     {
         /**
@@ -36,8 +69,8 @@ class PageFourmiliere
         this.creerOnglets();
         this.afficherIndicateurChargement();
         // onglet demandé par l'adresse (liens des boîtes Armée et Historique TDC du bandeau)
-        if(location.hash === "#armee") this.afficherOnglet("armee");
-        if(location.hash === "#historique") this.afficherOnglet("historique");
+        const onglet = PageFourmiliere.ongletDemande();
+        if(onglet !== "synthese") this.afficherOnglet(onglet);
         this.synthese.charger().then(() => {
             this.synthese.sauvegarder();
             this.afficherInfosJoueur();

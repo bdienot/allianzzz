@@ -86,12 +86,13 @@ const ext = (w, cle) => JSON.parse(w.localStorage.getItem("chrome:" + cle));
     const w5 = fenetre("s4");
     const abime = {format : "allianzzz-donnees", version : 1, date : exporte.date, preferences : {S4 : "[1, 2]"}, historiques : {
         historique_S4 : {bon : h(7), sansDate : {type : "Butin", qte : 1}, dateIllisible : {type : "Butin", date : "hier", qte : 1},
-            sansType : {date : "2026-12-01T10:00:00.000Z"}, texte : "x", nul : null, tableau : [1]},
+            sansType : {date : "2026-12-01T10:00:00.000Z"}, texte : "x", nul : null, tableau : [1],
+            dateNulle : {type : "Butin", date : null, qte : 1}, qteTexte : {type : "Butin", date : "2026-12-01T10:00:00.000Z", qte : "beaucoup"}},
         armee_S4 : {journal : [sortie(1), {type : "chasse", id : 2, unite : "beaucoup"}, {type : "autre", id : 3}, {type : "attaque", id : 4, pertes : [1, -2]}, "x", null],
             photos : {"2026-12-01" : {t : 1, terrain : [1, 2]}, "2026-12-02" : {terrain : "x"}, "pas un jour" : {t : 1}, "2026-12-03" : null}}
     }};
     const bilan5 = await w5.Donnees.importer(abime);
-    verifier("import : entrées TDC sans type ou sans date lisible écartées", Object.keys(ext(w5, "allianzzz_historique_S4")).join() === "bon", JSON.stringify(ext(w5, "allianzzz_historique_S4")));
+    verifier("import : entrées TDC sans type, sans date lisible (ou nulle, lue comme 1970) ou à quantité non numérique écartées", Object.keys(ext(w5, "allianzzz_historique_S4")).join() === "bon", JSON.stringify(ext(w5, "allianzzz_historique_S4")));
     verifier("import : sorties et photos de l'armée illisibles écartées",
         ext(w5, "allianzzz_armee_S4").journal.length === 1 && Object.keys(ext(w5, "allianzzz_armee_S4").photos).join() === "2026-12-01" && bilan5.serveurs.S4 === 3, JSON.stringify(ext(w5, "allianzzz_armee_S4")) + " " + JSON.stringify(bilan5));
     verifier("import : préférences qui ne sont pas un objet ignorées", bilan5.preferences === false && w5.localStorage.getItem("allianzzz_parametre") === null);
@@ -121,6 +122,36 @@ const ext = (w, cle) => JSON.parse(w.localStorage.getItem("chrome:" + cle));
     /* ---- préférences : boutons ---- */
     const boite = lire("js/boite/Parametres.js");
     verifier("préférences : boutons Exporter et Importer branchés", /id="o_prefExporter"/.test(boite) && /id="o_prefImporter"/.test(boite) && /Donnees\.telecharger\(\)/.test(boite) && /Donnees\.importer\(contenu\)/.test(boite));
+
+
+    /* ---- réinstallation : marques des conversations lues effacées, la messagerie est relue ---- */
+    {
+        const marques = ["allianzzz_historique_conversations", "allianzzz_historique_derniereAnalyse", "allianzzz_armee_rapportsRelus2"];
+        const wi = fenetre("s5", (f) => marques.forEach((m) => f.localStorage.setItem(m, "1")));
+        wi.eval("var STOCKAGE = {HISTORIQUE_CONVERSATIONS : 'allianzzz_historique_conversations', HISTORIQUE_ANALYSE : 'allianzzz_historique_derniereAnalyse'}; var AnalyseMessagerie = {CLE_RELECTURE_ARMEE : 'allianzzz_armee_rapportsRelus2'};");
+        // stockage du site d'une installation précédente, stockage de l'extension vide (réinstallation)
+        const premiere = await wi.Donnees.verifierInstallation();
+        const effacees = marques.every((m) => wi.localStorage.getItem(m) === null);
+        const id = ext(wi, "allianzzz_installation");
+        marques.forEach((m) => wi.localStorage.setItem(m, "1"));
+        const seconde = await wi.Donnees.verifierInstallation();
+        verifier("réinstallation : marques des conversations lues effacées une fois, gardées ensuite",
+            premiere === true && effacees && typeof id === "string" && wi.localStorage.getItem("allianzzz_installation") === id
+            && seconde === false && marques.every((m) => wi.localStorage.getItem(m) === "1"));
+        const exporte = await wi.Donnees.exporter();
+        verifier("réinstallation : l'identifiant d'installation n'est pas exporté", !JSON.stringify(exporte).includes("installation"));
+    }
+
+    /* ---- import : messages d'erreur, clés du prototype ---- */
+    {
+        const w6 = fenetre("s4"), message = async (c) => { try{ await w6.Donnees.importer(c); return ""; }catch(e){ return e.message; } };
+        const m1 = await message({format : "allianzzz-donnees", version : 2, historiques : {}});
+        const m2 = await message({format : "allianzzz-donnees", version : "1", historiques : {}});
+        verifier("import : version plus récente annoncée comme telle, format inconnu annoncé comme tel", /plus récente/.test(m1) && /inconnu/.test(m2) && !/plus récente/.test(m2), JSON.stringify([m1, m2]));
+        const vrai = new (require("vm").Script)(fs.readFileSync(require("path").join(__dirname, "..", "js/commun/Texte.js"), "utf8") + "\n;Texte").runInNewContext({});
+        const n = vrai.neutraliser(JSON.parse('{"a":1,"__proto__":{"x":1},"constructor":2,"b":{"prototype":3,"c":4}}'));
+        verifier("neutraliser : clés __proto__, constructor et prototype écartées", JSON.stringify(n) === '{"a":1,"b":{"c":4}}' && ({}).x === undefined, JSON.stringify(n));
+    }
 
     console.log(`\n${ok} OK, ${ko} KO`);
     process.exit(ko ? 1 : 0);

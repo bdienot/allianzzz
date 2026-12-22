@@ -39,7 +39,11 @@ class Texte
             return valeur.map((v) => Texte.neutraliser(v));
         if(valeur && typeof valeur === "object"){
             const resultat = {};
-            for(const cle of Object.keys(valeur)) resultat[Texte.neutraliser(cle)] = Texte.neutraliser(valeur[cle]);
+            // clés qui toucheraient au prototype des objets : écartées
+            for(const cle of Object.keys(valeur)){
+                if(cle === "__proto__" || cle === "constructor" || cle === "prototype") continue;
+                resultat[Texte.neutraliser(cle)] = Texte.neutraliser(valeur[cle]);
+            }
             return resultat;
         }
         return valeur;

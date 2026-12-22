@@ -19,9 +19,16 @@ class Jeu
     * Navigue vers une page du jeu comme le ferait un clic sur un lien.
     * Fourmizzz complète les liens vers ses pages de données (Membre.php, alliance.php...) au moment du clic :
     * on passe donc par un vrai lien plutôt que par location.href ou window.open.
+    * Seules les pages du jeu (chemin relatif « page.php?… ») sont acceptées : ni autre site, ni « javascript: ».
+    *
+    * @return {Boolean} false si l'adresse a été refusée
     */
     static naviguer(url, nouvelOnglet = false)
     {
+        if(!Jeu.estPageDuJeu(url)){
+            console.warn("Allianzzz : adresse refusée :", url);
+            return false;
+        }
         const lien = document.createElement("a");
         lien.href = url;
         if(nouvelOnglet) lien.target = "_blank";
@@ -30,6 +37,14 @@ class Jeu
         lien.dispatchEvent(new MouseEvent("mousedown", {bubbles : true}));
         lien.click();
         lien.remove();
+        return true;
+    }
+    /**
+    * Adresse relative d'une page du jeu : « Membre.php?Pseudo=… », « alliance.php?Membres », « fourmiliere.php#o_armee ».
+    */
+    static estPageDuJeu(url)
+    {
+        return /^[A-Za-z][\w-]*\.php(\?[^#:]*)?(#[\w-]*)?$/.test(String(url == null ? "" : url));
     }
     /**
     * Renvoie si le joueur à du compte plus.

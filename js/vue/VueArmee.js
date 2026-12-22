@@ -129,6 +129,11 @@ class VueArmee
     */
     static animer(racine, apresSaisie = () => {})
     {
+        // page Armée et boîte Armée peuvent être ouvertes ensemble : chaque compte à rebours reçoit un id unique,
+        // sans quoi le second remplace le premier et l'un des deux reste vide
+        racine.find(".o_ar_reste").each((i, elt) => {
+            if(!/_n\d+$/.test(elt.id)) elt.id += "_n" + (VueArmee._numeroCompte = (VueArmee._numeroCompte || 0) + 1);
+        });
         racine.find(".o_ar_reste").each((i, elt) => Temps.compteARebours(Math.max(0, Math.round((parseInt($(elt).data("fin")) - Date.now()) / 1000)), elt.id));
         // tous les gestionnaires « .o_ar » (clic et touche Entrée) : sans quoi chaque appel en ajoute
         racine.off(".o_ar").on("click.o_ar", ".o_ar_saisir", (e) => {

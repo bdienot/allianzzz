@@ -43,6 +43,9 @@ verifier("Armee : clés au libellé du jeu, élites comprises", armee.unite[0] =
 const avant = new w.Armee(); avant.unite = [100, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 const xp = w.Combat.ajouterXP("Rapport - 10 Jeunes Soldates Naines sont devenues Soldates Naines - 4 Jeunes Soldates sont devenues Soldates - 2 Licornes sont devenues fées", avant);
 verifier("Combat.ajouterXP : passages lus au pluriel, libellé inconnu ignoré", xp.unite[0] === 90 && xp.unite[1] === 10 && xp.unite[3] === 46 && xp.unite[4] === 4 && xp.unite.every((n) => Number.isFinite(n)), JSON.stringify(xp.unite));
+const avantXP = new w.Armee(); avantXP.unite = new Array(14).fill(0); avantXP.unite[0] = 5000;
+const xp2 = w.Combat.ajouterXP("Rapport - 1\u00a0590 Jeunes Soldates Naines sont devenues Soldates Naines - 2\u202f000 Jeunes Soldates Naines sont devenues Soldates Naines", avantXP);
+verifier("Combat.ajouterXP : nombres à espace insécable (1 590) lus en entier", xp2.unite[0] === 1410 && xp2.unite[1] === 3590, JSON.stringify(xp2.unite.slice(0, 3)));
 
 /* ---------- 3. vraies pages du jeu ---------- */
 if(!fs.existsSync(JEU)) console.log("SAUTÉ : vraies pages absentes (" + JEU + "), tests 3 non faits");

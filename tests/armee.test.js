@@ -86,6 +86,14 @@ const CLE = "chrome:allianzzz_armee_S4";
     verifier("composition lue : noms au pluriel", lc("Troupes en attaques : 1 590 Jeunes Soldates Naines, 305 Soldates Naines. Arrivée demain à 04h57") === unite(1590, 305).join(","), lc("Troupes en attaques : 1 590 Jeunes Soldates Naines, 305 Soldates Naines."));
     verifier("composition lue : singulier, élites, « et », abréviations", lc("Troupes en attaque : 1 Tank d’Élite, 12\u00a0000 Tanks et 3 SE.") === Object.assign(new Array(14).fill(0), {9 : 3, 10 : 12000, 11 : 1}).join(","), lc("Troupes en attaque : 1 Tank d’Élite, 12\u00a0000 Tanks et 3 SE."));
     verifier("pas de composition sans « Troupes en … : »", lc("- Vous allez attaquer Bob (Terrain de chasse) dans 16 heures 12 minutes") === null);
+    {
+        const tk = Object.assign(new Array(14).fill(0), {9 : 5, 10 : 6});
+        verifier("composition lue sans point avant « Arrivée », nombres à points (1.590)",
+            lc("Troupes en chasses : 5 Soldates d'Élites et 6 Tanks Arrivée à 02h12") === tk.join(",") && lc("Troupes en attaques : 1.590 Jeunes Soldates Naines.") === unite(1590).join(","),
+            [lc("Troupes en chasses : 5 Soldates d'Élites et 6 Tanks Arrivée à 02h12"), lc("Troupes en attaques : 1.590 Jeunes Soldates Naines.")].join(" | "));
+        verifier("composition en partie illisible (unité inconnue) : rien n'est lu, l'envoi garde la sienne ; ouvrières ignorées",
+            lc("Troupes en attaques : 1 590 Jeunes Soldates Naines, 12 Licornes.") === null && lc("Troupes en chasses : 10 Ouvrières, 7 JSN.") === unite(7).join(","));
+    }
     const ligneAttaque = (html) => { const d = w.document.createElement("div"); d.innerHTML = html; return TD.lignesAttaques(w.$(d), 1000); };
     const ligneJeu = (id, cible, compo, secondes, lieu = "Terrain de chasse") => `- Vous allez attaquer <span class="gras"><a href="#">${cible}</a>(<a href="#">TAG</a>)</span> (${lieu}) dans <span id="attaque_${id}" class="gras">16 heures</span><script>reste(${secondes}, "attaque_${id}")</script><br><small><em>Troupes en attaques : ${compo}.<br>Arrivée demain à 04h57</em></small><br><br>`;
     // page du jeu : les lignes se suivent dans un même bloc

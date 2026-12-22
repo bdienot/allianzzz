@@ -1,13 +1,18 @@
 # Allianzzz
 
-Allianzzz est une extension Chrome et Firefox pour le jeu [Fourmizzz](https://www.fourmizzz.fr). Elle ajoute au jeu des
-outils pour jouer en alliance : membres de l'alliance sous la boîte Compte+, demandes de convois, suivi de l'armée,
-historique du terrain de chasse (TDC), synthèse de la fourmilière. Version actuelle : **1.0.0**.
+Allianzzz est une extension Chrome et Firefox pour le jeu [Fourmizzz](https://www.fourmizzz.fr). 
+
+Elle ajoute au jeu des outils pour jouer en alliance : membres de l'alliance sous la boîte Compte+, demandes de convois.
+
+Elle ajoute également des fonctionnalités pratiques pour le joueur : suivi de l'armée en chasse et en attaque, historique du terrain de chasse (TDC), synthèse de la fourmilière. 
+
+Version actuelle : **1.0.0**.
 
 Dépôt : <https://github.com/bdienot/allianzzz>
 
-Elle ne modifie ni l'apparence des éléments du jeu ni celle des autres extensions installées, et ne dépend d'aucun
-service extérieur au jeu.
+Elle ajoute ses propres éléments (bandeau, boîtes, colonnes, entrée de menu) sans remplacer les pages du jeu, ne modifie
+pas l'apparence des autres extensions installées, et ne dépend d'aucun service extérieur au jeu. Seule retouche d'un
+élément du jeu : la jauge de terrain de la boîte d'infos est surlignée en rouge quand des ouvrières sont sans terrain.
 
 ## Installation ##
 
@@ -71,7 +76,8 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
   et de défense), arrêtée au bas de la fenêtre et qui défile, suivie du rappel des demandes de convois. Sans Compte+, l'extension recrée la boîte : pontes, constructions, recherches,
   attaques, convois et chasses en cours, relevés au passage sur les pages du jeu.
 - **Synthèse** de la fourmilière (ressources, reine, constructions, recherches, armée, historique TDC), par l'entrée
-  « Synthèse » ajoutée au menu « Fourmilière » du jeu.
+  « Synthèse » ajoutée au menu « Fourmilière » du jeu. Elle s'ouvre sur `fourmiliere.php#o_synthese` (onglets
+  `#o_armee` et `#o_historique`) ; sans ce marqueur, la page « Ma Fourmilière » du jeu reste telle quelle.
 - **Historique TDC** : lecture des rapports de la messagerie (attaques, invasions, butins, chasses, rébellions),
   graphique d'évolution, statistiques et filtres ; historique conservé sans limite, uniquement sur votre ordinateur.
 - **Armée** : colonnes « En chasse », « En attaque » et « Total » ajoutées au tableau du jeu, et sorties en cours

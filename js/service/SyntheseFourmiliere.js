@@ -425,7 +425,7 @@ class SyntheseFourmiliere
     */
     niveauTechnologique()
     {
-        return monProfil.niveauRecherche.reduce((total, niveau) => total + (niveau || 0), 0);
+        return monProfil.niveauRecherche.reduce((total, niveau) => total + Math.max(0, niveau || 0), 0); // -1 : niveau inconnu
     }
     /**
     * Somme des niveaux de construction connus.
@@ -435,7 +435,7 @@ class SyntheseFourmiliere
     */
     niveauConstruction()
     {
-        return monProfil.niveauConstruction.reduce((total, niveau) => total + (niveau || 0), 0);
+        return monProfil.niveauConstruction.reduce((total, niveau) => total + Math.max(0, niveau || 0), 0); // -1 : niveau inconnu
     }
     /**
     * Données réellement lues (et non calculées), pour le message sous la synthèse.

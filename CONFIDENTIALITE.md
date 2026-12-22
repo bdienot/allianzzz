@@ -16,23 +16,27 @@ et ce qu'elle en fait.
 
 L'extension agit uniquement sur les pages `https://*.fourmizzz.fr`. Pour fonctionner, elle lit dans ces pages :
 
-- les informations de votre compte de jeu : pseudo, alliance, terrain, armée, constructions et recherches en cours ;
+- les informations de votre compte de jeu : pseudo, alliance, terrain, armée, ressources, ponte de la reine,
+  constructions et recherches (niveaux et évolutions en cours) ;
 - la liste des membres de votre alliance (pseudo, rang, terrain, activité) ;
 - les rapports de combat et de chasse de votre messagerie de jeu, pour l'historique du terrain de chasse ;
 - les demandes de convois publiées sur le forum de votre alliance ;
 - les exports publics de l'API de Fourmizzz (classements des joueurs et des alliances).
 
 Elle observe aussi les requêtes d'envoi de chasses et d'attaques vers `AcquerirTerrain.php` et `ennemie.php` sur
-`*.fourmizzz.fr`, pour retenir la composition des troupes envoyées. Ces requêtes ne sont ni bloquées ni modifiées.
+`*.fourmizzz.fr`, pour retenir les troupes envoyées : composition, et selon l'envoi la surface chassée ou la cible et
+le lieu attaqué. Ces requêtes ne sont ni bloquées ni modifiées, et ce relevé est effacé au bout d'une heure.
 
 ## Données conservées
 
 Les données sont conservées dans votre navigateur, à deux endroits :
 
-- le stockage de l'extension : historique du terrain de chasse, historique de l'armée, envois de troupes des
-  dernières heures ;
-- le stockage du site du jeu (`*.fourmizzz.fr`) : troupes en sortie, membres de l'alliance, préférences, demandes de
-  convois déjà lues et une copie des exports publics de l'API du jeu.
+- le stockage de l'extension : historique du terrain de chasse, historique de l'armée, envois de troupes de la
+  dernière heure, et un identifiant tiré au hasard qui sert seulement à reconnaître une réinstallation ;
+- le stockage du site du jeu (`*.fourmizzz.fr`) : votre profil de jeu (coordonnées, niveaux, alliance), les
+  évolutions en cours (ponte, constructions, recherches, convois), les troupes en sortie, les membres de l'alliance,
+  les préférences, les conversations et demandes de convois déjà lues, et une copie des exports publics de l'API du
+  jeu. Quelques pages lues récemment sont aussi gardées le temps de la session du navigateur.
 
 Elles ne quittent pas votre ordinateur, sauf si vous les exportez vous-même dans un fichier depuis les Préférences.
 
@@ -55,7 +59,8 @@ L'extension n'envoie des données qu'aux serveurs du jeu :
   section « Convois Allianzzz », l'extension la crée quand vous ouvrez le forum.
 
 Ces messages sont visibles par les membres de votre alliance, comme tout message du forum. Les autres requêtes de
-l'extension au jeu ne font que lire des pages (armée, ressources, membres, messagerie, forum).
+l'extension au jeu ne font que lire des pages (armée, ressources, reine, constructions, laboratoire, membres,
+messagerie, forum) et l'API publique du jeu.
 
 Aucune donnée n'est vendue, transmise ou partagée avec qui que ce soit d'autre, ni utilisée à d'autres fins que les
 fonctions de l'extension.

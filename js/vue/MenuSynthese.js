@@ -20,6 +20,6 @@ class MenuSynthese
     {
         if($("#o_menuSynthese").length) return;
         // même présentation que les entrées du jeu (icône de « Ma Fourmilière »)
-        $("#menuFourmiliere").append(`<li id="o_menuSynthese"><a class="boutonMaFourmiliere" href="fourmiliere.php" title="Synthèse de la fourmilière (Allianzzz)"><span></span>Synthèse</a></li>`);
+        $("#menuFourmiliere").append(`<li id="o_menuSynthese"><a class="boutonMaFourmiliere" href="fourmiliere.php#o_synthese" title="Synthèse de la fourmilière (Allianzzz)"><span></span>Synthèse</a></li>`);
     }
 }

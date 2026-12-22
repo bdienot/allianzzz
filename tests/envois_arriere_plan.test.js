@@ -101,6 +101,37 @@ P4b.TD.enregistrerChasse(unite, 25000);
 P4b.TD.enregistrerChasse(unite, 25000);
 verifier("une 4e chasse identique lancée depuis la page : 4 sorties", P4b.TD.charger().length === 4, JSON.stringify(P4b.TD.charger().length));
 
+// un second onglet qui n'a pas vu la marque (lue avant qu'elle ne soit écrite) ne reprend rien une seconde fois
+P4b.w.localStorage.removeItem("allianzzz_envoisRepris");
+await P4b.TD.reprendreEnvois();
+verifier("marque de reprise perdue (autre onglet) : les envois déjà repris ne sont pas recopiés", P4b.TD.charger().length === 4, JSON.stringify(P4b.TD.charger().length));
+const Tp = Date.now() + 50, P4d = page("https://s4.fourmizzz.fr/Ressources.php");
+P4d.w.localStorage.setItem("chrome:allianzzz_envois", "[]");
+P4d.TD.enregistrerChasse(unite, 40000);
+P4d.w.localStorage.setItem("chrome:allianzzz_envois", JSON.stringify([{type : "chasse", hote : "s4.fourmizzz.fr", lancee : Tp, terrain : "40000", unites : {1 : "12000"}}]));
+await P4d.TD.reprendreEnvois();
+P4d.w.localStorage.removeItem("allianzzz_envoisRepris");
+await P4d.TD.reprendreEnvois();
+verifier("envoi absorbé par celui de la page, puis revu par un autre onglet : une seule sortie", P4d.TD.charger().length === 1, JSON.stringify(P4d.TD.charger()));
+
+// formulaire de chasse hors Compte+ : un second clic pendant la relecture de la page Armée n'envoie rien en plus
+{
+    const P = page("https://s4.fourmizzz.fr/Ressources.php"), $ = P.w.$;
+    $(P.w.document.body).append("<form action='AcquerirTerrain.php'><input id='AcquerirTerrain' name='AcquerirTerrain' value='100'><button type='submit'>Lancer</button></form>");
+    let finirLecture;
+    $.ajax = () => new Promise((r) => { finirLecture = r; });
+    const form = P.w.document.querySelector("form");
+    let envoyes = 0, bloques = 0;
+    form.requestSubmit = () => { envoyes++; };
+    P.TD.suivreFormulaires();
+    const soumettre = () => { const ev = new P.w.Event("submit", {bubbles : true, cancelable : true}); form.dispatchEvent(ev); if(ev.defaultPrevented) bloques++; else envoyes++; };
+    soumettre();
+    soumettre();
+    finirLecture("<html><body><table class='simulateur'></table></body></html>");
+    await pause(20);
+    verifier("chasse hors Compte+ : second clic pendant la relecture retenu, un seul envoi", bloques === 2 && envoyes === 1, JSON.stringify({bloques, envoyes}));
+}
+
 /* ---------- 4. page du jeu illisible (session expirée) : rien n'est lu ni effacé ---------- */
 const P4c = page("https://s4.fourmizzz.fr/Reine.php");
 P4c.TD.sauvegarder([{type : "chasse", id : 5, unite : unite, lancee : Date.now() - 6e5, retour : Date.now() + 3.6e6, vu : Date.now() - 6e5, terrain : 25000}]);

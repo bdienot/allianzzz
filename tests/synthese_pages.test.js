@@ -34,5 +34,22 @@ page.analyserProductionLocale=function(){this.donneesRessources={stockNourriture
  $.ajax=()=>$.Deferred().reject().promise(); w.sessionStorage.clear();
  const p3=Object.create(P.prototype); await p3.chargerDonneesRecherche();
  chk('page inaccessible : données vides', p3.donneesRecherche.liste.length===0);
- console.log(`\n${ok} OK, ${ko} KO`);
+ // adresse : la synthèse n'est servie que sur fourmiliere.php#o_… ; sans marqueur, la page du jeu reste intacte
+{
+    const P = w.PageFourmiliere, o = (h) => P.ongletDemande(h);
+    const okAdr = o("") === null && o("#") === null && o("#synthese") === null && o("#autre") === null
+        && o("#o_synthese") === "synthese" && o("#o_armee") === "armee" && o("#o_historique") === "historique"
+        && o("#armee") === "armee" && o("#historique") === "historique";
+    const nom = "adresse : synthèse seulement sur fourmiliere.php#o_synthese / #o_armee / #o_historique (anciens #armee, #historique acceptés)";
+    if(typeof verifier === "function") verifier(nom, okAdr); else if(typeof chk === "function") chk(nom, okAdr); else { console.log((okAdr ? "OK  " : "KO  ") + nom); if(!okAdr) process.exitCode = 1; }
+}
+// navigation de l'extension : seulement vers les pages du jeu
+{
+    const J = w.Jeu, p = (u) => J.estPageDuJeu(u);
+    chk("navigation : pages du jeu acceptées, autres adresses refusées (javascript:, autre site, chemin absolu)",
+        p("Membre.php?Pseudo=Bob%20Le") && p("alliance.php?Membres") && p("fourmiliere.php#o_armee") && p("ennemie.php?Attaquer=12&lieu=1") && p("classementAlliance.php?alliance=GDD")
+        && !p("javascript:alert(1)") && !p("https://exemple.org/x.php") && !p("//exemple.org/a.php") && !p("/Armee.php") && !p("a.php?x=javascript:1") && !p("") && !p(null)
+        && J.naviguer("javascript:alert(1)") === false);
+}
+console.log(`\n${ok} OK, ${ko} KO`);
 })();

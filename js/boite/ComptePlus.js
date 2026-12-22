@@ -169,7 +169,8 @@ class BoiteComptePlus
         // effet highlight si du terrain est decouvert
         const scriptConso = $("#tableau_boite_info").next().text();
         if(!scriptConso.includes("content:")) return;
-        let tooltipConso = $("<div></div>").append(scriptConso.split("content:")[1].split("})")[0].replace(/"/g, '').replace(/\/$/, ''));
+        // lu hors de la page (Dom.parseHtml) : le HTML de l'infobulle n'est jamais inséré dans le document
+        const tooltipConso = Dom.parseHtml("<div>" + scriptConso.split("content:")[1].split("})")[0].replace(/"/g, '').replace(/\/$/, '') + "</div>");
         if(Jeu.terrain * 48 !== numeral(tooltipConso.find("td:eq(7)").text()).value() + numeral(tooltipConso.find("td:eq(8)").text()).value() && Jeu.ouvrieres > Jeu.terrain)
             $("#boite_info_tdc .jauge").addClass("o_highlight_error");
     }
@@ -185,7 +186,7 @@ class BoiteComptePlus
         const compte = $("#boiteComptePlus");
         if(!compte.length) return this;
         if(!$("#o_boiteAlliance").length){
-            compte.after("<div id='o_boiteAlliance' class='boite_compte_plus'><div class='titre_colonne_cliquable' data-o-href='alliance.php?Membres' title='Membres de l&#39;alliance'><span id='o_titreAlliance'>Alliance</span></div>"
+            compte.after("<div id='o_boiteAlliance' class='boite_compte_plus'><div class='titre_colonne_cliquable' data-o-href='alliance.php?Membres' role='link' tabindex='0' title='Membres de l&#39;alliance'><span id='o_titreAlliance'>Alliance</span></div>"
                 + "<div class='contenu_boite_compte_plus'><div id='o_membresAlliance'></div></div></div>");
             this.surveillerPlacement();
             BoiteComptePlus.bloquerDefilementPage(document.getElementById("o_boiteAlliance"));
@@ -205,6 +206,8 @@ class BoiteComptePlus
     {
         if(!boite) return;
         boite.addEventListener("wheel", (e) => {
+            // Ctrl+molette (et pincement du pavé tactile) : zoom du navigateur, laissé tel quel
+            if(e.ctrlKey) return;
             const liste = e.target instanceof Element ? e.target.closest(".o_membresListe") : null;
             if(liste && boite.contains(liste) && liste.scrollHeight > liste.clientHeight) return;
             e.preventDefault();
@@ -466,7 +469,10 @@ class BoiteComptePlus
         });
 
         html += "</div></div>";
+        // la liste redessinée (membres relus) garde sa position de défilement
+        const defilement = section.find(".o_membresListe").scrollTop() || 0;
         section.html(html);
+        if(defilement) section.find(".o_membresListe").scrollTop(defilement);
         return this.afficherRappelConvois();
     }
 }

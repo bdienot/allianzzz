@@ -48,7 +48,7 @@ const page = new JSDOM(`<body><ul id="menuFourmiliere"><li><a class="boutonMaFou
 page.window.$ = page.window.jQuery = require("jquery")(page.window);
 page.window.eval(lire("js/vue/MenuSynthese.js") + "\nMenuSynthese.afficher(); MenuSynthese.afficher();");
 const $p = page.window.$;
-verifier("menu Synthèse : une entrée ajoutée une seule fois, vers fourmiliere.php", $p("#o_menuSynthese").length === 1 && $p("#o_menuSynthese a").attr("href") === "fourmiliere.php" && $p("#o_menuSynthese").text() === "Synthèse");
+verifier("menu Synthèse : une entrée ajoutée une seule fois, vers fourmiliere.php#o_synthese (la page « Ma Fourmilière » du jeu reste à part)", $p("#o_menuSynthese").length === 1 && $p("#o_menuSynthese a").attr("href") === "fourmiliere.php#o_synthese" && $p("#o_menuSynthese").text() === "Synthèse");
 verifier("menu Synthèse : le menu Aide du jeu est intact", $p("#boutonAide").html() === '<li id="aide">Aide</li>');
 
 /* ---- échappement à l'affichage : un texte venu du jeu ou d'un fichier importé reste du texte ---- */

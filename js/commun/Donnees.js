@@ -66,6 +66,31 @@ class Donnees
         return navigator.locks.request("allianzzz_verrou_" + premiere, () => suite.length ? Donnees.avecVerrou(suite, action) : action());
     }
     /**
+    * Après une réinstallation, le stockage de l'extension repart vide (historique TDC, journal de l'armée) mais le
+    * stockage du site garde les marques des conversations déjà lues : la messagerie ne serait jamais relue. Un
+    * identifiant d'installation, tiré au premier lancement et rangé dans les deux stockages, le détecte : s'ils
+    * diffèrent, les marques (MARQUES_INSTALLATION) sont effacées et la messagerie est relue en entier.
+    *
+    * @return {Promise<Boolean>} true si les marques ont été effacées
+    */
+    static verifierInstallation()
+    {
+        if(!Donnees._extensionDisponible()) return Promise.resolve(false);
+        const cle = Donnees.CLE_INSTALLATION;
+        return Donnees.avecVerrou(cle, async () => {
+            const lu = await chrome.storage.local.get(cle);
+            let id = typeof lu[cle] === "string" ? lu[cle] : null;
+            if(!id){
+                id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+                await chrome.storage.local.set({[cle] : id});
+            }
+            if(localStorage.getItem(cle) === id) return false;
+            Donnees.MARQUES_INSTALLATION().forEach((marque) => localStorage.removeItem(marque));
+            localStorage.setItem(cle, id);
+            return true;
+        });
+    }
+    /**
     * Le stockage de l'extension est-il disponible ?
     *
     * @private
@@ -109,12 +134,14 @@ class Donnees
         };
     }
     /**
-    * Entrée d'historique TDC lisible : un objet avec un type (texte) et une date lisible.
+    * Entrée d'historique TDC lisible : un objet avec un type (texte), une vraie date (une date nulle serait lue
+    * comme 1970) et, si elle en a une, une quantité numérique (un texte fausserait les sommes du graphique).
     */
     static entreeTdcValide(entree)
     {
         return !!entree && typeof entree === "object" && !Array.isArray(entree) && typeof entree.type === "string" && entree.type !== ""
-            && !Number.isNaN(new Date(entree.date).getTime());
+            && entree.date != null && entree.date !== "" && !Number.isNaN(new Date(entree.date).getTime())
+            && (entree.qte == null || (typeof entree.qte === "number" && Number.isFinite(entree.qte)));
     }
     /**
     * Armée (nombre par unité) lisible : un tableau de nombres positifs ou nuls, au plus d'une case par unité.
@@ -191,7 +218,9 @@ class Donnees
     {
         if(!contenu || contenu.format !== Donnees.FORMAT || typeof contenu.historiques !== "object" || !contenu.historiques)
             throw new Error("ce fichier n'est pas un export d'Allianzzz");
-        if(contenu.version !== Donnees.VERSION_FORMAT) throw new Error("cet export vient d'une version plus récente d'Allianzzz");
+        if(typeof contenu.version === "number" && contenu.version > Donnees.VERSION_FORMAT)
+            throw new Error("cet export vient d'une version plus récente d'Allianzzz");
+        if(contenu.version !== Donnees.VERSION_FORMAT) throw new Error("ce fichier d'export est d'un format inconnu ou abîmé");
         if(!Donnees._extensionDisponible()) throw new Error("le stockage de l'extension est indisponible");
         const noms = Object.keys(contenu.historiques).filter((nom) => Donnees.MOTIF_HISTORIQUE.test(nom)), serveurs = {};
         // lecture, fusion et écriture sous verrou : un autre onglet n'enregistre pas ces historiques entre-temps
@@ -225,3 +254,7 @@ Donnees.PREFIXE = "allianzzz_";
 Donnees.MOTIF_HISTORIQUE = /^(historique|armee)_[A-Z0-9]+$/;
 Donnees.FORMAT = "allianzzz-donnees";
 Donnees.VERSION_FORMAT = 1;
+// identifiant d'installation (stockage de l'extension et stockage du site), voir verifierInstallation
+Donnees.CLE_INSTALLATION = "allianzzz_installation";
+// marques du stockage du site liées au contenu du stockage de l'extension (lues à l'appel : AnalyseMessagerie est chargée après)
+Donnees.MARQUES_INSTALLATION = () => [STOCKAGE.HISTORIQUE_CONVERSATIONS, STOCKAGE.HISTORIQUE_ANALYSE, AnalyseMessagerie.CLE_RELECTURE_ARMEE];
