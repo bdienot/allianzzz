@@ -67,7 +67,16 @@ sujet, et chaque événement (convoi envoyé, annulé, demande close) un message
 ### Bandeau d'icônes ###
 Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'importe quelle page :
 - **Convois** : demandes de l'alliance et les vôtres, nouvelle demande, clôture. Une pastille donne le nombre de
-  demandes ouvertes.
+  demandes ouvertes. En tête, **votre part du jour** (chaîne de l'alliance) : la production de bois de l'alliance
+  (terrain de chasse × 48 par jour) est partagée en parts égales. Un receveur demande sa part en un clic (limitée à la
+  place libre de son entrepôt), une fois par jour (heure de Paris) ; un donneur voit ce qu'il doit envoyer et ce qu'il a
+  déjà envoyé aujourd'hui pour la chaîne, et « Livrer » ne propose pas plus que le reste de sa part. Seules les demandes
+  faites par « Demander ma part » font partie de la chaîne : une autre demande de bois (pour une construction…) reste une
+  demande ordinaire. La part de chaque membre est dépliable sous le bloc, avec un bouton « Livrer » pour envoyer directement
+  sa part à un membre qui ne l'a pas demandée ni reçue aujourd'hui (utile pour ceux qui n'ont pas l'extension). Une
+  livraison directe est notée sur le forum, dans le sujet « Chaîne : livraisons directes » du jour : les autres donneurs ne
+  livrent que ce qui manque, et le receveur ne demande que le reste de sa part.
+  Seul le bois compte, et la part de la colonie d'un membre colonisé n'est pas reportée.
 - **Armée** : armée complète (terrain, dôme, loge, chasses, attaques) et sorties en cours.
 - **Historique TDC** : terrain actuel, variation sur 24 heures, 7 et 30 jours, derniers événements.
 - **Préférences** : alliance (section des convois, préremplissage des demandes), apparence (position et affichage du bandeau, couleurs, effet

@@ -23,7 +23,7 @@ require("./outils/faux_chrome_storage")(w);
 w.Toast = {afficher : (o) => (w.toasts = w.toasts || []).push(o.text)};
 w.confirm = () => true;
 w.HTMLElement.prototype.scrollIntoView = function(){};
-for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/service/ForumAlliance.js", "js/modele/DemandeConvoi.js", "js/service/ForumConvois.js", "js/page/CommerceConvois.js", "js/page/Commerce.js"]){
+for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/service/ForumAlliance.js", "js/modele/DemandeConvoi.js", "js/service/ForumConvois.js", "js/service/Chaine.js", "js/page/CommerceConvois.js", "js/page/Commerce.js"]){
     let src = fs.readFileSync(path.join(repo, f), "utf8");
     src += "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/gm)].map((m) => `globalThis.${m[1]} = ${m[1]};`).join("");
     vm.runInContext(src, ctx, {filename : f});
@@ -80,50 +80,50 @@ const forum = {
 
     // Livrer
     w.$("#o_convois .o_livrer").click();
-    let prevu = JSON.parse(w.localStorage.getItem(CC.CLE_PREVU));
+    let prevu = JSON.parse(w.sessionStorage.getItem(CC.CLE_PREVU));
     verifier("Livrer : formulaire du jeu pré-rempli", w.$("#pseudo_convoi").val() === "Bob" && w.$("#input_nbNourriture").val() === "400000" && w.$("#input_nbMateriaux").val() === "10000");
     verifier("Livrer : livraison prévue retenue avec les convois déjà en cours", prevu && prevu.sujet === "701" && !prevu.soumis && prevu.avant.length === 1);
 
     // envoi du formulaire (destinataire changé : oubliée)
     w.$("#pseudo_convoi").val("Alice");
     w.$("input[name='convoi']").closest("form").on("submit", (e) => e.preventDefault()).trigger("submit");
-    verifier("envoi vers un autre joueur : livraison oubliée", w.localStorage.getItem(CC.CLE_PREVU) === null);
-    w.localStorage.setItem(CC.CLE_PREVU, JSON.stringify(prevu));
+    verifier("envoi vers un autre joueur : livraison oubliée", w.sessionStorage.getItem(CC.CLE_PREVU) === null);
+    w.sessionStorage.setItem(CC.CLE_PREVU, JSON.stringify(prevu));
     w.$("#pseudo_convoi").val("Bob"); w.$("#nbNourriture").val("400000"); w.$("#nbMateriaux").val("10000");
     w.$("input[name='convoi']").closest("form").trigger("submit");
-    prevu = JSON.parse(w.localStorage.getItem(CC.CLE_PREVU));
+    prevu = JSON.parse(w.sessionStorage.getItem(CC.CLE_PREVU));
     verifier("envoi vers le demandeur : livraison soumise avec son chargement", prevu.soumis === true && prevu.n === 400000 && prevu.m === 10000);
 
     // rechargement : convoi refusé par le jeu
     appels.length = 0;
     await new CC(convois, forum).rattacher();
-    verifier("convoi absent après l'envoi : rien de posté, livraison oubliée", !appels.length && w.localStorage.getItem(CC.CLE_PREVU) === null && /pas été compté/.test(w.toasts.at(-1)));
+    verifier("convoi absent après l'envoi : rien de posté, livraison oubliée", !appels.length && w.sessionStorage.getItem(CC.CLE_PREVU) === null && /pas été compté/.test(w.toasts.at(-1)));
 
     // rechargement : convoi accepté, erreur réseau puis nouvel essai
-    w.localStorage.setItem(CC.CLE_PREVU, JSON.stringify(prevu));
+    w.sessionStorage.setItem(CC.CLE_PREVU, JSON.stringify(prevu));
     const accepte = [...convois, c("Bob", 400000, 10000, 7200)];
     const ajouter = forum.ajouter;
     forum.ajouter = () => Promise.reject({status : 0});
     await new CC(accepte, forum).rattacher();
-    const garde = JSON.parse(w.localStorage.getItem(CC.CLE_PREVU));
+    const garde = JSON.parse(w.sessionStorage.getItem(CC.CLE_PREVU));
     verifier("erreur réseau : convoi gardé pour un nouvel essai", garde && garde.convoi && garde.convoi.nourriture === 400000);
     // refus du forum (session expirée, message non retrouvé) : convoi gardé, raison affichée
     forum.ajouter = () => Promise.reject(new Error("Le forum a refusé l'envoi : <b>trop vite</b>."));
     await new CC([], forum).rattacher();
-    verifier("refus du forum : convoi gardé, raison affichée (échappée)", JSON.parse(w.localStorage.getItem(CC.CLE_PREVU)).convoi.id === garde.convoi.id && /refusé l&#39;envoi : &lt;b&gt;trop vite/.test(w.toasts.at(-1)) && /Nouvel essai/.test(w.toasts.at(-1)), w.toasts.at(-1));
+    verifier("refus du forum : convoi gardé, raison affichée (échappée)", JSON.parse(w.sessionStorage.getItem(CC.CLE_PREVU)).convoi.id === garde.convoi.id && /refusé l&#39;envoi : &lt;b&gt;trop vite/.test(w.toasts.at(-1)) && /Nouvel essai/.test(w.toasts.at(-1)), w.toasts.at(-1));
     forum.ajouter = ajouter;
     appels.length = 0;
     await new CC([], forum).rattacher();
     const ligne = D.lireLigne(appels[0] || "");
     verifier("nouvel essai : convoi posté dans le sujet de la demande", appels.length === 1 && appels[0].startsWith("msg:701:Convoi envoyé : 400 000 pommes et 10 000 bois") && ligne.type === "c" && ligne.champs.i === garde.convoi.id && ligne.champs.n === "400000", appels[0]);
-    verifier("convoi posté : livraison oubliée, convoi retenu pour les annulations", w.localStorage.getItem(CC.CLE_PREVU) === null && JSON.parse(w.localStorage.getItem(CC.CLE_ENVOYES)).some((e) => e.id === garde.convoi.id && e.sujet === "701"));
+    verifier("convoi posté : livraison oubliée, convoi retenu pour les annulations", w.sessionStorage.getItem(CC.CLE_PREVU) === null && JSON.parse(w.localStorage.getItem(CC.CLE_ENVOYES)).some((e) => e.id === garde.convoi.id && e.sujet === "701"));
     verifier("arrivée postée : à mi-chemin", Math.abs(Number(ligne.champs.a) * 1000 - (Date.now() + 3600e3)) < 60e3);
 
     // livraison prévue trop ancienne
-    w.localStorage.setItem(CC.CLE_PREVU, JSON.stringify({...prevu, date : Date.now() - 2 * CC.DUREE_PREVU}));
+    w.sessionStorage.setItem(CC.CLE_PREVU, JSON.stringify({...prevu, date : Date.now() - 2 * CC.DUREE_PREVU}));
     appels.length = 0;
     await new CC(accepte, forum).rattacher();
-    verifier("livraison prévue trop ancienne : oubliée", !appels.length && w.localStorage.getItem(CC.CLE_PREVU) === null);
+    verifier("livraison prévue trop ancienne : oubliée", !appels.length && w.sessionStorage.getItem(CC.CLE_PREVU) === null);
 
     // préremplissage d'une nouvelle demande : capacité des entrepôts (niveau 20 : 500 + 1200 × 2^20) moins le stock
     {
@@ -141,6 +141,12 @@ const forum = {
         w.monProfil.niveauConstruction = [];
         w.monProfil.parametre = {preremplirConvoi : {valeur : 1}};
         const inconnu = CC.quantitesPreremplies();
+        w.monProfil.niveauConstruction = Object.assign([], {[w.CONSTR.ENTREPOT_NOURRITURE] : 20, [w.CONSTR.ENTREPOT_MATERIAUX] : 20});
+        w.$("#nb_nourriture").text("illisible");
+        const stockIllisible = CC.quantitesPreremplies();
+        w.$("#nb_nourriture").text("1000000");
+        verifier("préremplissage : stock illisible, place restante inconnue : champ vide (et non la capacité entière)",
+            stockIllisible.n === 0 && stockIllisible.m === capacite - 200, JSON.stringify(stockIllisible));
         verifier("préremplissage : place restante (par défaut), capacité totale, rien ; niveau inconnu : champ vide",
             restante.n === capacite - 1000000 && restante.m === capacite - 200 && totale.n === capacite && totale.m === capacite && rien === null
             && defaut.n === restante.n && inconnu.n === 0 && inconnu.m === 0, JSON.stringify({restante, totale, rien, defaut, inconnu}));
@@ -228,6 +234,9 @@ const forum = {
     verifier("convoi compté toujours en cours", CC.estEnCours(envoye, [ligneBob]) && !CC.estEnCours(envoye, [autre]));
     verifier("annulé : absent alors que d'autres envois sont lus", CC.annules([envoye], [autre]).length === 1);
     verifier("pas annulé : présent", CC.annules([envoye], [ligneBob, autre]).length === 0);
+    const jumeau = {...envoye, id : "jumeau", sujet : "702"}, annulesJumeaux = CC.annules([envoye, jumeau], [ligneBob, autre]);
+    verifier("deux convois identiques comptés, un seul encore en cours : l'autre est annulé", annulesJumeaux.length === 1 && annulesJumeaux[0].id === "jumeau",
+        JSON.stringify(annulesJumeaux));
     verifier("pas annulé : aucun envoi lu sans clic sur Annuler (lecture douteuse)", CC.annules([envoye], []).length === 0 && CC.annules([{...envoye, annule : true}], []).length === 1);
     verifier("pas annulé : retour dans moins de 2 minutes", CC.annules([{...envoye, fin : Date.now() + 60e3}], [autre]).length === 0);
     w.localStorage.setItem(CC.CLE_ENVOYES, JSON.stringify([envoye, {...envoye, id : "e2", n : 7}, {...envoye, id : "vieux", fin : Date.now() - 1000}]));
@@ -254,6 +263,12 @@ const forum = {
     new CC(lus, forum)._surveillerAnnulation();
     w.$("#centre > a").filter((i, a) => w.$(a).text() === "Annuler").first().on("click", (e) => e.preventDefault()).click();
     verifier("clic sur Annuler : convoi marqué annulé", JSON.parse(w.localStorage.getItem(CC.CLE_ENVOYES))[0].annule === true);
+    // pseudo qui contient « dans » : la durée est lue après le pseudo
+    const dom3 = new JSDOM(`<div id="centre"><strong>- Vous allez livrer 1 000 <img> et 2 000 <img> à <a href="Membre.php?Pseudo=Le-dans-eur">Le-dans-eur</a> dans 3H 10m 0s</strong> - <a href="#">Annuler</a><br/></div>`);
+    w.$("#centre").prepend(dom3.window.document.getElementById("centre").innerHTML);
+    const danseur = P.lireConvois().find((l) => l.joueur === "Le-dans-eur");
+    verifier("pseudo contenant « dans » : quantités et durée lues correctement",
+        danseur && danseur.nourriture === 1000 && danseur.materiaux === 2000 && danseur.secondes === 3 * 3600 + 600 && danseur.envoi, JSON.stringify(danseur && {n : danseur.nourriture, m : danseur.materiaux, s : danseur.secondes}));
 
     // rappel dans la colonne de gauche
     const zone = w.$("<div></div>").appendTo("body");

@@ -66,6 +66,9 @@
     100% {box-shadow : none;}
 }
 
+/* entrée « Synthèse » du menu Fourmilière : histogramme blanc, au format des icônes du jeu (24 × 26 px) */
+#o_menuSynthese a span {background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Crect x='3' y='12' width='4' height='8' rx='1'/%3E%3Crect x='10' y='7' width='4' height='13' rx='1'/%3E%3Crect x='17' y='3' width='4' height='17' rx='1'/%3E%3Crect x='1.5' y='21' width='21' height='1.6' rx='0.8'/%3E%3C/svg%3E") center / 22px 22px no-repeat !important;}
+
 /* boutons */
 .o_button
 {
@@ -256,6 +259,21 @@
 #o_boiteArmee {min-width:560px;}
 #o_boiteTdc {min-width:420px;}
 .o_boiteConvoisContenu, #o_boiteArmeeContenu, #o_boiteTdcContenu {max-height:70vh;overflow-y:auto;padding:5px;}
+
+/* part du jour (chaîne de l'alliance), en tête des demandes de convois */
+.o_chaine {text-align:left;margin:0 0 14px;padding:12px 14px;border:1px solid var(--o-couleur3, #bd8d46);border-radius:6px;background:rgba(255, 255, 255, 0.35);}
+.o_chaine p {margin:4px 0;}
+.o_chaineTitre {font-weight:bold;}
+.o_chaineMontant {font-size:1.6em;font-weight:bold;}
+.o_chaineDetail {font-size:0.92em;}
+.o_chaineNote {font-size:0.82em;opacity:0.85;}
+.o_chaine #o_demanderPart {margin-top:6px;min-height:36px;font-weight:bold;}
+.o_chaineCompteur {display:flex;justify-content:space-between;font-weight:bold;font-size:0.92em;}
+.o_chaineBarre {height:10px;border-radius:5px;overflow:hidden;background:var(--o-couleur2, #c9ad63);}
+.o_chaineBarre > div {height:100%;background:var(--o-titre, #787423);}
+.o_chaineAlliance {margin-top:10px;}
+.o_chaineAlliance summary {cursor:pointer;font-weight:bold;}
+.o_chaineAlliance table {margin-top:6px;}
 
 /* préférences */
 .o_prefNote {font-size:0.88em;margin:4px 0 6px;opacity:0.9;}

@@ -41,6 +41,7 @@
             "js/service/ForumAlliance.js",
             "js/modele/DemandeConvoi.js",
             "js/service/ForumConvois.js",
+            "js/service/Chaine.js",
             "js/service/StockageHistorique.js",
             "js/service/Historique.js",
             "js/service/AnalyseMessagerie.js",

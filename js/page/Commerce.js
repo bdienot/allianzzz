@@ -80,7 +80,11 @@ class PageCommerce
     {
         const entier = (t) => parseInt(String(t).replace(/\D/g, "")) || 0;
         return $("#centre > strong").toArray().filter((elt) => $(elt).find("a").length && /\bdans\b/.test($(elt).text())).map((elt) => {
-            const texte = $(elt).text(), [charge, duree] = texte.split(/\bdans\b/),
+            // quantités avant le pseudo, durée après : un pseudo qui contient « dans » ne coupe pas la ligne
+            const texte = $(elt).text(), pseudo = $(elt).find("a").first().text(), position = pseudo ? texte.lastIndexOf(pseudo) : -1,
+                charge = position >= 0 ? texte.slice(0, position) : texte.split(/\bdans\b/)[0],
+                apres = position >= 0 ? texte.slice(position + pseudo.length) : texte,
+                duree = (apres.match(/\bdans\b([\s\S]*)$/) || [, apres])[1],
                 nombres = charge.replace(/\s/g, "").match(/\d+/g) || [],
                 envoi = /Vous allez livrer/.test(texte),
                 nourriture = entier(nombres[0]), materiaux = entier(nombres[1]),

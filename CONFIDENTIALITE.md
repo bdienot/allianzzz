@@ -53,8 +53,9 @@ Pour les effacer entièrement :
 
 L'extension n'envoie des données qu'aux serveurs du jeu :
 
-- quand vous publiez ou clôturez une demande de convoi, ou quand vous livrez un convoi demandé : un message est écrit
-  sur le forum de votre alliance ;
+- quand vous publiez ou clôturez une demande de convoi, quand vous livrez un convoi demandé, ou quand vous livrez
+  directement la part du jour d'un membre (le pseudo du destinataire et la quantité de bois sont notés dans un sujet
+  « Chaîne : livraisons directes » du jour) : un message est écrit sur le forum de votre alliance ;
 - une seule fois, automatiquement : si vous êtes administrateur du forum de votre alliance et qu'il n'a pas encore de
   section « Convois Allianzzz », l'extension la crée quand vous ouvrez le forum.
 

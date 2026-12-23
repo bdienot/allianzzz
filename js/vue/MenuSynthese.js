@@ -19,7 +19,8 @@ class MenuSynthese
     static afficher()
     {
         if($("#o_menuSynthese").length) return;
-        // même présentation que les entrées du jeu (icône de « Ma Fourmilière »)
+        // même présentation que les entrées du jeu (classe de « Ma Fourmilière » pour la mise en page) ; icône propre,
+        // un histogramme (css/allianzzz.css, #o_menuSynthese), pour ne pas la confondre avec la loupe de « Ma Fourmilière »
         $("#menuFourmiliere").append(`<li id="o_menuSynthese"><a class="boutonMaFourmiliere" href="fourmiliere.php#o_synthese" title="Synthèse de la fourmilière (Allianzzz)"><span></span>Synthèse</a></li>`);
     }
 }

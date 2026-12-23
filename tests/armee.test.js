@@ -326,6 +326,14 @@ const CLE = "chrome:allianzzz_armee_S4";
     const nettoye = mw.StockageArmee.sansDoublons([...journalM(), doublon, autre]);
     const memeNumero = mw.StockageArmee.sansDoublons([{type : "chasse", id : 12, lancee : 5, retour : 1000, rapport : "message_2631274", pertes : unite(85)}, {type : "chasse", id : null, lancee : null, retour : 1000 + 3600e3, rapport : "message_2631274"}]);
     verifier("journal doublé par un import : la ligne du rapport seul, de même numéro, est écartée", memeNumero.length === 1 && memeNumero[0].id === 12, JSON.stringify(memeNumero));
+    // grand journal (3 000 sorties) et 200 rapports lus : rapide (la comparaison de chaque entrée à toutes les autres prenait plus d'une minute ; seuil large pour les machines lentes)
+    const grand = Array.from({length : 3000}, (_, i) => ({type : "chasse", rapport : "g" + i, retour : 1e12 + i * 3600e3, unite : unite(i + 1), terrain : i, pertes : unite(1)}));
+    const debut = Date.now();
+    const grandNettoye = mw.StockageArmee.sansDoublons(grand);
+    for(let k = 0; k < 200; k++) mw.StockageArmee.dejaRapportee({type : "chasse", rapport : "n" + k, retour : 1, unite : unite(1), pertes : unite(2)}, grand);
+    const dejaVu = mw.StockageArmee.dejaRapportee({type : "chasse", rapport : "autre", retour : 1e12 + 5 * 3600e3 + 60000, unite : unite(6), terrain : 5, pertes : unite(1)}, grand);
+    verifier("journal de 3 000 sorties : dédoublonnage et 200 rapports en quelques secondes au plus, rapport déjà connu reconnu",
+        Date.now() - debut < 5000 && grandNettoye.length === 3000 && dejaVu, (Date.now() - debut) + " ms");
     verifier("journal déjà doublé : l'entrée du rapport en double est écartée, une sortie aux pertes différentes reste",
         nettoye.length === avantRelu + 1 && !nettoye.some((j) => j.rapport === "message_ancien") && nettoye.some((j) => j.rapport === "message_autre"), JSON.stringify(nettoye.length));
 

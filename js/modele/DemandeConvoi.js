@@ -30,6 +30,8 @@ class DemandeConvoi
         // texte du premier message, renvoyé tel quel quand le titre change
         this.texte = parametres.texte || "";
         this.close = false;
+        // demande de la part du jour de la chaîne (« Demander ma part »), marquée p=1 dans sa ligne pour l'extension
+        this.part = !!parametres.part;
         // convois envoyés pour la demande : {id, expediteur, nourriture, materiaux, arrivee (ms)}
         this.convois = [];
     }
@@ -91,13 +93,13 @@ class DemandeConvoi
     /**
     * Premier message du sujet : la demande.
     */
-    static messageDemande({nourriture, materiaux, echeance = "", commentaire = ""})
+    static messageDemande({nourriture, materiaux, echeance = "", commentaire = "", part = false})
     {
         const pour = echeance ? `, pour le ${moment(echeance, "YYYY-MM-DD").format("DD/MM/YYYY")}` : "";
         const note = DemandeConvoi.nettoyer(commentaire);
         return `Demande de convoi : ${DemandeConvoi.quantites(nourriture, materiaux)}${pour}.\n${note ? note + "\n" : ""}`
             + `Envoyez avec Allianzzz (page Commerce) pour que le convoi soit compté.\n`
-            + DemandeConvoi.ligne("d", {n : nourriture, m : materiaux, e : echeance});
+            + DemandeConvoi.ligne("d", {n : nourriture, m : materiaux, e : echeance, p : part ? 1 : ""});
     }
     /**
     * Message du demandeur qui clôt sa demande, avec ce qu'il a reçu.
@@ -115,6 +117,33 @@ class DemandeConvoi
     {
         return `Convoi envoyé : ${DemandeConvoi.quantites(nourriture, materiaux)}, arrivée le ${moment(arrivee).format("DD/MM à HH[h]mm")}.\n`
             + DemandeConvoi.ligne("c", {i : id, n : nourriture, m : materiaux, a : Math.round(arrivee / 1000)});
+    }
+    /**
+    * Message d'une livraison directe de la part du jour (tableau de la chaîne), dans le sujet des livraisons du jour.
+    *
+    * @param {Object} convoi {id, materiaux, arrivee (ms)}
+    * @param {String} pseudo destinataire
+    */
+    static messageLivraison({id, materiaux, arrivee}, pseudo)
+    {
+        return `Livraison directe de la part du jour : ${DemandeConvoi.quantites(0, materiaux)} pour ${DemandeConvoi.nettoyer(pseudo)}, arrivée le ${moment(arrivee).format("DD/MM à HH[h]mm")}.\n`
+            + DemandeConvoi.ligne("l", {i : id, j : DemandeConvoi.encoderPseudo(pseudo), m : materiaux});
+    }
+    /**
+    * Pseudo écrit dans une ligne pour l'extension (octets UTF-8 en hexadécimal : seuls chiffres et lettres y passent).
+    */
+    static encoderPseudo(pseudo)
+    {
+        return Array.from(new TextEncoder().encode(String(pseudo || ""))).map((o) => o.toString(16).padStart(2, "0")).join("");
+    }
+    static decoderPseudo(hexa)
+    {
+        const octets = String(hexa || "").match(/^(?:[0-9a-f]{2})+$/i) ? String(hexa).match(/../g).map((o) => parseInt(o, 16)) : [];
+        try{
+            return new TextDecoder("utf-8", {fatal : true}).decode(new Uint8Array(octets));
+        }catch(e){
+            return "";
+        }
     }
     /**
     * Message de l'expéditeur d'un convoi annulé dans le jeu.
@@ -149,7 +178,9 @@ class DemandeConvoi
         const premiere = DemandeConvoi.lireLigne(messages[0].texte);
         if(!premiere || premiere.type !== "d") return null;
         const demande = new DemandeConvoi({sujet : sujet.id, demandeur : messages[0].auteur, nourriture : entier(premiere.champs.n),
-            materiaux : entier(premiere.champs.m), echeance : date(premiere.champs.e), texte : messages[0].texte});
+            materiaux : entier(premiere.champs.m), echeance : date(premiere.champs.e), texte : messages[0].texte, part : premiere.champs.p === "1"});
+        // date de la demande, telle que le forum l'affiche (« 07 déc. à 16h33 »)
+        demande.date = messages[0].date || "";
         demande.commentaire = String(messages[0].texte).split("\n").slice(1).filter((l) => !/ALZ1;|^Envoyez avec Allianzzz/.test(l)).join("\n").trim();
         for(const message of messages.slice(1)){
             const ligne = DemandeConvoi.lireLigne(message.texte);

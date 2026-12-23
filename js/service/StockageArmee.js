@@ -61,18 +61,68 @@ class StockageArmee
     */
     static sansDoublons(journal)
     {
-        const memesPertes = (a, b) => Array.isArray(a.pertes) && Array.isArray(b.pertes) && a.pertes.join() === b.pertes.join();
+        // candidates d'une entrée : même numéro de rapport, ou retour dans la fenêtre de tolérance (index triés par retour,
+        // recherche dichotomique) ; sans cela, la comparaison de chaque entrée à toutes les autres devenait très lente
+        const parRapport = new Map(), fenetre = TOLERANCE_RAPPORT_ARMEE * 1000;
+        journal.forEach((j, k) => {
+            if(!j.rapport) return;
+            const cle = String(j.rapport);
+            if(!parRapport.has(cle)) parRapport.set(cle, []);
+            parRapport.get(cle).push(k);
+        });
+        const ordre = journal.map((j, k) => k).filter((k) => journal[k].rapport && Number.isFinite(journal[k].retour))
+            .sort((a, b) => journal[a].retour - journal[b].retour);
+        const voisines = (retour) => {
+            if(!Number.isFinite(retour)) return [];
+            let bas = 0, haut = ordre.length;
+            while(bas < haut){
+                const milieu = (bas + haut) >> 1;
+                if(journal[ordre[milieu]].retour < retour - fenetre) bas = milieu + 1;
+                else haut = milieu;
+            }
+            const resultat = [];
+            for(let n = bas; n < ordre.length && journal[ordre[n]].retour <= retour + fenetre; n++) resultat.push(ordre[n]);
+            return resultat;
+        };
         const ecartees = new Set();
         journal.forEach((e, i) => {
             if(e.id || e.lancee || !e.rapport) return;
-            const autre = journal.findIndex((j, k) => k !== i && !ecartees.has(k) && j.rapport
-                // même numéro de rapport (numéro unique du message dans le jeu), ou même sortie aux mêmes pertes
-                && (String(j.rapport) === String(e.rapport) || Array.isArray(j.unite) && Array.isArray(e.unite) && StockageArmee._correspond(j, e) && memesPertes(j, e))
+            const candidates = new Set([...parRapport.get(String(e.rapport)), ...voisines(e.retour)]);
+            for(const k of candidates){
                 // entre deux entrées nées d'un rapport seul, la première est gardée
-                && (j.id || j.lancee || k < i));
-            if(autre > -1) ecartees.add(i);
+                if(k === i || ecartees.has(k) || !(journal[k].id || journal[k].lancee || k < i)) continue;
+                if(StockageArmee._memeRapport(journal[k], e)){
+                    ecartees.add(i);
+                    break;
+                }
+            }
         });
         return ecartees.size ? journal.filter((e, i) => !ecartees.has(i)) : journal;
+    }
+    /**
+    * Le rapport `entree` (né d'un rapport seul) est-il déjà dans le journal ? Même règle que sansDoublons, pour une
+    * seule entrée : un parcours du journal, au lieu de le dédoublonner en entier à chaque rapport lu.
+    *
+    * @param {Object} entree
+    * @param {Array} journal
+    * @return {Boolean}
+    */
+    static dejaRapportee(entree, journal)
+    {
+        return journal.some((j) => StockageArmee._memeRapport(j, entree));
+    }
+    /**
+    * `j` rapporte-t-elle la même sortie que `e` : même numéro de rapport (numéro unique du message dans le jeu), ou
+    * même sortie (StockageArmee._correspond) aux mêmes pertes ?
+    *
+    * @private
+    */
+    static _memeRapport(j, e)
+    {
+        if(!j.rapport) return false;
+        if(String(j.rapport) === String(e.rapport)) return true;
+        return Array.isArray(j.unite) && Array.isArray(e.unite) && Array.isArray(j.pertes) && Array.isArray(e.pertes)
+            && j.pertes.join() === e.pertes.join() && StockageArmee._correspond(j, e);
     }
     /**
     * Applique une modification à l'historique, l'une après l'autre : les écritures de la page ne se chevauchent pas, et
@@ -162,7 +212,7 @@ class StockageArmee
                     lu = {rapport, pertes, apres, ...(echec ? {echec} : {})},
                     entree = StockageArmee._trouver(historique.journal.filter((j) => !j.rapport && j.fin !== "annulee"), {type, retour : date, unite, terrain, cible});
                 // déjà rapportée sous un autre identifiant (relu après une réinstallation ou un import) : pas de seconde entrée
-                if(!entree && StockageArmee.sansDoublons([...historique.journal, {type, id : null, unite, lancee : null, retour : date, terrain, cible, rapport, pertes}]).length === historique.journal.length) return;
+                if(!entree && StockageArmee.dejaRapportee({type, unite, retour : date, terrain, cible, rapport, pertes}, historique.journal)) return;
                 if(entree){
                     Object.assign(entree, lu);
                     if(!entree.unite) entree.unite = unite;

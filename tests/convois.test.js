@@ -191,6 +191,15 @@ const decoder = (o) => {
     reponses = 10; appels = [];
     await fc.demandes();
     verifier("sujet changé (nouvelle réponse) : relu", appels.join() === "S950,T500", appels.join());
+    // sujet gardé depuis plus d'une heure (message modifié sans nouvelle réponse) : relu
+    const vieux = JSON.parse(w.localStorage.getItem(F.CLE_SUJETS));
+    for(const id in vieux) vieux[id].lu -= F.DUREE_CACHE + 1000;
+    w.localStorage.setItem(F.CLE_SUJETS, JSON.stringify(vieux)); appels = [];
+    await fc.demandes();
+    verifier("sujet gardé depuis plus d'une heure : relu même sans nouvelle réponse", appels.join() === "S950,T500", appels.join());
+    appels = [];
+    await fc.demandes();
+    verifier("puis gardé de nouveau", appels.join() === "S950", appels.join());
     // id retenu revérifié une fois par session : une section plus ancienne retrouvée remplace la récente
     w.sessionStorage.removeItem(F.CLE_VERIFIEE); w.localStorage.setItem(F.CLE_SECTION, "960"); appels = [];
     demandes = await fc.demandes();

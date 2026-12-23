@@ -19,7 +19,7 @@ const exposer = (src) => src + "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/
 lancer("init0", `numeral.locale("fr"); moment.locale("fr"); var VERSION = "2.6.0"; $.fx.off = true;
     function afficherNouveautes(forcer){ window.nouveautes = forcer; }`);
 for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Interface.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/modele/Armee.js", "js/modele/Parametre.js", "js/vue/VueArmee.js", "js/service/TroupesDehors.js",
-    "js/service/Historique.js", "js/service/ForumAlliance.js", "js/modele/DemandeConvoi.js", "js/service/ForumConvois.js", "js/boite/Boite.js", "js/boite/Convois.js", "js/boite/Armee.js",
+    "js/service/Historique.js", "js/service/ForumAlliance.js", "js/modele/DemandeConvoi.js", "js/service/ForumConvois.js", "js/service/Chaine.js", "js/boite/Boite.js", "js/boite/Convois.js", "js/boite/Armee.js",
     "js/boite/HistoriqueTdc.js", "js/boite/Parametres.js", "js/boite/Dock.js", "js/page/CommerceConvois.js", "js/page/Commerce.js"])
     lancer(f, exposer(fs.readFileSync(path.join(repo, f), "utf8")));
 const P = (id, valeur) => new w.Parametre(id, id, "", valeur);
@@ -92,8 +92,8 @@ const $ = w.jQuery;
     await attendre(5);
     verifier("Convois : boîte ouverte avec les demandes", $("#o_boiteConvois .o_livrer[data-sujet='701']").length === 1);
     $("#o_boiteConvois .o_livrer").click();
-    const aLivrer = JSON.parse(w.localStorage.getItem(CC.CLE_LIVRER));
-    verifier("Convois : Livrer ouvre la page Commerce avec la demande retenue", navigation === "commerce.php" && aLivrer && aLivrer.sujet === "701" && !w.localStorage.getItem(CC.CLE_PREVU));
+    const aLivrer = JSON.parse(w.sessionStorage.getItem(CC.CLE_LIVRER));
+    verifier("Convois : Livrer ouvre la page Commerce avec la demande retenue", navigation === "commerce.php" && aLivrer && aLivrer.sujet === "701" && !w.sessionStorage.getItem(CC.CLE_PREVU));
     // sur la page Commerce, l'icône mène au bloc de la page
     $("#o_boiteConvois").remove();
     $("#centre").prepend("<div id='o_convois'></div>");
@@ -106,12 +106,12 @@ const $ = w.jQuery;
     $("#centre").prepend(`<form><input id="pseudo_convoi"/><input id="input_nbNourriture"/><input id="input_nbMateriaux"/><input type="submit" name="convoi"/></form>`);
     const page = new CC([], {demandes : () => Promise.resolve([demandeBob]), ajouter : () => Promise.resolve()});
     await page.executer();
-    verifier("Commerce : formulaire rempli pour la demande choisie dans la boîte", $("#pseudo_convoi").val() === "Bob" && $("#input_nbNourriture").val() === "1000" && !w.localStorage.getItem(CC.CLE_LIVRER)
-        && JSON.parse(w.localStorage.getItem(CC.CLE_PREVU)).sujet === "701");
-    w.localStorage.setItem(CC.CLE_LIVRER, JSON.stringify({sujet : "701", date : Date.now() - 10 * 60e3}));
+    verifier("Commerce : formulaire rempli pour la demande choisie dans la boîte", $("#pseudo_convoi").val() === "Bob" && $("#input_nbNourriture").val() === "1000" && !w.sessionStorage.getItem(CC.CLE_LIVRER)
+        && JSON.parse(w.sessionStorage.getItem(CC.CLE_PREVU)).sujet === "701");
+    w.sessionStorage.setItem(CC.CLE_LIVRER, JSON.stringify({sujet : "701", date : Date.now() - 10 * 60e3}));
     $("#pseudo_convoi").val(""); $("#o_convois").remove();
     await new CC([], {demandes : () => Promise.resolve([demandeBob]), ajouter : () => Promise.resolve()}).executer();
-    verifier("Commerce : demande retenue trop ancienne ignorée", $("#pseudo_convoi").val() === "" && !w.localStorage.getItem(CC.CLE_LIVRER));
+    verifier("Commerce : demande retenue trop ancienne ignorée", $("#pseudo_convoi").val() === "" && !w.sessionStorage.getItem(CC.CLE_LIVRER));
 
     // ---- croix de fermeture des trois boîtes (une seule fois branchée même après réouverture) ----
     for(const [Classe, id] of [[BoiteTdc, "o_boiteTdc"], [BoiteArmee, "o_boiteArmee"], [BoiteConvois, "o_boiteConvois"]]){
