@@ -90,8 +90,9 @@ const $ = w.jQuery;
     Jeu.naviguer = (url) => { navigation = url; };
     new BoiteConvois().afficher();
     await attendre(5);
-    verifier("Convois : boîte ouverte avec les demandes", $("#o_boiteConvois .o_livrer[data-sujet='701']").length === 1);
-    $("#o_boiteConvois .o_livrer").click();
+    verifier("Convois : boîte ouverte avec la chaîne de l'alliance", $("#o_boiteConvois #o_convoisListes").length === 1 && /Votre part du jour/.test($("#o_boiteConvois").text()));
+    // « Livrer » depuis la boîte (chaîne) : ouvre la page Commerce avec la demande retenue
+    new CC([], {}, {horsCommerce : true}).livrer(demandeBob);
     const aLivrer = JSON.parse(w.sessionStorage.getItem(CC.CLE_LIVRER));
     verifier("Convois : Livrer ouvre la page Commerce avec la demande retenue", navigation === "commerce.php" && aLivrer && aLivrer.sujet === "701" && !w.sessionStorage.getItem(CC.CLE_PREVU));
     // sur la page Commerce, l'icône mène au bloc de la page

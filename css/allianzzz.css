@@ -255,7 +255,8 @@
 }
 
 /* boîtes Convois, Armée et Historique TDC du bandeau */
-#o_boiteConvois {min-width:620px;}
+/* largeur fixe, proche des autres fenêtres : sans elle, le tableau de la chaîne (largeur 100 %) étirait la boîte sur tout l'écran */
+#o_boiteConvois {width:min(680px, 94vw); min-width:0; box-sizing:border-box;}
 #o_boiteArmee {min-width:560px;}
 #o_boiteTdc {min-width:420px;}
 .o_boiteConvoisContenu, #o_boiteArmeeContenu, #o_boiteTdcContenu {max-height:70vh;overflow-y:auto;padding:5px;}
@@ -267,6 +268,10 @@
 .o_chaineMontant {font-size:1.6em;font-weight:bold;}
 .o_chaineDetail {font-size:0.92em;}
 .o_chaineNote {font-size:0.82em;opacity:0.85;}
+.o_chaineRoute {white-space:nowrap;}
+.o_chaineRoute small {opacity:0.75;}
+.o_livraisonsDirectes tr.o_mienne td, .o_chaineAlliance tr.o_mienne td {font-weight:bold;}
+.o_livraisonsDirectes tfoot td {border-top:1px solid; font-weight:bold;}
 .o_chaine #o_demanderPart {margin-top:6px;min-height:36px;font-weight:bold;}
 .o_chaineCompteur {display:flex;justify-content:space-between;font-weight:bold;font-size:0.92em;}
 .o_chaineBarre {height:10px;border-radius:5px;overflow:hidden;background:var(--o-couleur2, #c9ad63);}
@@ -274,6 +279,12 @@
 .o_chaineAlliance {margin-top:10px;}
 .o_chaineAlliance summary {cursor:pointer;font-weight:bold;}
 .o_chaineAlliance table {margin-top:6px;}
+.o_chaineAlliance td {vertical-align:top;}
+.o_chaineAlliance td small {opacity:0.75;}
+.o_chaineAction {display:inline-block;margin-left:6px;vertical-align:middle;}
+/* boutons du jeu (min-height 30 px) réduits à la hauteur d'une ligne du tableau */
+.o_chaineAlliance table button {padding:0 7px !important;min-height:0 !important;height:auto !important;line-height:1.35 !important;font-size:11px !important;border-radius:3px !important;}
+.o_chaineAlliance tfoot td {font-weight:bold;border-top:1px solid var(--o-couleur3, #bd8d46);padding-top:4px;}
 
 /* préférences */
 .o_prefNote {font-size:0.88em;margin:4px 0 6px;opacity:0.9;}

@@ -7,7 +7,8 @@
 * Une demande de convoi est un sujet de la section des convois du forum d'alliance (ForumConvois). Chaque événement y
 * est un message ajouté par celui qui agit, jamais une réécriture du message d'un autre : la demande elle-même (premier
 * message, par le demandeur), sa clôture (par le demandeur), les convois envoyés et leurs
-* annulations (par l'expéditeur). Un message a une partie lisible par les joueurs et une dernière ligne pour l'extension :
+* annulations (par l'expéditeur), les convois reçus d'après les messages du jeu (type r, par le demandeur : i id du
+* message du jeu, j expéditeur, c convoi annoncé rapproché). Un message a une partie lisible par les joueurs et une dernière ligne pour l'extension :
 * « ALZ1;type;cle=valeur;… » (n : pommes, m : bois, e : échéance AAAA-MM-JJ, i : id du convoi, a : arrivée en secondes
 * depuis 1970). L'état se recalcule en relisant les messages dans l'ordre ; l'auteur d'un message est celui que le forum
 * affiche, une ligne d'un autre auteur que celui attendu est ignorée.
@@ -32,8 +33,11 @@ class DemandeConvoi
         this.close = false;
         // demande de la part du jour de la chaîne (« Demander ma part »), marquée p=1 dans sa ligne pour l'extension
         this.part = !!parametres.part;
-        // convois envoyés pour la demande : {id, expediteur, nourriture, materiaux, arrivee (ms)}
+        // convois envoyés pour la demande : {id, expediteur, nourriture, materiaux, arrivee (ms), recu (confirmé par le demandeur)}
         this.convois = [];
+        // convois reçus d'après les messages du jeu, relevés par le demandeur : {id, de, nourriture, materiaux, date (ms), convoi}
+        this.recus = [];
+        this.recu = {n : 0, m : 0};
     }
     /* ------------------------------------------------------------------ */
     /* ---- Lignes pour l'extension ------------------------------------- */
@@ -104,9 +108,22 @@ class DemandeConvoi
     /**
     * Message du demandeur qui clôt sa demande, avec ce qu'il a reçu.
     */
-    static messageCloture(nourriture, materiaux)
+    static messageCloture(nourriture, materiaux, auto = false)
     {
-        return `Demande close. Reçu : ${DemandeConvoi.quantites(nourriture, materiaux)}. Merci !\n` + DemandeConvoi.ligne("f");
+        if(auto === "fin") return `Demande close : journée terminée. Reçu : ${DemandeConvoi.quantites(nourriture, materiaux)} ; le reste n'est plus attendu.\n` + DemandeConvoi.ligne("f");
+        return (auto ? `Demande close automatiquement : reçu ${DemandeConvoi.quantites(nourriture, materiaux)} d'après les messages du jeu. Merci !\n`
+            : `Demande close. Reçu : ${DemandeConvoi.quantites(nourriture, materiaux)}. Merci !\n`) + DemandeConvoi.ligne("f");
+    }
+    /**
+    * Message du demandeur : convoi reçu, relevé dans les messages du jeu (« X vient de vous livrer … »). Il compte aussi
+    * les convois des membres sans l'extension, qui n'écrivent rien sur le forum.
+    *
+    * @param {Object} recu {id (message du jeu), de, nourriture, materiaux, date (ms), convoi (id du convoi annoncé, s'il y en a un)}
+    */
+    static messageRecu({id, de, nourriture, materiaux, date, convoi = ""})
+    {
+        return `Convoi reçu de ${DemandeConvoi.nettoyer(de)} : ${DemandeConvoi.quantites(nourriture, materiaux)}, arrivé le ${DemandeConvoi.dateHeure(date)} (relevé par Allianzzz dans les messages du jeu).\n`
+            + DemandeConvoi.ligne("r", {i : id, j : DemandeConvoi.encoderPseudo(de), n : nourriture, m : materiaux, a : Math.round(date / 1000), c : convoi});
     }
     /**
     * Message de l'expéditeur d'un convoi, posté une fois le convoi accepté par le jeu.
@@ -115,7 +132,7 @@ class DemandeConvoi
     */
     static messageConvoi({id, nourriture, materiaux, arrivee})
     {
-        return `Convoi envoyé : ${DemandeConvoi.quantites(nourriture, materiaux)}, arrivée le ${moment(arrivee).format("DD/MM à HH[h]mm")}.\n`
+        return `Convoi envoyé : ${DemandeConvoi.quantites(nourriture, materiaux)}, arrivée le ${DemandeConvoi.dateHeure(arrivee)}.\n`
             + DemandeConvoi.ligne("c", {i : id, n : nourriture, m : materiaux, a : Math.round(arrivee / 1000)});
     }
     /**
@@ -126,8 +143,8 @@ class DemandeConvoi
     */
     static messageLivraison({id, materiaux, arrivee}, pseudo)
     {
-        return `Livraison directe de la part du jour : ${DemandeConvoi.quantites(0, materiaux)} pour ${DemandeConvoi.nettoyer(pseudo)}, arrivée le ${moment(arrivee).format("DD/MM à HH[h]mm")}.\n`
-            + DemandeConvoi.ligne("l", {i : id, j : DemandeConvoi.encoderPseudo(pseudo), m : materiaux});
+        return `Livraison directe de la part du jour : ${DemandeConvoi.quantites(0, materiaux)} pour ${DemandeConvoi.nettoyer(pseudo)}, ${arrivee > 0 ? "arrivée le " + DemandeConvoi.dateHeure(arrivee) : "arrivée non connue"}.\n`
+            + DemandeConvoi.ligne("l", {i : id, j : DemandeConvoi.encoderPseudo(pseudo), m : materiaux, a : arrivee > 0 ? Math.round(arrivee) : ""});
     }
     /**
     * Pseudo écrit dans une ligne pour l'extension (octets UTF-8 en hexadécimal : seuls chiffres et lettres y passent).
@@ -157,7 +174,10 @@ class DemandeConvoi
     */
     static nettoyer(texte)
     {
-        return String(texte || "").replace(/ALZ\d*;/gi, "").trim().slice(0, 300);
+        let t = String(texte || ""), avant;
+        // répété : « ALALZ1;Z1; » redonnerait « ALZ1; » après un seul passage
+        do{ avant = t; t = t.replace(/ALZ\d*;/gi, ""); }while(t !== avant);
+        return t.trim().slice(0, 300);
     }
     /* ------------------------------------------------------------------ */
     /* ---- Relecture d'un sujet ---------------------------------------- */
@@ -182,6 +202,10 @@ class DemandeConvoi
         // date de la demande, telle que le forum l'affiche (« 07 déc. à 16h33 »)
         demande.date = messages[0].date || "";
         demande.commentaire = String(messages[0].texte).split("\n").slice(1).filter((l) => !/ALZ1;|^Envoyez avec Allianzzz/.test(l)).join("\n").trim();
+        // demande de part publiée par une version sans marque p : reconnue à son commentaire « Part du jour (chaîne) »,
+        // bois seul et sans échéance
+        if(premiere.champs.p === undefined && !demande.nourriture && demande.materiaux > 0 && !demande.echeance
+            && demande.commentaire === (typeof Chaine !== "undefined" ? Chaine.COMMENTAIRE : "Part du jour (chaîne)")) demande.part = true;
         for(const message of messages.slice(1)){
             const ligne = DemandeConvoi.lireLigne(message.texte);
             if(!ligne) continue;
@@ -192,10 +216,26 @@ class DemandeConvoi
             // durée d'un convoi (une ligne écrite à la main avec une arrivée en 2100 bloquerait la demande « en route »)
             else if(type === "c" && !duDemandeur && champs.i && !demande.convois.some((c) => c.id === champs.i)
                 && entier(champs.a) >= DemandeConvoi.ARRIVEE_MIN && entier(champs.a) * 1000 <= maintenant + DemandeConvoi.DUREE_MAX_CONVOI)
-                demande.convois.push({id : champs.i, expediteur : message.auteur, nourriture : entier(champs.n), materiaux : entier(champs.m), arrivee : entier(champs.a) * 1000});
+                demande.convois.push({id : champs.i, expediteur : message.auteur, nourriture : entier(champs.n), materiaux : entier(champs.m), arrivee : entier(champs.a) * 1000,
+                    // quantités annoncées, avant le plafond au reste : c'est à elles qu'un convoi reçu est rapproché ; date du message
+                    annonce : {n : entier(champs.n), m : entier(champs.m)}, poste : message.date || ""});
             else if(type === "x")
                 demande.convois = demande.convois.filter((c) => !(c.id === champs.i && c.expediteur === message.auteur));
+            // convoi reçu, relevé par le demandeur dans les messages du jeu
+            else if(type === "r" && duDemandeur && champs.i && !demande.recus.some((r) => r.id === champs.i) && entier(champs.a) >= DemandeConvoi.ARRIVEE_MIN)
+                demande.recus.push({id : champs.i, de : DemandeConvoi.decoderPseudo(champs.j), nourriture : entier(champs.n), materiaux : entier(champs.m),
+                    date : entier(champs.a) * 1000, convoi : champs.c || ""});
         }
+        // reçu d'après les messages du jeu (sans plafond) : décide de la clôture automatique
+        demande.recu = demande.recus.reduce((s, r) => ({n : s.n + r.nourriture, m : s.m + r.materiaux}), {n : 0, m : 0});
+        // un convoi annoncé et reçu est confirmé (arrivé) ; un convoi reçu sans annonce (membre sans l'extension) est ajouté
+        for(const r of demande.recus){
+            const annonce = (r.convoi && demande.convois.find((c) => c.id === r.convoi && !c.recu)) || DemandeConvoi.annonceDe(demande.convois, r);
+            if(annonce) Object.assign(annonce, {recu : true, nourriture : r.nourriture, materiaux : r.materiaux, arrivee : Math.min(annonce.arrivee, r.date)});
+            else demande.convois.push({id : "r" + r.id, expediteur : r.de, nourriture : r.nourriture, materiaux : r.materiaux, arrivee : r.date, recu : true});
+        }
+        // les convois reçus passent avant les annonces : une ligne de convoi écrite à la main n'en masque pas un vrai
+        demande.convois.sort((a, b) => (b.recu ? 1 : 0) - (a.recu ? 1 : 0));
         // chaque convoi est compté au plus pour ce qui restait à envoyer (dans l'ordre des messages) : une ligne écrite à la
         // main avec des quantités démesurées ne fausse pas le bilan au-delà de la demande
         const reste = {n : demande.nourriture, m : demande.materiaux};
@@ -207,6 +247,23 @@ class DemandeConvoi
         }).filter((c) => c.nourriture || c.materiaux);
         if(sujet.ferme) demande.close = true;
         return demande;
+    }
+    /**
+    * « 24/12 à 14h05 », à l'heure de Paris (celle du jeu) quel que soit le fuseau de l'ordinateur.
+    */
+    static dateHeure(instant)
+    {
+        return typeof Chaine !== "undefined" ? Chaine.dateHeureParis(instant) : moment(instant).format("DD/MM à HH[h]mm");
+    }
+    /**
+    * Convoi annoncé (pas encore confirmé) qui correspond à un convoi reçu : même expéditeur, mêmes quantités annoncées,
+    * arrivée à ECART_RECU près. Sans cela, un convoi reçu noté avant son annonce (ou sans le lien) compterait deux fois.
+    */
+    static annonceDe(convois, recu)
+    {
+        const egal = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+        return convois.find((c) => !c.recu && c.annonce && egal(c.expediteur, recu.de) && c.annonce.n === recu.nourriture
+            && c.annonce.m === recu.materiaux && Math.abs(c.arrivee - recu.date) <= DemandeConvoi.ECART_RECU) || null;
     }
     /* ------------------------------------------------------------------ */
     /* ---- État -------------------------------------------------------- */
@@ -237,6 +294,24 @@ class DemandeConvoi
         return !reste.n && !reste.m && !route.n && !route.m;
     }
     /**
+    * Demande de part faite un jour passé (heure de Paris) : à minuit, la part de la veille n'est plus attendue. Le
+    * demandeur la clôt (reste abandonné) et peut demander la part du jour ; les autres membres ne la servent plus. Date
+    * illisible : la demande est gardée.
+    */
+    estExpiree(maintenant = Date.now())
+    {
+        if(!this.part || !this.date || typeof ForumConvois === "undefined" || typeof Chaine === "undefined") return false;
+        const jour = ForumConvois.jourForum(this.date, maintenant);
+        return !!jour && jour < Chaine.jour(maintenant);
+    }
+    /**
+    * Vrai quand les messages du jeu montrent tout reçu : la demande peut être close sans que le demandeur clique.
+    */
+    estRecue()
+    {
+        return (this.nourriture > 0 || this.materiaux > 0) && this.recu.n >= this.nourriture && this.recu.m >= this.materiaux;
+    }
+    /**
     * Vrai si l'échéance est passée et qu'il reste quelque chose à envoyer.
     */
     estEnRetard(maintenant = Date.now())
@@ -246,6 +321,8 @@ class DemandeConvoi
     }
 }
 DemandeConvoi.MARQUE = "ALZ1";
+// écart toléré entre l'arrivée annoncée d'un convoi et l'heure du message du jeu qui le confirme (ms ; message à la minute)
+DemandeConvoi.ECART_RECU = 3 * 60 * 1000;
 // arrivée minimale d'un convoi (secondes depuis 1970 : 1er janvier 2020)
 DemandeConvoi.ARRIVEE_MIN = 1577836800;
 // durée maximale plausible d'un convoi (ms)

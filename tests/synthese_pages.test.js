@@ -39,7 +39,7 @@ page.analyserProductionLocale=function(){this.donneesRessources={stockNourriture
     const P = w.PageFourmiliere, o = (h) => P.ongletDemande(h);
     const okAdr = o("") === null && o("#") === null && o("#synthese") === null && o("#autre") === null
         && o("#o_synthese") === "synthese" && o("#o_armee") === "armee" && o("#o_historique") === "historique"
-        && o("#armee") === "armee" && o("#historique") === "historique";
+        && o("#armee") === "armee" && o("#historique") === "historique" && o("#o_chaine") === "chaine" && o("#chaine") === null;
     const nom = "adresse : synthèse seulement sur fourmiliere.php#o_synthese / #o_armee / #o_historique (anciens #armee, #historique acceptés)";
     if(typeof verifier === "function") verifier(nom, okAdr); else if(typeof chk === "function") chk(nom, okAdr); else { console.log((okAdr ? "OK  " : "KO  ") + nom); if(!okAdr) process.exitCode = 1; }
 }

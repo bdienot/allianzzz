@@ -44,6 +44,8 @@ class Chaine
                 terrain = nom.toLowerCase() === cherche && moi.terrain > 0 ? moi.terrain : Chaine.terrain(m && m.terrain);
             return {pseudo : nom, terrain, production : terrain * Chaine.BOIS_PAR_CM2};
         }).filter((m) => m.terrain > 0);
+        // aucun membre connu (liste jamais lue) : pas de part, plutôt qu'une part de 0 calculée sur le joueur seul
+        if(!liste.length) return null;
         // joueur pas encore dans la liste enregistrée (arrivée récente) : il entre dans le partage avec son terrain
         if(cherche && moi.terrain > 0 && !liste.some((m) => m.pseudo.toLowerCase() === cherche))
             liste.push({pseudo : moi.pseudo, terrain : moi.terrain, production : moi.terrain * Chaine.BOIS_PAR_CM2});
@@ -103,6 +105,49 @@ class Chaine
         return `${p.year}-${p.month}-${p.day}`;
     }
     /**
+    * Date et heure de Paris d'un instant : {jour (YYYY-MM-DD), jj, mm, hh, mi}.
+    */
+    static dateParis(instant)
+    {
+        const p = {};
+        for(const {type, value} of new Intl.DateTimeFormat("en-US", {timeZone : "Europe/Paris", hourCycle : "h23", year : "numeric", month : "2-digit", day : "2-digit",
+            hour : "2-digit", minute : "2-digit"}).formatToParts(new Date(instant))) p[type] = value;
+        return {jour : `${p.year}-${p.month}-${p.day}`, jj : p.day, mm : p.month, hh : p.hour, mi : p.minute};
+    }
+    /**
+    * Heure de Paris d'une arrivée : « 14h05 » le jour même, « 24/12 14h05 » un autre jour (heure du jeu, quel que soit le
+    * fuseau de l'ordinateur).
+    */
+    static heureParis(instant, maintenant = Date.now())
+    {
+        const d = Chaine.dateParis(instant), h = `${d.hh}h${d.mi}`;
+        return d.jour === Chaine.jour(maintenant) ? h : `${d.jj}/${d.mm} ${h}`;
+    }
+    /**
+    * « 24/12 à 14h05 » (heure de Paris).
+    */
+    static dateHeureParis(instant)
+    {
+        const d = Chaine.dateParis(instant);
+        return `${d.jj}/${d.mm} à ${d.hh}h${d.mi}`;
+    }
+    /**
+    * Instant (ms) d'une heure de Paris : jour YYYY-MM-DD, heure et minute (heure d'été comprise). Le décalage est lu à
+    * l'heure prise comme UTC, puis relu à l'instant corrigé (heure qui précède un changement d'heure).
+    */
+    static instantParis(jour, heure, minute)
+    {
+        const [a, m, j] = String(jour).split("-").map(Number), murale = Date.UTC(a, m - 1, j, Number(heure), Number(minute));
+        if(isNaN(murale)) return null;
+        const format = new Intl.DateTimeFormat("en-US", {timeZone : "Europe/Paris", hourCycle : "h23", year : "numeric", month : "2-digit", day : "2-digit", hour : "2-digit", minute : "2-digit"});
+        const decalage = (instant) => {
+            const p = {};
+            for(const {type, value} of format.formatToParts(new Date(instant))) p[type] = Number(value);
+            return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - instant;
+        };
+        return murale - decalage(murale - decalage(murale));
+    }
+    /**
     * Bois envoyé aujourd'hui pour les demandes de l'alliance (0 un autre jour).
     */
     static envoyeAujourdhui(instant = Date.now())
@@ -124,11 +169,25 @@ class Chaine
     */
     static demandeeAujourdhui(instant = Date.now())
     {
-        return localStorage.getItem(Chaine.CLE_DEMANDE) === Chaine.jour(instant);
+        return String(localStorage.getItem(Chaine.CLE_DEMANDE) || "").split("|")[0] === Chaine.jour(instant);
     }
+    /**
+    * Note la part demandée aujourd'hui (« jour|instant ») : l'instant laisse au forum le temps de montrer la demande.
+    */
     static noterDemande(instant = Date.now())
     {
-        localStorage.setItem(Chaine.CLE_DEMANDE, Chaine.jour(instant));
+        localStorage.setItem(Chaine.CLE_DEMANDE, Chaine.jour(instant) + "|" + instant);
+    }
+    /**
+    * Oublie la part notée quand le forum, lu en entier, ne montre aucune demande de part faite aujourd'hui (sujets
+    * supprimés, publication finalement refusée) : le forum fait foi. Une note de moins de DELAI_DEMANDE est gardée.
+    */
+    static oublierDemande(instant = Date.now())
+    {
+        const [jour, quand] = String(localStorage.getItem(Chaine.CLE_DEMANDE) || "").split("|");
+        if(!jour) return;
+        if(jour === Chaine.jour(instant) && Number(quand) && instant - Number(quand) >= 0 && instant - Number(quand) < Chaine.DELAI_DEMANDE) return;
+        localStorage.removeItem(Chaine.CLE_DEMANDE);
     }
 }
 // bois produit par cm² de terrain de chasse et par jour (règle de la feuille de l'alliance)
@@ -137,5 +196,7 @@ Chaine.BOIS_PAR_CM2 = 48;
 Chaine.CLE_JOUR = "allianzzz_chaineJour";
 // jour de la dernière part demandée
 Chaine.CLE_DEMANDE = "allianzzz_chaineDemande";
+// délai pendant lequel une part notée est gardée même si le forum ne montre pas encore la demande (ms)
+Chaine.DELAI_DEMANDE = 5 * 60 * 1000;
 // commentaire des demandes publiées par « Demander ma part »
 Chaine.COMMENTAIRE = "Part du jour (chaîne)";

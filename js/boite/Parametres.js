@@ -29,7 +29,7 @@ class BoiteParametre extends Boite
             <p class="o_prefPied">Allianzzz v${Texte.echapper(VERSION)}</p>`);
         this._paramCouleurs = ["couleurTitre", "couleur1", "couleur2", "couleur3", "couleurTexte"];
         this._paramStyle = [...this._paramCouleurs, "dockPosition", "dockVisible", "boiteShow", "boiteHide"];
-        this._paramUtilitaire = ["rappelConvois", "preremplirConvoi"];
+        this._paramUtilitaire = ["rappelConvois"];
     }
     /**
     * Affiche la boite.
@@ -132,7 +132,7 @@ class BoiteParametre extends Boite
                 <p class="o_prefNote" id="o_prefConvoisEtat"></p>
                 <div class="o_prefLigne"><span class="o_prefLibelle">Relire la liste des sections du forum</span><div class="o_prefChamp"><button type="button" id="o_prefChercherConvois" class="o_button">Rechercher</button></div></div>
             </section>
-            <section class="o_prefSection"><h4>Demandes de convois</h4>${champ("rappelConvois")}${champ("preremplirConvoi")}</section>
+            <section class="o_prefSection"><h4>Demandes de convois</h4>${champ("rappelConvois")}</section>
         </form>`);
         return this;
     }

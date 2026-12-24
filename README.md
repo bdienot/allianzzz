@@ -49,46 +49,58 @@ données → Exporter**, puis **Importer…** dans la nouvelle installation.
 ## Fonctionnalités ##
 
 ### Demandes de convois ###
-Les membres de l'alliance qui ont Allianzzz demandent des pommes ou du bois, et suivent les convois envoyés pour
-eux. Tout est rangé sur le forum de l'alliance, dans la section visible « Convois Allianzzz » : chaque demande est un
+Les membres de l'alliance qui ont Allianzzz demandent leur part de bois du jour (chaîne de l'alliance), et suivent
+les convois envoyés pour eux. Tout est rangé sur le forum de l'alliance, dans la section visible « Convois Allianzzz » : chaque demande est un
 sujet, et chaque événement (convoi envoyé, annulé, demande close) un message lisible par tous.
 - **Création de la section** : automatique, par l'extension du premier administrateur du forum qui ouvre le forum.
-- **Page Commerce** : demandes de l'alliance (reste à envoyer, en route, échéance) avec un bouton « Livrer » qui
-  remplit le formulaire du jeu selon les stocks et les ouvrières disponibles ; mes demandes, nouvelle demande, clôture.
-  Une nouvelle demande est préremplie avec la place restante dans les entrepôts (capacité moins stock), ou au choix
-  leur capacité totale, ou rien (Préférences → Alliance).
+- **Page Commerce et boîte Convois** (bandeau) : votre part du jour et la chaîne de l'alliance, toujours affichée. Pour chaque membre : sa part,
+  sa demande de part (reste), ses convois en route (bois, heure d'arrivée, expéditeur) et un bouton : « Livrer » sert sa demande ou lui envoie sa part
+  directement, en remplissant le formulaire du jeu selon les stocks et les ouvrières disponibles ; « Clore » ferme votre
+  demande une fois reçue.
 - **Convois comptés** une fois acceptés par le jeu ; un convoi annulé dans le jeu est retiré de la demande.
-- **Demande entièrement livrée** signalée au demandeur, qui la clôt après avoir vérifié ce qu'il a reçu : la
-  confirmation liste les convois annoncés sur le forum et leurs expéditeurs (n'importe quel membre peut écrire sur le
-  forum, rien n'est donc clos sans le demandeur).
-- **Rappel** du nombre de demandes ouvertes dans la colonne de gauche, sous les membres de l'alliance (forum relu
+- **Convois reçus relevés dans les messages du jeu** (« X vient de vous livrer … ») par l'extension du demandeur, quand
+  il affiche la page Commerce ou la boîte Convois (messagerie relue au plus toutes les 2 minutes) : chaque convoi reçu
+  d'un membre de l'alliance après la demande est noté dans le sujet de la demande où il a été annoncé (sinon la plus ancienne ;
+  une livraison directe de la part du jour, même de la veille, n'est pas comptée), y compris ceux des membres sans l'extension, qui n'écrivent rien sur le
+  forum. Les autres donneurs voient ainsi le vrai reste.
+- **Fin de journée** : à minuit (heure de Paris), une demande de part de la veille encore incomplète n'est plus servie ;
+  l'extension de son demandeur la clôt au premier passage (« journée terminée », le reste est abandonné), et la part du
+  jour peut être demandée ou livrée directement.
+- **Clôture automatique** dès que les messages du jeu montrent toute la demande reçue. Un convoi seulement annoncé sur
+  le forum ne la clôt jamais (n'importe quel membre peut y écrire) : « Clore » reste là pour clore à la main. Les
+  conversations « Convoi reçu » lues sont marquées comme lues dans le jeu.
+- **Rappel** du nombre de demandes de part ouvertes dans la colonne de gauche, sous les membres de l'alliance (forum relu
   au plus tous les quarts d'heure).
 
 ### Bandeau d'icônes ###
 Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'importe quelle page :
-- **Convois** : demandes de l'alliance et les vôtres, nouvelle demande, clôture. Une pastille donne le nombre de
-  demandes ouvertes. En tête, **votre part du jour** (chaîne de l'alliance) : la production de bois de l'alliance
+- **Convois** : votre part du jour et la chaîne de l'alliance, comme sur la page Commerce. Une pastille donne le
+  nombre de demandes de part ouvertes. En tête, **votre part du jour** (chaîne de l'alliance) : la production de bois de l'alliance
   (terrain de chasse × 48 par jour) est partagée en parts égales. Un receveur demande sa part en un clic (limitée à la
   place libre de son entrepôt), une fois par jour (heure de Paris) ; un donneur voit ce qu'il doit envoyer et ce qu'il a
   déjà envoyé aujourd'hui pour la chaîne, et « Livrer » ne propose pas plus que le reste de sa part. Seules les demandes
-  faites par « Demander ma part » font partie de la chaîne : une autre demande de bois (pour une construction…) reste une
-  demande ordinaire. La part de chaque membre est dépliable sous le bloc, avec un bouton « Livrer » pour envoyer directement
+  faites par « Demander ma part » font partie de la chaîne : une autre demande (pommes, bois pour une construction…)
+  n'est pas affichée. La part de chaque membre est affichée sous le bloc, avec un bouton « Livrer » pour envoyer directement
   sa part à un membre qui ne l'a pas demandée ni reçue aujourd'hui (utile pour ceux qui n'ont pas l'extension). Une
   livraison directe est notée sur le forum, dans le sujet « Chaîne : livraisons directes » du jour : les autres donneurs ne
-  livrent que ce qui manque, et le receveur ne demande que le reste de sa part.
+  livrent que ce qui manque, et le receveur ne demande que le reste de sa part. L'onglet Chaîne de la Synthèse les liste
+  toutes : expéditeur, destinataire, bois et arrivée. Elles comptent dans le
+  bois envoyé aujourd'hui par l'expéditeur, même envoyées depuis un autre appareil.
   Seul le bois compte, et la part de la colonie d'un membre colonisé n'est pas reportée.
 - **Armée** : armée complète (terrain, dôme, loge, chasses, attaques) et sorties en cours.
 - **Historique TDC** : terrain actuel, variation sur 24 heures, 7 et 30 jours, derniers événements.
-- **Préférences** : alliance (section des convois, préremplissage des demandes), apparence (position et affichage du bandeau, couleurs, effet
+- **Préférences** : alliance (section des convois, rappel des demandes), apparence (position et affichage du bandeau, couleurs, effet
   d'ouverture des fenêtres), export et import des données.
 
 ### Pages du jeu ###
 - **Compte+** : boîte « Alliance » à part, sous la boîte Compte+ du jeu : liste des membres (état, portée d'attaque
   et de défense), arrêtée au bas de la fenêtre et qui défile, suivie du rappel des demandes de convois. Sans Compte+, l'extension recrée la boîte : pontes, constructions, recherches,
   attaques, convois et chasses en cours, relevés au passage sur les pages du jeu.
-- **Synthèse** de la fourmilière (ressources, reine, constructions, recherches, armée, historique TDC), par l'entrée
+- **Synthèse** de la fourmilière (ressources, reine, constructions, recherches, armée, historique TDC, chaîne), par l'entrée
   « Synthèse » ajoutée au menu « Fourmilière » du jeu. Elle s'ouvre sur `fourmiliere.php#o_synthese` (onglets
-  `#o_armee` et `#o_historique`) ; sans ce marqueur, la page « Ma Fourmilière » du jeu reste telle quelle.
+  `#o_armee`, `#o_historique` et `#o_chaine`) ; sans ce marqueur, la page « Ma Fourmilière » du jeu reste telle quelle.
+  L'onglet **Chaîne** suit les livraisons de la chaîne d'après le forum (lecture seule) : convois en route, demandes de
+  part ouvertes, et historique sur 7 ou 14 jours (bois livré par jour, envoyé et reçu par vous, détail des convois).
 - **Historique TDC** : lecture des rapports de la messagerie (attaques, invasions, butins, chasses, rébellions),
   graphique d'évolution, statistiques et filtres ; historique conservé sans limite, uniquement sur votre ordinateur.
 - **Armée** : colonnes « En chasse », « En attaque » et « Total » ajoutées au tableau du jeu, et sorties en cours

@@ -20,6 +20,8 @@ L'extension agit uniquement sur les pages `https://*.fourmizzz.fr`. Pour fonctio
   constructions et recherches (niveaux et évolutions en cours) ;
 - la liste des membres de votre alliance (pseudo, rang, terrain, activité) ;
 - les rapports de combat et de chasse de votre messagerie de jeu, pour l'historique du terrain de chasse ;
+- les messages « Convoi reçu » de votre messagerie de jeu (expéditeur, quantités, heure), quand vous avez une demande
+  de convoi ouverte ;
 - les demandes de convois publiées sur le forum de votre alliance ;
 - les exports publics de l'API de Fourmizzz (classements des joueurs et des alliances).
 
@@ -35,7 +37,7 @@ Les données sont conservées dans votre navigateur, à deux endroits :
   dernière heure, et un identifiant tiré au hasard qui sert seulement à reconnaître une réinstallation ;
 - le stockage du site du jeu (`*.fourmizzz.fr`) : votre profil de jeu (coordonnées, niveaux, alliance), les
   évolutions en cours (ponte, constructions, recherches, convois), les troupes en sortie, les membres de l'alliance,
-  les préférences, les conversations et demandes de convois déjà lues, et une copie des exports publics de l'API du
+  les préférences, les conversations, demandes de convois, sujets de la chaîne et convois reçus déjà lus, et une copie des exports publics de l'API du
   jeu. Quelques pages lues récemment sont aussi gardées le temps de la session du navigateur.
 
 Elles ne quittent pas votre ordinateur, sauf si vous les exportez vous-même dans un fichier depuis les Préférences.
@@ -53,7 +55,9 @@ Pour les effacer entièrement :
 
 L'extension n'envoie des données qu'aux serveurs du jeu :
 
-- quand vous publiez ou clôturez une demande de convoi, quand vous livrez un convoi demandé, ou quand vous livrez
+- quand vous publiez ou clôturez une demande de convoi, quand vous avez une demande ouverte et que les messages du
+  jeu montrent un convoi reçu pour elle (l'expéditeur, la quantité et l'heure d'arrivée sont notés dans son sujet, et
+  la demande est close une fois entièrement reçue), quand vous livrez un convoi demandé, ou quand vous livrez
   directement la part du jour d'un membre (le pseudo du destinataire et la quantité de bois sont notés dans un sujet
   « Chaîne : livraisons directes » du jour) : un message est écrit sur le forum de votre alliance ;
 - une seule fois, automatiquement : si vous êtes administrateur du forum de votre alliance et qu'il n'a pas encore de

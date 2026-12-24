@@ -52,9 +52,6 @@ class Joueur
         this._parametre["boiteHide"] = new Parametre("boiteHide", "Fermeture des fenêtres", "select", 0, EFFET);
         // parametres utilitaires
         this._parametre["rappelConvois"] = new Parametre("rappelConvois", "Rappel des demandes sous les membres", "checkbox", true);
-        // 0 : capacité totale des entrepôts ; 1 (par défaut) : place restante (capacité - stock) ; 2 : rien
-        this._parametre["preremplirConvoi"] = new Parametre("preremplirConvoi", "Préremplir une nouvelle demande avec", "select", 1,
-            ["La capacité totale des entrepôts", "La place restante dans les entrepôts", "Rien (champs vides)"]);
         return this;
 
     }

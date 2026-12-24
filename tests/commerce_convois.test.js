@@ -33,17 +33,14 @@ const {CommerceConvois : CC, PageCommerce : P, DemandeConvoi : D} = w;
 const attendre = () => new Promise((r) => setTimeout(r, 0));
 
 // ---- 1. Fonctions pures ----
-verifier("séparateurs de milliers : « 400.000 », « 1,500,000 », « 1.500 » ; décimales avec suffixe gardées",
-    CC.lireQuantite("400.000") === 400000 && CC.lireQuantite("1,500,000") === 1500000 && CC.lireQuantite("1.500") === 1500 && CC.lireQuantite("1.5k") === 1500 && CC.lireQuantite("1,5M") === 1500000 && isNaN(CC.lireQuantite("1.500.00")));
 // ancien membre de l'alliance : sa demande n'est plus proposée à la livraison (liste des membres inconnue : tout le monde l'est)
 w.Alliance = {membresActuels : () => ({Bob : {}, Moi : {}})};
-const demandeParti = new D({sujet : "1", demandeur : "Parti", nourriture : 1000}), demandeBob = new D({sujet : "2", demandeur : "bob", nourriture : 1000});
+const demandeParti = new D({sujet : "1", demandeur : "Parti", materiaux : 1000, part : true}), demandeBob = new D({sujet : "2", demandeur : "bob", materiaux : 1000, part : true});
 verifier("ancien membre : ni « Livrer » ni rappel ; membre actuel (casse ignorée) : oui", !CC.estMembre("Parti") && CC.estMembre("bob")
-    && CC.resume([demandeParti, demandeBob]).autres === 1);
+    && CC.resume([demandeParti, demandeBob]).autres === 1 && CC.resume([new D({sujet : "3", demandeur : "bob", nourriture : 5})]).autres === 0);
 w.Alliance = {membresActuels : () => ({})};
 verifier("liste des membres inconnue : toutes les demandes restent livrables", CC.estMembre("Parti"));
 delete w.Alliance;
-verifier("quantités saisies", CC.lireQuantite("400 000") === 400000 && CC.lireQuantite("400k") === 400000 && CC.lireQuantite("2M") === 2000000 && CC.lireQuantite("1,5M") === 1500000 && CC.lireQuantite("") === 0 && isNaN(CC.lireQuantite("beaucoup")));
 verifier("à livrer : le reste si tout est disponible", JSON.stringify(CC.aLivrer({n : 1000, m : 500}, {nourriture : 1e9, materiaux : 1e9, transport : 1e9})) === '{"n":1000,"m":500}');
 verifier("à livrer : borné par le transport, pommes d'abord", JSON.stringify(CC.aLivrer({n : 1000, m : 500}, {nourriture : 1e9, materiaux : 1e9, transport : 1200})) === '{"n":1000,"m":200}');
 verifier("à livrer : borné par les stocks", JSON.stringify(CC.aLivrer({n : 1000, m : 500}, {nourriture : 300, materiaux : null, transport : Infinity})) === '{"n":300,"m":500}');
@@ -74,12 +71,16 @@ const forum = {
 (async () => {
     const vue = new CC(convois, forum);
     await vue.executer();
-    const lignes = w.$("#o_convois tbody tr");
-    verifier("demande d'un autre : bouton Livrer, échéance passée en rouge", w.$("#o_convois .o_livrer").length === 1 && w.$("#o_convois .o_livrer").attr("data-sujet") === "701" && lignes.first().find(".o_red").length === 1, lignes.first().html());
-    verifier("ma demande : convoi en route et bouton Clore", w.$("#o_convois .o_clore").attr("data-sujet") === "702" && /Bob : 500 000 bois, arrivée le/.test(w.$("#o_convois").text()));
+    verifier("page Commerce : seulement la chaîne de l'alliance (ni demandes des autres, ni livraisons directes, ni mes demandes)",
+        !w.$("#o_convoisListes .o_livrer, #o_convoisListes .o_clore, #o_nouvelleDemande, .o_livraisonsDirectes").length && !/Mes demandes/.test(w.$("#o_convoisListes").text())
+        && w.$("#o_convoisListes .o_chaine").length === 1, w.$("#o_convoisListes").text().slice(0, 200));
+    // boîte Convois : la chaîne seulement, elle aussi
+    await new CC(convois, forum, {horsCommerce : true}).charger();
+    verifier("boîte Convois : seulement la chaîne de l'alliance, sans formulaire de nouvelle demande",
+        !w.$("#o_convoisListes .o_livrer, #o_convoisListes .o_clore, #o_nouvelleDemande, #o_formDemande, .o_livraisonsDirectes").length && w.$("#o_convoisListes .o_chaine").length === 1);
 
     // Livrer
-    w.$("#o_convois .o_livrer").click();
+    vue.livrer(vue._trouver("701"));
     let prevu = JSON.parse(w.sessionStorage.getItem(CC.CLE_PREVU));
     verifier("Livrer : formulaire du jeu pré-rempli", w.$("#pseudo_convoi").val() === "Bob" && w.$("#input_nbNourriture").val() === "400000" && w.$("#input_nbMateriaux").val() === "10000");
     verifier("Livrer : livraison prévue retenue avec les convois déjà en cours", prevu && prevu.sujet === "701" && !prevu.soumis && prevu.avant.length === 1);
@@ -125,80 +126,35 @@ const forum = {
     await new CC(accepte, forum).rattacher();
     verifier("livraison prévue trop ancienne : oubliée", !appels.length && w.sessionStorage.getItem(CC.CLE_PREVU) === null);
 
-    // préremplissage d'une nouvelle demande : capacité des entrepôts (niveau 20 : 500 + 1200 × 2^20) moins le stock
-    {
-        const capacite = 500 + 1200 * Math.pow(2, 20);
-        // stocks de la page capturée gardés, puis remis
-        const stocks = ["#nb_nourriture", "#nb_materiaux"].map((id) => [id, w.$(id).length ? w.$(id).text() : null]);
-        for(const [id] of stocks) if(!w.$(id).length) w.$("body").append(`<span id="${id.slice(1)}"></span>`);
-        w.$("#nb_nourriture").text("1000000"); w.$("#nb_materiaux").text("200");
-        const niveaux = w.monProfil.niveauConstruction, parametre = w.monProfil.parametre;
-        w.monProfil.niveauConstruction = Object.assign([], {[w.CONSTR.ENTREPOT_NOURRITURE] : 20, [w.CONSTR.ENTREPOT_MATERIAUX] : 20});
-        const avec = (valeur) => { w.monProfil.parametre = {preremplirConvoi : {valeur}}; return CC.quantitesPreremplies(); };
-        const restante = avec(1), totale = avec(0), rien = avec(2);
-        w.monProfil.parametre = undefined;
-        const defaut = CC.quantitesPreremplies();
-        w.monProfil.niveauConstruction = [];
-        w.monProfil.parametre = {preremplirConvoi : {valeur : 1}};
-        const inconnu = CC.quantitesPreremplies();
-        w.monProfil.niveauConstruction = Object.assign([], {[w.CONSTR.ENTREPOT_NOURRITURE] : 20, [w.CONSTR.ENTREPOT_MATERIAUX] : 20});
-        w.$("#nb_nourriture").text("illisible");
-        const stockIllisible = CC.quantitesPreremplies();
-        w.$("#nb_nourriture").text("1000000");
-        verifier("préremplissage : stock illisible, place restante inconnue : champ vide (et non la capacité entière)",
-            stockIllisible.n === 0 && stockIllisible.m === capacite - 200, JSON.stringify(stockIllisible));
-        verifier("préremplissage : place restante (par défaut), capacité totale, rien ; niveau inconnu : champ vide",
-            restante.n === capacite - 1000000 && restante.m === capacite - 200 && totale.n === capacite && totale.m === capacite && rien === null
-            && defaut.n === restante.n && inconnu.n === 0 && inconnu.m === 0, JSON.stringify({restante, totale, rien, defaut, inconnu}));
-        w.monProfil.niveauConstruction = Object.assign([], {[w.CONSTR.ENTREPOT_NOURRITURE] : 20, [w.CONSTR.ENTREPOT_MATERIAUX] : 20});
-        w.$("#o_demandeN, #o_demandeM").val("");
-        w.$("#o_nouvelleDemande").click();
-        const n = CC.lireQuantite(w.$("#o_demandeN").val()), m = CC.lireQuantite(w.$("#o_demandeM").val());
-        w.$("#o_nouvelleDemande").click();
-        w.$("#o_demandeN").val("5k");
-        w.$("#o_nouvelleDemande").click();
-        verifier("formulaire : champs préremplis à l'ouverture (relus tels quels à la publication), saisie en cours gardée",
-            n === capacite - 1000000 && m === capacite - 200 && w.$("#o_demandeN").val() === "5k", JSON.stringify([w.$("#o_demandeN").val(), n, m]));
-        w.$("#o_nouvelleDemande").click();
-        w.$("#o_demandeN, #o_demandeM").val("");
-        w.monProfil.niveauConstruction = niveaux;
-        w.monProfil.parametre = parametre;
-        for(const [id, texte] of stocks) texte === null ? w.$(id).remove() : w.$(id).text(texte);
-    }
-
-    // publication
-    w.$("#o_nouvelleDemande").click();
-    w.$("#o_demandeN").val("abc");
-    w.$("#o_formDemande").trigger("submit"); await attendre();
-    verifier("quantité illisible : rien de publié", !appels.some((a) => a.startsWith("creer")));
-    w.$("#o_demandeN").val("400k"); w.$("#o_demandeM").val(""); w.$("#o_demandeE").val("2026-12-25"); w.$("#o_demandeC").val("ponte");
+    // publication d'une demande préparée (« Demander ma part »)
+    const bouton = () => w.$("<button>");
     appels.length = 0;
-    w.$("#o_formDemande").trigger("submit"); await attendre(); await attendre();
-    verifier("publication : demande créée puis liste relue", appels[0] === "creer:400000/0/2026-12-25/ponte" && appels[1] === "lire", appels.join());
+    await vue.publier(new D({nourriture : 0, materiaux : 400000, part : true}), bouton());
+    verifier("publication : demande créée puis liste relue", appels[0] === "creer:0/400000//" && appels[1] === "lire", appels.join());
     // envoi parti mais forum non relu : pas de second clic possible avant relecture, liste relue
     const creer = forum.creerDemande, avecErreur = (code) => Object.assign(new Error("erreur " + code), {code});
     forum.creerDemande = (d, o = {}) => { appels.push("creer" + (o.doublon ? "+doublon" : "")); return Promise.reject(avecErreur("incertain")); };
-    w.$("#o_nouvelleDemande").click(); w.$("#o_demandeN").val("400k");
     appels.length = 0;
-    const boutonAvant = w.$("#o_publierDemande")[0];
-    w.$("#o_formDemande").trigger("submit"); await attendre(); await attendre();
-    verifier("envoi non vérifié : bouton pas réactivé, liste relue", appels.join() === "creer,lire" && (boutonAvant.disabled || !w.document.contains(boutonAvant)), appels.join());
+    const boutonIncertain = bouton();
+    await vue.publier(new D({nourriture : 0, materiaux : 5, part : true}), boutonIncertain);
+    verifier("envoi non vérifié : bouton pas réactivé, liste relue", appels.join() === "creer,lire" && boutonIncertain.prop("disabled"), appels.join());
     // demande identique déjà ouverte : confirmation avant d'en publier une autre
     let doublonAccepte = false;
     forum.creerDemande = (d, o = {}) => { appels.push("creer" + (o.doublon ? "+doublon" : "")); return o.doublon ? Promise.resolve() : Promise.reject(avecErreur("doublon")); };
     w.confirm = () => doublonAccepte;
-    w.$("#o_nouvelleDemande").click(); w.$("#o_demandeN").val("400k");
     appels.length = 0;
-    w.$("#o_formDemande").trigger("submit"); await attendre(); await attendre();
-    verifier("demande identique, confirmation refusée : rien de republié", appels.join() === "creer" && !w.$("#o_publierDemande").prop("disabled"), appels.join());
+    const boutonDoublon = bouton();
+    await vue.publier(new D({nourriture : 0, materiaux : 5, part : true}), boutonDoublon);
+    verifier("demande identique, confirmation refusée : rien de republié", appels.join() === "creer" && !boutonDoublon.prop("disabled"), appels.join());
     doublonAccepte = true; appels.length = 0;
-    w.$("#o_formDemande").trigger("submit"); await attendre(); await attendre();
+    await vue.publier(new D({nourriture : 0, materiaux : 5, part : true}), bouton());
     verifier("demande identique, confirmation acceptée : publiée", appels.join() === "creer,creer+doublon,lire", appels.join());
     forum.creerDemande = creer;
+    w.confirm = () => true;
 
     // clôture : message posté, titre refusé sans bloquer
     appels.length = 0;
-    w.$("#o_convois .o_clore").click(); await attendre(); await attendre(); await attendre();
+    await vue.clore(vue._trouver("702"), bouton()); await attendre();
     verifier("clôture : message avec ce qui est livré, puis titre [Close] avec le premier message", appels[0] === "msg:702:Demande close. Reçu : rien. Merci !\nALZ1;f" && appels[1] === "close:702:Demande de convoi : 2 000 000 bois." && appels[2] === "lire", JSON.stringify(appels));
     verifier("clôture : titre refusé sans erreur affichée", w.toasts.at(-1) === "Demande close.");
 
@@ -211,20 +167,21 @@ const forum = {
     // demande du joueur entièrement livrée d'après le forum : signalée, jamais close sans lui
     const livree = demande("703", "Fourmilion", 1000, 0, [{id : "l", expediteur : "Bob", nourriture : 1000, materiaux : 0, arrivee : Date.now() - 1000}]);
     const ouverte = demande("704", "Fourmilion", 1000, 0);
-    forum.demandes = () => Promise.resolve([livree, ouverte, demande("701", "Bob", 5, 0)]);
+    const bob5 = demande("701", "Bob", 0, 5);
+    for(const d of [livree, ouverte, bob5]) d.part = true;
+    forum.demandes = () => Promise.resolve([livree, ouverte, bob5, demande("705", "Bob", 9, 0)]);
     forum.renommerClose = (d) => { appels.push("close:" + d.sujet); return Promise.resolve(); };
     appels.length = 0;
     await vue.charger();
-    const ligneLivree = w.$("#o_convois .o_clore[data-sujet='703']").closest("td");
     verifier("demande entièrement livrée : rien n'est écrit sur le forum", !appels.some((a) => a.startsWith("msg") || a.startsWith("close")), JSON.stringify(appels));
-    verifier("demande entièrement livrée : signalée avec son bouton Clore, l'autre sans", /Tout semble livré/.test(ligneLivree.text()) && ligneLivree.find(".o_highlight_success").length === 1 && !/Tout semble livré/.test(w.$("#o_convois .o_clore[data-sujet='704']").closest("td").text()));
+    verifier("demande entièrement livrée : reconnue comme telle, l'autre non", livree.estComplete() && !ouverte.estComplete());
     const resume = JSON.parse(w.localStorage.getItem(CC.CLE_RESUME));
-    verifier("résumé du rappel retenu : 1 à livrer, 2 à moi", resume.autres === 1 && resume.miennes === 2, JSON.stringify(resume));
+    verifier("résumé du rappel retenu : 1 à livrer, 2 à moi (demandes de part seulement)", resume.autres === 1 && resume.miennes === 2, JSON.stringify(resume));
     // clôture par le demandeur : la confirmation liste les convois annoncés et leurs expéditeurs
     let question = "";
     w.confirm = (texte) => { question = texte; return false; };
     appels.length = 0;
-    w.$("#o_convois .o_clore[data-sujet='703']").click(); await attendre();
+    await vue.clore(vue._trouver("703"), bouton()); await attendre();
     verifier("clôture : confirmation avec les convois annoncés par expéditeur, refusée = rien d'écrit", /Convois annoncés sur le forum :\n- Bob : 1 000 pommes/.test(question) && /bien reçus dans le jeu/.test(question) && !appels.length, JSON.stringify(question));
     w.confirm = () => true;
 
@@ -281,7 +238,9 @@ const forum = {
     // résumé périmé, hors de la page commerce : relecture du forum
     dom.reconfigure({url : "https://s4.fourmizzz.fr/Reine.php"});
     let lectures = 0;
-    w.ForumConvois.prototype.demandes = () => { lectures++; return Promise.resolve([demande("801", "Bob", 10, 0), livree]); };
+    const bob10 = demande("801", "Bob", 0, 10);
+    bob10.part = true;
+    w.ForumConvois.prototype.demandes = () => { lectures++; return Promise.resolve([bob10, livree]); };
     w.ForumConvois.prototype.ajouter = (d, msg) => { appels.push("msg:" + d.sujet); return Promise.resolve(); };
     w.ForumConvois.prototype.renommerClose = () => Promise.resolve();
     livree.close = false;

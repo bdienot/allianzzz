@@ -32,21 +32,6 @@ class CommerceConvois
     /* ---- Fonctions pures --------------------------------------------- */
     /* ------------------------------------------------------------------ */
     /**
-    * Quantité saisie : « 400000 », « 400 000 », « 400.000 », « 400k », « 2M », « 1,5M ».
-    *
-    * @return {Number} NaN si illisible
-    */
-    static lireQuantite(texte)
-    {
-        const brut = String(texte || "").replace(/\s/g, "");
-        // « 400.000 » ou « 1,500,000 » sans suffixe : séparateurs de milliers (groupes d'exactement 3 chiffres)
-        if(/^\d{1,3}(?:([.,])\d{3})(?:\1\d{3})*$/.test(brut)) return parseInt(brut.replace(/[.,]/g, ""));
-        const m = brut.match(/^(\d+(?:[.,]\d+)?)([kKmM]?)$/);
-        if(!m) return brut ? NaN : 0;
-        const mult = {k : 1e3, m : 1e6}[m[2].toLowerCase()] || 1;
-        return Math.round(parseFloat(m[1].replace(",", ".")) * mult);
-    }
-    /**
     * Quantités à livrer pour une demande : son reste, borné par les stocks et par ce que les ouvrières disponibles
     * transportent (pommes d'abord, bois avec la place restante).
     *
@@ -67,11 +52,14 @@ class CommerceConvois
     *
     * @param {Object} prevu {demandeur, avant : [{n, m, fin}], n, m}
     * @param {Array} convois PageCommerce.lireConvois (fin : moment)
+    * @param {Array} comptes convois déjà comptés (CLE_ENVOYES) : écartés, un par entrée
     * @return {Object|null} le convoi
     */
-    static nouveauConvoi(prevu, convois)
+    static nouveauConvoi(prevu, convois, comptes = [])
     {
-        const avant = [...(prevu.avant || [])], memeJoueur = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+        const memeJoueur = (a, b) => String(a).toLowerCase() === String(b).toLowerCase(),
+            // convois déjà comptés (autre onglet, autre « Livrer ») : jamais repris pour cette livraison
+            avant = [...(prevu.avant || []), ...comptes.filter((e) => memeJoueur(e.joueur, prevu.demandeur)).map((e) => ({n : e.n, m : e.m, fin : e.fin}))];
         const nouveaux = convois.filter((c) => c.envoi && memeJoueur(c.joueur, prevu.demandeur)).filter((c) => {
             const i = avant.findIndex((a) => a.n === c.nourriture && a.m === c.materiaux && Math.abs(a.fin - c.fin.valueOf()) < 120000);
             if(i < 0) return true;
@@ -145,8 +133,10 @@ class CommerceConvois
         const cherche = String(pseudo).toLowerCase();
         return membres.some((p) => p.toLowerCase() === cherche);
     }
-    static resume(demandes, maintenant = Date.now())
+    static resume(toutes, maintenant = Date.now())
     {
+        // seules les demandes de part (chaîne) sont affichées : les autres ne sont pas comptées
+        const demandes = toutes.filter((d) => d.part && !d.estExpiree(maintenant));
         const moi = String(monProfil.pseudo).toLowerCase(), miennes = demandes.filter((d) => d.demandeur.toLowerCase() === moi);
         const autres = demandes.filter((d) => d.demandeur.toLowerCase() !== moi && CommerceConvois.estMembre(d.demandeur)
             && (d.bilan(maintenant).reste.n > 0 || d.bilan(maintenant).reste.m > 0));
@@ -163,6 +153,7 @@ class CommerceConvois
         // sous verrou : deux onglets de la page Commerce ne postent ni ne comptent deux fois le même convoi
         await Donnees.avecVerrou([CommerceConvois.CLE_ENVOYES], async () => {
             await this.rattacher();
+            await this.rattraperDirects();
             await this.annulations();
         });
         await this.charger();
@@ -170,8 +161,15 @@ class CommerceConvois
         const demandee = Donnees.lireStockage(CommerceConvois.CLE_LIVRER, null, sessionStorage);
         if(demandee){
             sessionStorage.removeItem(CommerceConvois.CLE_LIVRER);
-            if(Date.now() - demandee.date < 5 * 60 * 1000){
-                if(demandee.pseudo) this.livrerPart(demandee.pseudo, demandee.bois);
+            if(Date.now() - demandee.date < 5 * 60 * 1000 && !this._lu)
+                Toast.afficher({...TOAST_WARNING, text : "Le forum n'a pas pu être lu en entier : rien n'est préparé (la part a pu être livrée entre-temps). Rechargez la page."});
+            else if(Date.now() - demandee.date < 5 * 60 * 1000){
+                if(demandee.pseudo){
+                    // la boîte a pu être affichée avant une livraison d'un autre donneur : recalculé d'après le forum relu
+                    const bois = this.partDirecte(demandee.pseudo);
+                    if(bois > 0) this.livrerPart(demandee.pseudo, bois);
+                    else Toast.afficher({...TOAST_INFO, text : `La part de ${Texte.echapper(demandee.pseudo)} a déjà été livrée ou demandée : rien n'est préparé.`});
+                }
                 else this.livrer(this._trouver(demandee.sujet));
             }
         }
@@ -182,6 +180,8 @@ class CommerceConvois
     */
     async charger()
     {
+        // vrai une fois le forum lu en entier : « Livrer » demandé depuis la boîte n'est préparé qu'après une lecture réussie
+        this._lu = false;
         let demandes;
         try{
             demandes = await this._forum.demandes();
@@ -195,7 +195,23 @@ class CommerceConvois
             $("#o_convoisListes").empty();
             return this;
         }
+        // convois reçus d'après les messages du jeu : notés dans les demandes du joueur, qui sont closes une fois reçues
+        if(!this._forum.incomplet && (await this.confirmerRecus(demandes))){
+            try{
+                demandes = await this._forum.demandes();
+            }catch(erreur){
+                console.warn("Allianzzz : demandes de convois illisibles", erreur);
+                demandes = undefined;
+            }
+            // relecture ratée après une clôture : rien n'est affiché plutôt qu'un état périmé (demande close avec « Clore »)
+            if(!demandes){
+                $("#o_convoisEtat").text("Les demandes de convois n'ont pas pu être relues sur le forum (erreur réseau ou session expirée : rechargez la page).");
+                $("#o_convoisListes").empty();
+                return this;
+            }
+        }
         this._demandes = demandes;
+        this._lu = !this._forum.incomplet;
         CommerceConvois.memoriserResume(this._demandes);
         $("#o_convoisEtat").empty();
         this.afficher();
@@ -203,58 +219,20 @@ class CommerceConvois
     }
     afficher()
     {
-        const maintenant = Date.now(), moi = String(monProfil.pseudo).toLowerCase(),
-            autres = this._demandes.filter((d) => d.demandeur.toLowerCase() !== moi),
-            miennes = this._demandes.filter((d) => d.demandeur.toLowerCase() === moi),
-            q = (n, m) => DemandeConvoi.quantites(n, m) === "rien" ? "-" : DemandeConvoi.quantites(n, m),
-            echeance = (d) => d.echeance ? `<span class="${d.estEnRetard(maintenant) ? "o_red" : ""}">${moment(d.echeance, "YYYY-MM-DD").format("DD/MM/YYYY")}</span>` : "-";
-        let html = this.blocChaine(maintenant);
-        html += `<table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Demandeur</th><th>Reste à envoyer</th><th>En route</th><th>Échéance</th><th></th></tr></thead><tbody>`;
-        html += autres.map((d, i) => {
-            const {reste, route} = d.bilan(maintenant), rien = !reste.n && !reste.m, membre = CommerceConvois.estMembre(d.demandeur);
-            // qui annonce les convois en route : un convoi inventé (ligne écrite à la main) se repère à son expéditeur
-            const enRoute = d.convois.filter((c) => c.arrivee > maintenant)
-                .map((c) => `${c.expediteur} : ${DemandeConvoi.quantites(c.nourriture, c.materiaux)}, arrivée le ${moment(c.arrivee).format("DD/MM à HH[h]mm")}`).join("\n");
-            return `<tr class="${i % 2 ? "ligne_paire" : ""}"><td title="${Texte.echapper(d.commentaire)}">${Texte.echapper(d.demandeur)}${d.commentaire ? " *" : ""}</td>
-                <td>${q(reste.n, reste.m)}</td><td${enRoute ? ` title="${Texte.echapper(enRoute)}"` : ""}>${q(route.n, route.m)}</td><td>${echeance(d)}</td>
-                <td>${rien ? "" : membre ? `<button class="o_livrer" data-sujet="${Texte.echapper(d.sujet)}">Livrer</button>` : `<span class="o_red_light">N'est plus dans l'alliance</span>`}</td></tr>`;
-        }).join("") || `<tr><td colspan=5>Aucune demande ouverte.</td></tr>`;
-        html += `</tbody></table><h3 class="o_marginT15">Mes demandes</h3><table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Demandé</th><th>Livré</th><th>En route</th><th>Reste</th><th>Échéance</th><th></th></tr></thead><tbody>`;
-        html += miennes.map((d, i) => {
-            const {livre, route, reste} = d.bilan(maintenant),
-                convois = d.convois.filter((c) => c.arrivee > maintenant).map((c) => `${Texte.echapper(c.expediteur)} : ${q(c.nourriture, c.materiaux)}, arrivée le ${moment(c.arrivee).format("DD/MM à HH[h]mm")}`).join("<br/>");
-            return `<tr class="${i % 2 ? "ligne_paire" : ""}"><td>${q(d.nourriture, d.materiaux)}</td><td>${q(livre.n, livre.m)}</td>
-                <td>${convois || "-"}</td><td>${q(reste.n, reste.m)}</td><td>${echeance(d)}</td>
-                <td>${d.estComplete(maintenant) ? `<span class="o_green" title="D'après les messages du forum : vérifiez ce que vous avez reçu dans le jeu, puis closez la demande">Tout semble livré</span> ` : ""}<button class="o_clore${d.estComplete(maintenant) ? " o_highlight_success" : ""}" data-sujet="${Texte.echapper(d.sujet)}">Clore</button></td></tr>`;
-        }).join("") || `<tr><td colspan=6>Aucune demande ouverte.</td></tr>`;
-        html += `</tbody></table><div class="o_marginT15"><button id="o_nouvelleDemande">Nouvelle demande</button></div>
-            <form id="o_formDemande" class="o_marginT15" style="display:none"><table style="margin:auto;text-align:left">
-            <tr><td>Pommes</td><td><input id="o_demandeN" type="text" placeholder="ex. 400k" style="width:200px"/></td></tr>
-            <tr><td>Bois</td><td><input id="o_demandeM" type="text" placeholder="ex. 2M" style="width:200px"/></td></tr>
-            <tr><td>Pour le</td><td><input id="o_demandeE" type="date" min="${moment().format("YYYY-MM-DD")}" style="width:200px"/> (facultatif)</td></tr>
-            <tr><td>Commentaire</td><td><input id="o_demandeC" type="text" maxlength="300" style="width:300px"/></td></tr>
-            <tr><td colspan=2 style="text-align:center"><button id="o_publierDemande" type="submit">Publier sur le forum</button></td></tr></table></form>`;
-        $("#o_convoisListes").html(html);
+        // la chaîne de l'alliance suffit à suivre convois et demandes de part (page Commerce et boîte Convois)
+        $("#o_convoisListes").html(this.blocChaine(Date.now()));
+        this._lier();
+        return this;
+    }
+    /**
+    * Boutons des demandes et de la chaîne : Livrer (demande ou part directe), Demander ma part, Clore.
+    */
+    _lier()
+    {
         $("#o_convoisListes .o_livrer").click((e) => this.livrer(this._trouver($(e.currentTarget).attr("data-sujet"))));
         $("#o_convoisListes .o_livrerPart").click((e) => this.livrerPart($(e.currentTarget).attr("data-pseudo"), Number($(e.currentTarget).attr("data-bois"))));
         $("#o_demanderPart").click((e) => this.demanderPart(Number($(e.currentTarget).attr("data-bois")), $(e.currentTarget)));
         $("#o_convoisListes .o_clore").click((e) => this.clore(this._trouver($(e.currentTarget).attr("data-sujet")), $(e.currentTarget)));
-        $("#o_nouvelleDemande").click(() => {
-            const formulaire = $("#o_formDemande");
-            // à l'ouverture, champs vides seulement : une saisie en cours n'est pas écrasée
-            if(!formulaire.is(":visible")){
-                const quantites = CommerceConvois.quantitesPreremplies();
-                if(quantites){
-                    if(!$("#o_demandeN").val()) $("#o_demandeN").val(quantites.n ? numeral(quantites.n).format("0,0") : "");
-                    if(!$("#o_demandeM").val()) $("#o_demandeM").val(quantites.m ? numeral(quantites.m).format("0,0") : "");
-                }
-            }
-            formulaire.toggle();
-        });
-        $("#o_formDemande").on("submit", (e) => {
-            e.preventDefault();
-            this.publier();
-        });
         return this;
     }
     /**
@@ -281,29 +259,39 @@ class CommerceConvois
             directs = (this._forum && this._forum.directsAujourdhui) || new Map(),
             restePartDe = (m) => Math.max(0, m.part - (directs.get(m.pseudo.toLowerCase()) || 0));
         for(const d of this._demandes){
-            if(!d.part || !(d.materiaux > 0)) continue;
+            // demande de part d'un jour passé : plus servie (son demandeur la clôt) ; la part du jour peut être livrée
+            if(!d.part || !(d.materiaux > 0) || d.estExpiree(maintenant)) continue;
             const cle = d.demandeur.toLowerCase();
             demandeBois.add(cle);
             resteBois.set(cle, (resteBois.get(cle) || 0) + d.bilan(maintenant).reste.m);
         }
+        const incomplet = !!(this._forum && this._forum.incomplet);
         const production = `<p class="o_chaineDetail">Vous produisez ${nb(ma.production)} bois par jour, la part de chacun est de ${nb(parts.base)}.</p>`;
         let bloc;
         if(ma.part > 0){
             // ce qui a déjà été livré directement aujourd'hui est déduit de la part à demander
             const cle = String(moi).toLowerCase(), recu = directs.get(cle) || 0, aRecevoir = restePartDe(ma),
-                libre = Chaine.placeLibre(), bois = Chaine.aDemander(aRecevoir, libre),
+                // place libre, moins le bois déjà en route vers le joueur (livraisons directes) : il remplira l'entrepôt
+                enRouteVersMoi = this.livraisonsDuJour().filter((l) => l.pseudo.toLowerCase() === cle && l.arrivee > maintenant).reduce((t, l) => t + l.bois, 0),
+                libreBrut = Chaine.placeLibre(), libre = libreBrut === null ? null : Math.max(0, libreBrut - enRouteVersMoi), bois = Chaine.aDemander(aRecevoir, libre),
                 ouverte = demandeBois.has(cle), reste = resteBois.get(cle) || 0;
             // part demandée aujourd'hui, retenue aussi d'après le forum (autre appareil, publication incertaine) : demande de
             // part faite aujourd'hui, ouverte ou déjà close (une demande d'hier close aujourd'hui ne compte pas)
             const faiteAujourdhui = this._demandes.some((d) => d.part && d.demandeur.toLowerCase() === cle
                 && typeof ForumConvois !== "undefined" && ForumConvois.estAujourdhui(d.date, maintenant));
-            if(faiteAujourdhui || servis.has(cle)) Chaine.noterDemande(maintenant);
+            if(faiteAujourdhui || servis.has(cle)){
+                if(!Chaine.demandeeAujourdhui(maintenant)) Chaine.noterDemande(maintenant);
+            }
+            // forum lu en entier sans demande de part du jour (sujets supprimés…) : la note locale ne bloque plus le bouton
+            else if(!incomplet && !ouverte) Chaine.oublierDemande(maintenant);
             bloc = `<p class="o_chaineMontant o_green">+ ${nb(ma.part)} bois</p>${production}
                 ${libre === null
                     ? `<p class="o_chaineDetail o_red">Place libre de votre entrepôt de bois inconnue : ouvrez la page Construction, sinon la demande portera sur toute la part (le bois qui ne tient pas dans l'entrepôt serait perdu).</p>`
                     : `<p class="o_chaineDetail">Place libre dans votre entrepôt : <b>${nb(libre)}</b></p>`}
                 ${recu > 0 ? `<p class="o_chaineDetail">Reçu directement aujourd'hui (tableau de la chaîne) : <b>${nb(recu)}</b></p>` : ""}
-                ${ouverte
+                ${incomplet
+                    ? `<p class="o_chaineDetail o_red">Le forum n'a été lu qu'en partie : rechargez la page avant de demander votre part.</p>`
+                    : ouverte
                     ? `<p class="o_chaineDetail">${reste > 0 ? `Votre demande est ouverte : il reste ${nb(reste)} bois à recevoir.`
                         : "Votre demande de bois est en route ou livrée : closez-la une fois reçue, pour pouvoir demander à nouveau."}</p>`
                     : Chaine.demandeeAujourdhui(maintenant)
@@ -315,27 +303,56 @@ class CommerceConvois
                             <p class="o_chaineNote">Limitée à la place libre de l'entrepôt.</p>`
                         : `<p class="o_chaineDetail">Votre entrepôt de bois est plein : rien à demander.</p>`}`;
         }else if(ma.part < 0){
-            const envoye = Chaine.envoyeAujourdhui(maintenant), pourcent = Math.min(100, Math.round(envoye / -ma.part * 100));
+            const envoye = CommerceConvois.envoyePourDemandes(maintenant, this.envoisForum()) + this.envoyeDirect(), pourcent = Math.min(100, Math.round(envoye / -ma.part * 100));
             bloc = `<p class="o_chaineMontant o_red">− ${nb(-ma.part)} bois à envoyer</p>${production}
                 <p class="o_chaineCompteur"><span>Envoyé aujourd'hui pour la chaîne : ${nb(envoye)}</span><span>${pourcent} %</span></p>
                 <div class="o_chaineBarre" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pourcent}"><div style="width:${pourcent}%"></div></div>`;
         }else{
             bloc = `<p class="o_chaineMontant">0 bois</p>${production}`;
         }
-        // receveur sans demande de bois ouverte : « Livrer » sa part directement (avec une demande, c'est la demande qu'on sert)
+        // action de chaque ligne : servir sa demande de part (Livrer), lui livrer sa part directement s'il ne l'a pas
+        // demandée (Livrer), ou clore ma demande de part. Colonne « En route » : convois de sa demande de part et livraisons
+        // directes du jour pas encore arrivés, avec leur expéditeur (un convoi inventé se repère à qui l'annonce)
+        const livraisons = this.livraisonsDuJour(), totaux = {route : 0, recu : 0};
         const lignes = parts.membres.map((m) => {
             const cleM = m.pseudo.toLowerCase(), reste = resteBois.get(cleM) || 0, aLivrer = restePartDe(m), recu = directs.get(cleM) || 0,
-                direct = aLivrer > 0 && !demandeBois.has(cleM) && !servis.has(cleM) && cleM !== String(moi).toLowerCase();
-            return `<tr><td>${Texte.echapper(m.pseudo)}</td><td class="o_right ${m.part > 0 ? "o_green" : m.part < 0 ? "o_red" : ""}">${m.part > 0 ? "+ " : m.part < 0 ? "− " : ""}${nb(Math.abs(m.part))}</td>
-                <td class="o_right">${demandeBois.has(cleM) ? (reste > 0 ? nb(reste) : "en route ou livrée") : servis.has(cleM) ? "reçue aujourd'hui"
-                    : recu > 0 ? (aLivrer > 0 ? `${nb(recu)} livré directement` : "livrée directement") : "-"}</td>
-                <td class="o_right">${direct ? `<button type="button" class="o_livrerPart" data-pseudo="${Texte.echapper(m.pseudo)}" data-bois="${aLivrer}">Livrer</button>` : ""}</td></tr>`;
+                direct = this.partDirecte(m.pseudo) > 0, mienne = cleM === String(moi).toLowerCase(),
+                demande = this._demandes.find((d) => d.part && d.materiaux > 0 && d.demandeur.toLowerCase() === cleM && !d.estExpiree(maintenant)),
+                enRoute = [
+                    // convois de ses demandes de part, y compris celle d'hier encore ouverte (convoi parti avant minuit)
+                    ...this._demandes.filter((d) => d.part && d.demandeur.toLowerCase() === cleM)
+                        .flatMap((d) => d.convois.filter((c) => c.arrivee > maintenant && c.materiaux > 0).map((c) => ({de : c.expediteur, bois : c.materiaux, arrivee : c.arrivee}))),
+                    ...livraisons.filter((l) => l.pseudo.toLowerCase() === cleM && l.arrivee > maintenant).map((l) => ({de : l.donneur, bois : l.bois, arrivee : l.arrivee}))
+                ].sort((a, b) => a.arrivee - b.arrivee),
+                heure = (t) => Chaine.heureParis(t, maintenant),
+                colonneRoute = enRoute.map((c) => `<span class="o_chaineRoute">${nb(c.bois)} · ${heure(c.arrivee)} <small>(${Texte.echapper(c.de)})</small></span>`).join("<br/>") || "-",
+                // reçu : convois arrivés de sa demande de part, et livraisons directes du jour moins celles encore en route (une
+                // livraison à l'arrivée inconnue, rattrapée d'une version précédente, compte comme arrivée)
+                directsEnRoute = livraisons.filter((l) => l.pseudo.toLowerCase() === cleM && l.arrivee > maintenant).reduce((t, l) => t + l.bois, 0),
+                aujourdhui = Chaine.jour(maintenant),
+                recuTotal = (demande ? demande.convois.filter((c) => c.arrivee <= maintenant && Chaine.jour(c.arrivee) === aujourdhui).reduce((t, c) => t + c.materiaux, 0) : 0)
+                    + Math.max(0, recu - directsEnRoute) + (servis.get ? servis.get(cleM) || 0 : 0),
+                pourcent = m.part > 0 && recuTotal > 0 ? Math.min(100, Math.round(recuTotal / m.part * 100)) : null;
+            totaux.route += enRoute.reduce((t, c) => t + c.bois, 0);
+            totaux.recu += recuTotal;
+            const action = direct ? `<button type="button" class="o_livrerPart" data-pseudo="${Texte.echapper(m.pseudo)}" data-bois="${aLivrer}">Livrer</button>`
+                : demande && mienne ? `<button type="button" class="o_clore${demande.estComplete(maintenant) ? " o_highlight_success" : ""}" data-sujet="${Texte.echapper(demande.sujet)}">Clore</button>`
+                : demande && reste > 0 && !incomplet && CommerceConvois.estMembre(demande.demandeur) ? `<button type="button" class="o_livrer" data-sujet="${Texte.echapper(demande.sujet)}">Livrer</button>`
+                : "";
+            // état de sa demande de part, et l'action de la ligne dessous (Livrer, Clore)
+            const etat = demandeBois.has(cleM) ? (reste > 0 ? `reste ${nb(reste)}` : (demande && demande.estComplete(maintenant) ? "livrée" : "en route"))
+                : servis.has(cleM) ? "reçue aujourd'hui" : recu > 0 && !aLivrer ? "livrée directement" : m.part > 0 ? "non demandée" : "-";
+            return `<tr class="${mienne ? "o_mienne" : ""}"><td>${Texte.echapper(m.pseudo)}</td><td class="o_right ${m.part > 0 ? "o_green" : m.part < 0 ? "o_red" : ""}">${m.part > 0 ? "+ " : m.part < 0 ? "− " : ""}${nb(Math.abs(m.part))}</td>
+                <td class="o_right">${etat}${action ? `<span class="o_chaineAction">${action}</span>` : ""}</td>
+                <td class="o_right">${colonneRoute}</td>
+                <td class="o_right">${recuTotal > 0 ? nb(recuTotal) + (pourcent !== null ? ` <small>(${pourcent} %)</small>` : "") : "-"}</td></tr>`;
         }).join("");
         return `<div class="o_chaine"><p class="o_chaineTitre">Votre part du jour</p>${bloc}
-            <details class="o_chaineAlliance"><summary>Chaîne de l'alliance (${parts.membres.length} membres)</summary>
-            <table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Membre</th><th class="o_right">Part du jour</th><th class="o_right">Demande de sa part</th><th></th></tr></thead>
-            <tbody>${lignes}</tbody></table>
-            <p class="o_chaineNote">Production : terrain de chasse × ${Chaine.BOIS_PAR_CM2} bois par jour, partagée en parts égales. « + » : à recevoir, « − » : à envoyer. « Livrer » envoie sa part à un membre qui ne l'a pas demandée (s'il l'a demandée, servez sa demande). Une livraison directe est notée sur le forum (sujet « livraisons directes » du jour) : les autres donneurs ne livrent que ce qui manque. La part de la colonie d'un membre colonisé n'est pas comptée.</p></details></div>`;
+            <div class="o_chaineAlliance"><p class="o_chaineTitre">Chaîne de l'alliance (${parts.membres.length} membres)</p>
+            <table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Membre</th><th class="o_right">Part du jour</th><th class="o_right">Demande de sa part</th><th class="o_right">En route (arrivée)</th><th class="o_right">Reçu (total)</th></tr></thead>
+            <tbody>${lignes}</tbody>
+            <tfoot><tr><td colspan="3">Total de l'alliance</td><td class="o_right">${totaux.route ? nb(totaux.route) : "-"}</td><td class="o_right">${totaux.recu ? nb(totaux.recu) : "-"}</td></tr></tfoot></table>
+            <p class="o_chaineNote">Production : terrain de chasse × ${Chaine.BOIS_PAR_CM2} bois par jour, partagée en parts égales. « + » : à recevoir, « − » : à envoyer. « Livrer » sert sa demande de part, ou lui envoie sa part directement s'il ne l'a pas demandée ; « Clore » ferme votre demande une fois reçue. « En route » : bois, heure d'arrivée et expéditeur des convois pas encore arrivés ; « Reçu » : bois arrivé, et la part de sa part reçue (demande de part et livraisons directes du jour). Une livraison directe est notée sur le forum (sujet « livraisons directes » du jour) : les autres donneurs ne livrent que ce qui manque. La part de la colonie d'un membre colonisé n'est pas comptée.</p></div></div>`;
     }
     /**
     * « Demander ma part » : publie une demande de bois du montant de la part, limitée à la place libre de l'entrepôt.
@@ -346,30 +363,6 @@ class CommerceConvois
         bouton.prop("disabled", true);
         return this.publier(new DemandeConvoi({nourriture : 0, materiaux : bois, echeance : "", commentaire : Chaine.COMMENTAIRE, part : true}), bouton, () => Chaine.noterDemande());
     }
-    /**
-    * Quantités proposées dans une nouvelle demande, selon la préférence « Préremplir une nouvelle demande avec » :
-    * capacité totale des entrepôts (0), place restante = capacité - stock (1, par défaut), rien (2).
-    * La capacité vient du niveau des entrepôts (formule du jeu) ; un niveau inconnu, ou un stock illisible pour la place
-    * restante, laisse le champ vide.
-    *
-    * @return {Object|null} {n, m} (0 : champ laissé vide), null pour ne rien préremplir
-    */
-    static quantitesPreremplies()
-    {
-        const parametre = typeof monProfil !== "undefined" && monProfil && monProfil.parametre ? monProfil.parametre["preremplirConvoi"] : null,
-            choix = parametre ? Number(parametre.valeur) : 1;
-        if(choix !== 0 && choix !== 1) return null;
-        const niveaux = (typeof monProfil !== "undefined" && monProfil && monProfil.niveauConstruction) || [],
-            quantite = (construction, stock) => {
-                const niveau = parseInt(niveaux[construction]);
-                if(!Number.isInteger(niveau) || niveau < 0) return 0;
-                const capacite = Couts.capaciteEntrepot(niveau);
-                if(choix === 0) return capacite;
-                // stock illisible : la place restante est inconnue, le champ reste vide (et non la capacité entière)
-                return Number.isFinite(stock) ? Math.max(0, capacite - stock) : 0;
-            };
-        return {n : quantite(CONSTR.ENTREPOT_NOURRITURE, Jeu.nourriture), m : quantite(CONSTR.ENTREPOT_MATERIAUX, Jeu.materiaux)};
-    }
     _trouver(sujet)
     {
         return this._demandes.find((d) => String(d.sujet) === String(sujet)) || null;
@@ -378,20 +371,15 @@ class CommerceConvois
     /* ---- Actions ----------------------------------------------------- */
     /* ------------------------------------------------------------------ */
     /**
-    * Publie une nouvelle demande du joueur.
+    * Publie une demande du joueur (« Demander ma part »).
+    *
+    * @param {DemandeConvoi} demande
+    * @param {jQuery} bouton désactivé pendant l'envoi
+    * @param {Function} publiee appelée une fois la demande publiée
     */
-    async publier(demandeFaite = null, boutonFait = null, publiee = null)
+    async publier(demande, bouton, publiee = null)
     {
-        let demande = demandeFaite;
-        if(!demande){
-            const n = CommerceConvois.lireQuantite($("#o_demandeN").val()), m = CommerceConvois.lireQuantite($("#o_demandeM").val());
-            if(isNaN(n) || isNaN(m) || n + m <= 0){
-                Toast.afficher({...TOAST_WARNING, text : "Indiquez une quantité de pommes ou de bois (ex. 400000, 400k, 2M)."});
-                return this;
-            }
-            demande = new DemandeConvoi({nourriture : n, materiaux : m, echeance : $("#o_demandeE").val() || "", commentaire : $("#o_demandeC").val()});
-        }
-        const bouton = (boutonFait || $("#o_publierDemande")).prop("disabled", true);
+        bouton.prop("disabled", true);
         try{
             try{
                 await this._forum.creerDemande(demande);
@@ -437,17 +425,91 @@ class CommerceConvois
         return this.charger();
     }
     /**
+    * Convois reçus par le joueur pour ses demandes ouvertes, lus dans les messages du jeu : chacun est noté dans le
+    * sujet de sa demande (les autres donneurs voient le vrai reste, y compris les convois des membres sans l'extension),
+    * et une demande entièrement reçue est close. Un convoi annoncé sur le forum sans message du jeu ne clôt jamais.
+    *
+    * @return {Promise<Boolean>} vrai si un message a été posté (les demandes sont à relire)
+    */
+    async confirmerRecus(demandes)
+    {
+        const moi = String(monProfil.pseudo).toLowerCase(),
+            miennes = demandes.filter((d) => d.demandeur.toLowerCase() === moi && !d.close);
+        if(!miennes.length || typeof ConvoisRecus === "undefined") return false;
+        for(const d of miennes) d.creation = ForumConvois.instantForum(d.date);
+        const depuis = Math.min(...miennes.map((d) => d.creation || Infinity));
+        // dates illisibles : pas de relevé des convois reçus, mais les demandes de part des jours passés sont closes
+        if(!isFinite(depuis)) return Donnees.avecVerrou([ConvoisRecus.CLE], () => this.cloreExpirees(miennes, ConvoisRecus.notes().closes)).catch(() => false);
+        let poste = false;
+        try{
+            await Donnees.avecVerrou([ConvoisRecus.CLE], async () => {
+                const {recus} = await ConvoisRecus.lire(depuis),
+                    // livraisons directes au joueur, du jour et de la veille (convoi envoyé la veille, arrivé aujourd'hui)
+                    directs = [...(this._forum.livraisonsAujourdhui || []), ...(this._forum.livraisonsHier || [])].filter((l) => String(l.pseudo).toLowerCase() === moi),
+                    // relus sous le verrou : un autre onglet a pu noter ces convois ou clore la demande entre-temps
+                    {postes, closes} = ConvoisRecus.notes(),
+                    membresAlliance = typeof Alliance !== "undefined" && Alliance.membresActuels ? Object.keys(Alliance.membresActuels() || {}) : [];
+                const notes = new Set([...Object.keys(postes), ...(this._forum.recusNotes || [])]),
+                    membres = new Set(membresAlliance.map((p) => p.toLowerCase()));
+                for(const {demande, recus : nouveaux} of ConvoisRecus.repartir(miennes, recus, directs, {notes, membres})){
+                    for(const recu of nouveaux){
+                        await this._forum.ajouter(demande, DemandeConvoi.messageRecu(recu));
+                        ConvoisRecus.noter({poste : recu.id, sujet : demande.sujet});
+                        poste = true;
+                        demande.recus.push(recu);
+                        demande.recu.n += recu.nourriture;
+                        demande.recu.m += recu.materiaux;
+                    }
+                }
+                for(const demande of miennes.filter((d) => d.estRecue() && !closes.some((c) => String(c.sujet) === String(d.sujet)))){
+                    if(await CommerceConvois.cloreDemande(demande, this._forum, false, true)){
+                        ConvoisRecus.noter({close : demande.sujet});
+                        demande.close = true;
+                        poste = true;
+                        const de = [...new Set(demande.recus.map((r) => r.de))].map(Texte.echapper).join(", ");
+                        Toast.afficher({...TOAST_SUCCESS, text : `Demande close automatiquement : reçu ${DemandeConvoi.quantites(demande.recu.n, demande.recu.m)} (${de}).`});
+                    }
+                }
+                // demandes de part d'un jour passé encore incomplètes : closes, le reste est abandonné
+                poste = (await this.cloreExpirees(miennes, closes)) || poste;
+            });
+        }catch(erreur){
+            // messagerie ou forum injoignable : réessayé au prochain affichage
+            console.warn("Allianzzz : convois reçus non relevés", erreur);
+        }
+        return poste;
+    }
+    /**
+    * Clôt les demandes de part du joueur faites un jour passé et pas encore closes (« journée terminée ») : la part de la
+    * veille n'est plus attendue, celle du jour peut être demandée.
+    *
+    * @return {Promise<Boolean>} vrai si une demande a été close
+    */
+    async cloreExpirees(miennes, closes = [], maintenant = Date.now())
+    {
+        let close = false;
+        for(const demande of miennes.filter((d) => !d.close && d.estExpiree(maintenant) && !closes.some((c) => String(c.sujet) === String(d.sujet)))){
+            if(await CommerceConvois.cloreDemande(demande, this._forum, false, "fin")){
+                ConvoisRecus.noter({close : demande.sujet});
+                close = true;
+                Toast.afficher({...TOAST_INFO, text : `Demande de part d'hier close (journée terminée) : reçu ${DemandeConvoi.quantites(0, Math.max(demande.bilan(maintenant).livre.m, demande.recu.m))}. Vous pouvez demander votre part du jour.`});
+            }
+        }
+        return close;
+    }
+    /**
     * Clôt une demande : message de clôture avec ce qui a été livré, puis titre « [Close] » (un titre refusé ne bloque
     * pas : la clôture est enregistrée par le message).
     *
     * @param {Boolean} lever lever l'erreur d'envoi au lieu de renvoyer faux
     * @return {Promise<Boolean>} faux si le message n'a pas pu être posté (refus, erreur réseau, message non retrouvé)
     */
-    static async cloreDemande(demande, forum, lever = false)
+    static async cloreDemande(demande, forum, lever = false, auto = false)
     {
-        const {livre} = demande.bilan();
+        const {livre} = demande.bilan(), recu = auto === true ? demande.recu
+            : auto === "fin" ? {n : Math.max(livre.n, demande.recu.n), m : Math.max(livre.m, demande.recu.m)} : {n : livre.n, m : livre.m};
         try{
-            await forum.ajouter(demande, DemandeConvoi.messageCloture(livre.n, livre.m));
+            await forum.ajouter(demande, DemandeConvoi.messageCloture(recu.n, recu.m, auto));
         }catch(erreur){
             console.warn("Allianzzz : demande non close", erreur);
             if(lever) throw erreur;
@@ -480,8 +542,9 @@ class CommerceConvois
             });
         // donneur de la chaîne : le bois proposé ne dépasse pas ce qu'il reste à envoyer de sa part (modifiable dans le formulaire)
         // seulement pour une demande de la part du jour : une autre demande de bois ne fait pas partie de la chaîne
-        const restePart = demande.part ? CommerceConvois.restePart() : 0;
-        if(restePart > 0 && m > restePart) m = restePart;
+        const restePart = demande.part ? CommerceConvois.restePart(Date.now(), this.envoyeDirect(), this.envoisForum()) : null;
+        if(CommerceConvois.partEnvoyee(restePart)) return this;
+        if(restePart !== null && m > restePart) m = restePart;
         if(!n && !m){
             Toast.afficher({...TOAST_WARNING, text : "Aucune ressource ni ouvrière disponible pour cette demande."});
             return this;
@@ -507,11 +570,70 @@ class CommerceConvois
     /**
     * Bois qu'il reste au joueur à envoyer aujourd'hui pour sa part (donneur de la chaîne), sinon 0.
     */
-    static restePart(maintenant = Date.now())
+    static restePart(maintenant = Date.now(), directs = 0, envoisForum = 0)
     {
-        if(typeof Chaine === "undefined") return 0;
+        if(typeof Chaine === "undefined") return null;
         const ma = Chaine.maPart(Chaine.partsAlliance(), typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "");
-        return ma && ma.part < 0 ? Math.max(0, -ma.part - Chaine.envoyeAujourdhui(maintenant)) : 0;
+        return ma && ma.part < 0 ? Math.max(0, -ma.part - CommerceConvois.envoyePourDemandes(maintenant, envoisForum) - directs) : null;
+    }
+    /**
+    * Bois envoyé aujourd'hui pour les demandes de part : le compteur de cet appareil, ou les convois du joueur notés
+    * aujourd'hui sur le forum s'ils sont plus nombreux (envoyés depuis un autre appareil). Le plus grand des deux : un
+    * même convoi n'est pas compté deux fois.
+    */
+    static envoyePourDemandes(maintenant = Date.now(), envoisForum = 0)
+    {
+        return Math.max(Chaine.envoyeAujourdhui(maintenant), envoisForum || 0);
+    }
+    /**
+    * Bois des convois du joueur notés aujourd'hui sur le forum pour des demandes de part.
+    */
+    envoisForum()
+    {
+        const moi = typeof monProfil !== "undefined" && monProfil ? String(monProfil.pseudo).toLowerCase() : "";
+        return (this._forum && this._forum.envoisAujourdhui && this._forum.envoisAujourdhui.get(moi)) || 0;
+    }
+    /**
+    * Donneur qui a déjà envoyé toute sa part aujourd'hui : prévenu, rien n'est préparé.
+    */
+    static partEnvoyee(restePart)
+    {
+        if(restePart !== 0) return false;
+        Toast.afficher({...TOAST_WARNING, text : "Vous avez déjà envoyé toute votre part du jour : rien à livrer pour la chaîne avant demain."});
+        return true;
+    }
+    /**
+    * Bois qu'on peut livrer directement à un membre (tableau de la chaîne) : sa part moins ce qu'il a reçu directement
+    * aujourd'hui, 0 s'il a une demande de part en cours, a déjà reçu sa part par une demande aujourd'hui, est le joueur,
+    * ou si le forum n'a été lu qu'en partie.
+    */
+    partDirecte(pseudo)
+    {
+        if(typeof Chaine === "undefined" || !pseudo || (this._forum && this._forum.incomplet)) return 0;
+        const parts = Chaine.partsAlliance(), cle = String(pseudo).toLowerCase(),
+            moi = typeof monProfil !== "undefined" && monProfil ? String(monProfil.pseudo).toLowerCase() : "",
+            m = parts && parts.membres.find((x) => x.pseudo.toLowerCase() === cle);
+        if(!m || !(m.part > 0) || cle === moi) return 0;
+        if((this._demandes || []).some((d) => d.part && d.materiaux > 0 && d.demandeur.toLowerCase() === cle && !d.estExpiree())) return 0;
+        if(this._forum && this._forum.servisAujourdhui && this._forum.servisAujourdhui.has(cle)) return 0;
+        const directs = (this._forum && this._forum.directsAujourdhui) || new Map();
+        return Math.max(0, m.part - (directs.get(cle) || 0));
+    }
+    /**
+    * Livraisons directes du jour lues sur le forum (sujet du jour), toutes ou celles d'un donneur.
+    */
+    livraisonsDuJour(donneur = null)
+    {
+        const toutes = (this._forum && this._forum.livraisonsAujourdhui) || [];
+        return donneur ? toutes.filter((l) => l.donneur.toLowerCase() === String(donneur).toLowerCase()) : toutes;
+    }
+    /**
+    * Bois livré directement aujourd'hui par le joueur, d'après le forum : compté où qu'il ait été envoyé (autre appareil).
+    */
+    envoyeDirect()
+    {
+        const moi = typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "";
+        return moi ? this.livraisonsDuJour(moi).reduce((t, l) => t + l.bois, 0) : 0;
     }
     /**
     * « Livrer » du tableau de la chaîne : la part d'un membre sans demande ouverte, sans passer par le forum. Bois proposé :
@@ -526,8 +648,9 @@ class CommerceConvois
             Jeu.naviguer("commerce.php");
             return this;
         }
-        const restePart = CommerceConvois.restePart(), ouvrieres = PageCommerce.ouvrieresDisponibles();
-        const {m} = CommerceConvois.aLivrer({n : 0, m : restePart > 0 ? Math.min(part, restePart) : part}, {
+        const restePart = CommerceConvois.restePart(Date.now(), this.envoyeDirect(), this.envoisForum()), ouvrieres = PageCommerce.ouvrieresDisponibles();
+        if(CommerceConvois.partEnvoyee(restePart)) return this;
+        const {m} = CommerceConvois.aLivrer({n : 0, m : restePart !== null ? Math.min(part, restePart) : part}, {
             nourriture : 0,
             materiaux : PageCommerce.variableScript("max_materiaux"),
             transport : ouvrieres ? ouvrieres.disponibles * Couts.chargeOuvriere() : Infinity
@@ -590,14 +713,21 @@ class CommerceConvois
     {
         const prevu = Donnees.lireStockage(CommerceConvois.CLE_PREVU, null, sessionStorage);
         if(!prevu) return this;
-        if(Date.now() - prevu.date > CommerceConvois.DUREE_PREVU){
+        // un convoi déjà trouvé (pas encore noté : forum injoignable) est gardé jusqu'au retour des ouvrières
+        if(prevu.convoi ? !(prevu.convoi.fin > Date.now()) : Date.now() - prevu.date > CommerceConvois.DUREE_PREVU){
             sessionStorage.removeItem(CommerceConvois.CLE_PREVU);
             return this;
         }
         if(!prevu.soumis && !prevu.convoi) return this;
+        const comptes = Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []);
+        // déjà noté (onglet dupliqué avec sa livraison préparée) : rien à refaire
+        if(prevu.convoi && comptes.some((e) => e.id === prevu.convoi.id)){
+            sessionStorage.removeItem(CommerceConvois.CLE_PREVU);
+            return this;
+        }
         let convoi = prevu.convoi;
         if(!convoi){
-            const trouve = CommerceConvois.nouveauConvoi(prevu, this._convois);
+            const trouve = CommerceConvois.nouveauConvoi(prevu, this._convois, comptes);
             if(!trouve){
                 sessionStorage.removeItem(CommerceConvois.CLE_PREVU);
                 Toast.afficher({...TOAST_WARNING, text : "Le convoi n'apparaît pas dans les convois en cours : il n'a pas été compté pour la demande."});
@@ -620,10 +750,9 @@ class CommerceConvois
             sessionStorage.removeItem(CommerceConvois.CLE_PREVU);
             // gardé pour noter son annulation et retirer son bois du compteur s'il est annulé dans le jeu
             const directs = Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []).filter((c) => c.fin > Date.now());
-            directs.push({id : convoi.id, sujet, direct : true, joueur : prevu.demandeur, n : convoi.nourriture, m : convoi.materiaux, fin : convoi.fin,
-                ...(typeof Chaine !== "undefined" ? {jour : Chaine.jour()} : {})});
+            // compté d'après le sujet du jour (envoyeDirect), pas dans le compteur de l'appareil : pas de double compte
+            directs.push({id : convoi.id, sujet, direct : true, joueur : prevu.demandeur, n : convoi.nourriture, m : convoi.materiaux, fin : convoi.fin});
             Donnees.ecrireStockage(CommerceConvois.CLE_ENVOYES, directs);
-            if(typeof Chaine !== "undefined") Chaine.compter(convoi.materiaux);
             Toast.afficher({...TOAST_SUCCESS, text : `Convoi pour ${Texte.echapper(prevu.demandeur)} compté et noté dans les livraisons du jour.`});
             return this;
         }
@@ -645,6 +774,44 @@ class CommerceConvois
         Donnees.ecrireStockage(CommerceConvois.CLE_ENVOYES, envoyes);
         if(compte) Chaine.compter(convoi.materiaux);
         Toast.afficher({...TOAST_SUCCESS, text : `Convoi compté pour la demande de ${Texte.echapper(prevu.demandeur)}.`});
+        return this;
+    }
+    /**
+    * Livraisons directes comptées par une version qui ne les notait pas sur le forum : notées dans le sujet des livraisons
+    * du jour tant que le convoi est en cours, pour que les autres donneurs et le tableau de la chaîne les voient.
+    * Un échec réseau est retenté au chargement suivant.
+    */
+    async rattraperDirects()
+    {
+        const envoyes = Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []);
+        let modifie = false;
+        for(const e of envoyes){
+            // livraison directe comptée dans le compteur de l'appareil par la version précédente : retirée du compteur,
+            // elle est comptée d'après le forum
+            if(e.direct && e.jour){
+                if(typeof Chaine !== "undefined" && e.jour === Chaine.jour()) Chaine.compter(-e.m);
+                delete e.jour;
+                modifie = true;
+                continue;
+            }
+            if(e.sujet || e.direct || e.annule || !(e.fin > Date.now())) continue;
+            const enCours = this._convois.find((c) => CommerceConvois.estEnCours(e, [c]));
+            if(!enCours) continue;
+            try{
+                // l'heure d'envoi n'est pas connue : l'arrivée (mi-chemin) ne peut pas être calculée, elle n'est pas notée
+                e.sujet = await this._forum.livraisonDirecte({id : e.id, nourriture : e.n, materiaux : e.m, arrivee : 0, fin : e.fin}, e.joueur);
+            }catch(erreur){
+                console.warn("Allianzzz : livraison directe non notée sur le forum", erreur);
+                break;
+            }
+            e.direct = true;
+            // compté par l'ancienne version dans le compteur de l'appareil : il l'est désormais d'après le forum
+            if(typeof Chaine !== "undefined") Chaine.compter(-e.m);
+            delete e.jour;
+            modifie = true;
+            Toast.afficher({...TOAST_SUCCESS, text : `Convoi pour ${Texte.echapper(e.joueur)} noté dans les livraisons du jour.`});
+        }
+        if(modifie) Donnees.ecrireStockage(CommerceConvois.CLE_ENVOYES, envoyes);
         return this;
     }
     /**

@@ -6,17 +6,17 @@
  **********************************************************************/
 
 /**
-* Sur fourmiliere.php#o_synthese (ou #o_armee, #o_historique : onglet ouvert), remplace le contenu de la page par trois
-* onglets ; sans ce marqueur, la page « Ma Fourmilière » du jeu reste intacte. Les trois onglets : la synthèse (informations, reine, ressources,
+* Sur fourmiliere.php#o_synthese (ou #o_armee, #o_historique, #o_chaine : onglet ouvert), remplace le contenu de la page par quatre
+* onglets ; sans ce marqueur, la page « Ma Fourmilière » du jeu reste intacte. Les onglets : la synthèse (informations, reine, ressources,
 * constructions, recherches), l'historique TDC (Historique.afficherDans) et l'armée (état complet, évolution,
-* journal des sorties : VueArmee).
+* journal des sorties : VueArmee) et la chaîne (suivi des livraisons d'après le forum : VueChaine).
 *
 * @class PageFourmiliere
 */
 class PageFourmiliere
 {
     /**
-    * Onglet demandé par l'adresse : « synthese », « armee » ou « historique » ; null si l'adresse ne demande pas la
+    * Onglet demandé par l'adresse : « synthese », « armee », « historique » ou « chaine » ; null si l'adresse ne demande pas la
     * synthèse (page du jeu). Les anciens liens #armee et #historique restent acceptés.
     *
     * @static
@@ -24,8 +24,8 @@ class PageFourmiliere
     */
     static ongletDemande(hash = location.hash)
     {
-        const m = String(hash || "").match(/^#(?:o_)?(synthese|armee|historique)$/);
-        return m && (m[1] !== "synthese" || hash.startsWith("#o_")) ? m[1] : null;
+        const m = String(hash || "").match(/^#(?:o_)?(synthese|armee|historique|chaine)$/);
+        return m && (!["synthese", "chaine"].includes(m[1]) || hash.startsWith("#o_")) ? m[1] : null;
     }
     static demandee()
     {
@@ -83,7 +83,7 @@ class PageFourmiliere
     // ========================================
 
     /**
-    * Crée les onglets Synthèse, Historique TDC et Armée.
+    * Crée les onglets Synthèse, Historique TDC, Armée et Chaîne.
     *
     * @method creerOnglets
     */
@@ -95,14 +95,16 @@ class PageFourmiliere
                     <button id="o_fm_onglet_synthese" class="o_fm_onglet o_fm_actif">📊 Synthèse</button>
                     <button id="o_fm_onglet_historique" class="o_fm_onglet">📈 Historique TDC</button>
                     <button id="o_fm_onglet_armee" class="o_fm_onglet">⚔️ Armée</button>
+                    <button id="o_fm_onglet_chaine" class="o_fm_onglet">🔗 Chaîne</button>
                 </div>
             </div>
             <div id="o_fm_contenuOnglets" class="o_fm_contenu">
                 <div id="o_fm_contenuSynthese"></div>
                 <div id="${PageFourmiliere.ID_HISTORIQUE}" class="o_fm_cache"></div>
                 <div id="o_fm_contenuArmee" class="o_fm_cache"></div>
+                <div id="o_fm_contenuChaine" class="o_fm_cache"></div>
             </div>`);
-        ["synthese", "historique", "armee"].forEach((onglet) => $("#o_fm_onglet_" + onglet).click(() => this.afficherOnglet(onglet)));
+        ["synthese", "historique", "armee", "chaine"].forEach((onglet) => $("#o_fm_onglet_" + onglet).click(() => this.afficherOnglet(onglet)));
         return this;
     }
     /**
@@ -113,7 +115,7 @@ class PageFourmiliere
     */
     afficherOnglet(onglet)
     {
-        const contenus = {synthese : "#o_fm_contenuSynthese", historique : "#" + PageFourmiliere.ID_HISTORIQUE, armee : "#o_fm_contenuArmee"};
+        const contenus = {synthese : "#o_fm_contenuSynthese", historique : "#" + PageFourmiliere.ID_HISTORIQUE, armee : "#o_fm_contenuArmee", chaine : "#o_fm_contenuChaine"};
         for(const cle in contenus){
             $(contenus[cle]).toggle(cle === onglet);
             $("#o_fm_onglet_" + cle).toggleClass("o_fm_actif", cle === onglet);
@@ -123,6 +125,48 @@ class PageFourmiliere
         this._onglet = onglet;
         if(onglet === "historique") this.afficherHistoriqueTDC();
         if(onglet === "armee") this.afficherArmee();
+        if(onglet === "chaine") this.afficherChaine();
+        return this;
+    }
+    /**
+    * Affiche l'onglet Chaîne : convois de la chaîne en cours, demandes de part ouvertes et historique des derniers jours,
+    * d'après le forum de l'alliance (lecture seule).
+    *
+    * @method afficherChaine
+    * @param {Number} jours période de l'historique (7 ou 14 jours)
+    */
+    afficherChaine(jours = this._joursChaine || 7)
+    {
+        const conteneur = $("#o_fm_contenuChaine");
+        if(typeof ForumConvois === "undefined" || typeof VueChaine === "undefined") return this;
+        this._joursChaine = jours;
+        // seule la dernière lecture demandée s'affiche (clics rapides sur 7 / 14 jours ou Actualiser)
+        const jeton = this._jetonChaine = (this._jetonChaine || 0) + 1;
+        conteneur.html("<p class='o_ar_vide'>Lecture des convois de la chaîne sur le forum…</p>");
+        const moi = typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "", maintenant = Date.now(),
+            periode = (n) => `<button type="button" class="o_button o_ar_filtre o_ch_periode${jours === n ? " o_ar_filtreActif" : ""}" data-jours="${n}">${n} jours</button>`;
+        new ForumConvois().historiqueChaine(jours, maintenant).then((suivi) => {
+            if(jeton !== this._jetonChaine) return;
+            if(!suivi){
+                conteneur.html(`<p class='o_ar_vide'>La section « ${ForumConvois.NOM_SECTION} » n'existe pas encore sur le forum : aucun convoi de la chaîne à suivre.</p>`);
+                return;
+            }
+            conteneur.html(`
+                <div class="o_fm_bloc o_ar_bloc"><h3>🚚 En cours</h3>${VueChaine.enCours(suivi, moi, maintenant)}</div>
+                <div class="o_fm_bloc o_ar_bloc"><h3>📋 Demandes de part ouvertes</h3>${VueChaine.demandesOuvertes(suivi, moi)}</div>
+                <div class="o_fm_bloc o_ar_bloc"><h3>📜 Historique</h3><p class="o_ar_filtres">${periode(7)} ${periode(14)}</p>
+                    ${VueChaine.historique(suivi, moi, maintenant)}
+                    <p class="o_ar_note">D'après le forum de l'alliance : convois des demandes faites avec « Demander ma part » et livraisons directes
+                    (« Livrer » du tableau de la chaîne). Un convoi est rangé au jour de la demande ou de la livraison : servir aujourd'hui la demande
+                    d'hier le range hier, alors que le compteur « Envoyé aujourd'hui » de la boîte Convois le compte aujourd'hui. Vos convois sont en gras.
+                    · <button type="button" id="o_ch_actualiser" class="o_button">Actualiser</button></p></div>`);
+            $("#o_ch_actualiser").click(() => this.afficherChaine());
+            conteneur.find(".o_ch_periode").click((e) => this.afficherChaine(Number($(e.currentTarget).data("jours"))));
+        }).catch((erreur) => {
+            if(jeton !== this._jetonChaine) return;
+            console.warn("Allianzzz : onglet Chaîne non affiché", erreur);
+            conteneur.html("<p class='o_ar_vide'>Le forum n'a pas pu être lu (erreur réseau ou session expirée). Rechargez la page pour réessayer.</p>");
+        });
         return this;
     }
     /**

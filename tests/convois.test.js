@@ -39,7 +39,7 @@ verifier("ancien nom seul : reconnu", F.idSection([{id : "52474", nom : "Convois
 const brut673 = dump.sections.find((s) => s.id === "673").brut;
 const liste = F.lireListe(FA.contenuReponse(docXml(brut673)));
 verifier("section Convois : 7 sujets", liste.length === 7, liste.length);
-verifier("sujet lu : id, titre, auteur, réponses, dernier message", liste[0].id === "9927" && liste[0].titre === "Demande de nouriture" && liste[0].auteur === "Myrmidon42" && liste[0].reponses === 42 && /^brindille 17 d.c\. . 21h06$/.test(liste[0].dernier), JSON.stringify(liste[0]));
+verifier("sujet lu : id, titre, auteur, réponses, date du dernier message (sans le pseudo de son auteur)", liste[0].id === "9927" && liste[0].titre === "Demande de nouriture" && liste[0].auteur === "Myrmidon42" && liste[0].reponses === 42 && /^17 d.c\. . 21h06$/.test(liste[0].dernier), JSON.stringify(liste[0]));
 verifier("sections aussi lues dans une réponse de section", F.lireSections(FA.contenuReponse(docXml(brut673))).length === 23);
 const s9927 = F.lireSujet(FA.contenuReponse(docXml(fs.readFileSync(path.join(FORUM, "sujet_9927.html"), "utf8"))), "9927");
 verifier("sujet de 42 réponses : 43 messages en une réponse", s9927.messages.length === 43 && s9927.titre === "Demande de nouriture" && !s9927.ferme, s9927.messages.length);

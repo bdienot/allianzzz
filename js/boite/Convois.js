@@ -4,7 +4,7 @@
  **********************************************************************/
 
 /**
-* Demandes de l'alliance et du joueur, nouvelle demande et clôture, comme sur la page Commerce (CommerceConvois).
+* Part du jour et chaîne de l'alliance (Livrer, Demander ma part, Clore), comme sur la page Commerce (CommerceConvois).
 * « Livrer » ouvre la page Commerce, où le formulaire du jeu est rempli : le convoi doit y être lancé pour être compté.
 * Sur la page Commerce, l'icône mène au bloc des demandes de la page.
 *
