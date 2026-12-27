@@ -36,7 +36,7 @@ img {max-width:100%; height:auto; display:block;}
 .accroche .precision {font-size:0.98rem; opacity:0.85;}
 
 .demo {padding:1.6rem 1.7rem 1.3rem; background:#dcc88f; color:#241c0c; border:3px solid #bd8d46; border-radius:0.9rem;}
-.demo h2 {font-size:1.45rem;}
+.demo h3 {font-size:1.45rem;}
 .demo p {font-size:1rem; margin:0.4em 0 0.9em;}
 .demo table {width:100%; border-collapse:collapse;}
 .demo thead th {padding:0.4rem 0.6rem; font-size:0.92rem; background:#c9ad63;}
@@ -57,11 +57,11 @@ img {max-width:100%; height:auto; display:block;}
 .large {font-size:1.15rem;}
 
 .apercus {padding-block:5rem 2rem;}
-.apercu-grand {display:grid; grid-template-columns:minmax(0, 0.62fr) minmax(0, 1fr); gap:3rem; align-items:center;}
+.apercu h3, .atout h3 {font:700 1.55rem/1.2 var(--titres); text-wrap:balance;}
+.apercu-grand {display:grid; margin-top:2rem; grid-template-columns:minmax(0, 0.62fr) minmax(0, 1fr); gap:3rem; align-items:center;}
 .apercu img {border-radius:0.5rem; border:1px solid #bd8d46;}
 .paire {display:grid; grid-template-columns:minmax(0, 0.62fr) minmax(0, 1fr); gap:3rem; margin-top:4.5rem;}
 .paire img {margin:1.2rem 0 1.6rem;}
-.paire h3 + p {margin-top:0.2em;}
 
 .questions {padding-block:3rem 5rem; scroll-margin-top:1rem;}
 .questions h2 {margin-bottom:1.3rem;}
@@ -131,7 +131,6 @@ details p {margin:0 0 1.2rem;}
 .roles {display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:2.5rem;}
 .roles ol, .aide main ol, .aide main ul {padding-left:1.4rem;}
 .depannage {padding-top:2.5rem; border-top:4px solid var(--foret);}
-.vers-aide {margin-top:1.6rem;}
 @media (max-width:860px) {
   .aide {grid-template-columns:minmax(0, 1fr); gap:2.5rem; padding-block:2rem 3.5rem;}
   .sommaire {position:static; padding-bottom:1.5rem; border-bottom:1px solid #b9c9a6;}
@@ -145,9 +144,6 @@ details p {margin:0 0 1.2rem;}
 .colonnes div:last-child {border-bottom:1px solid #b9c9a6;}
 .colonnes dt {font-weight:600;}
 .colonnes dd {margin:0;}
-.pastille {display:inline-block; padding:0 0.6rem; border-radius:0.7rem; color:#fff; font-size:0.85rem; font-weight:600;}
-.pastille.arrive {background:#2f6b2f;}
-.pastille.route {background:#9a4a00;}
 @media (max-width:600px) {.colonnes div {grid-template-columns:minmax(0, 1fr);}}
 
 /* Captures du jeu */
@@ -163,7 +159,25 @@ details p {margin:0 0 1.2rem;}
 .note-captures {margin-bottom:2rem;}
 
 /* Synthèse, dans les pages du jeu */
-.sommaire ul ul {padding-left:1rem !important; font-size:0.95rem;}
+.aide .sommaire ul ul {padding-left:1rem; font-size:0.95rem;}
 .partie {margin-top:2.8rem; scroll-margin-top:1.5rem;}
 .aide h3.onglet {font-family:var(--titres); font-size:1.5rem;}
 .aide h4 {margin:1.5rem 0 0; font-size:1.05rem;}
+
+/* Accueil : fenêtre du jeu en vedette, puis ce que gagne l'alliance */
+.vedette img {border-radius:0.6rem; box-shadow:0 1.2rem 3rem #07150b;}
+.atouts {padding-block:5rem 2rem;}
+.atout {display:grid; grid-template-columns:minmax(0, 0.7fr) minmax(0, 1fr); gap:3.5rem; align-items:center; margin-block:3rem 4.5rem;}
+.atout.inverse {grid-template-columns:minmax(0, 1fr) minmax(0, 0.7fr);}
+.atout.inverse > div {order:2;}
+.atout > .capture {justify-self:center;}
+.atout img {border:1px solid #bd8d46; border-radius:0.5rem;}
+.atout.pleine {grid-template-columns:minmax(0, 1fr); gap:1.4rem;}
+.atout.pleine > div {display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 3.5rem;}
+.atout.pleine h3 {grid-column:1 / -1;}
+.atout-boites img {border-color:var(--foret);}
+@media (max-width:860px) {
+  .atout, .atout.inverse {grid-template-columns:minmax(0, 1fr); gap:1.5rem; margin-block:2rem 3.5rem;}
+  .atout.inverse > div {order:0;}
+  .atout.pleine > div {grid-template-columns:minmax(0, 1fr);}
+}
