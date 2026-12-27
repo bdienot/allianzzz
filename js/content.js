@@ -5,9 +5,8 @@
  **********************************************************************/
 
 // Constantes partagées : js/donnees/constantes.js (chargé avant les classes)
-// version affichée : version_name (« 1.0.0 ») ; version est le numéro technique que les boutiques comparent (1.0.0.N).
-// Sans version_name (navigateur qui ne le renvoie pas), les trois premiers nombres du numéro technique.
-const VERSION = chrome.runtime.getManifest().version_name || chrome.runtime.getManifest().version.split(".").slice(0, 3).join(".");
+// version affichée, la même que celle des boutiques
+const VERSION = chrome.runtime.getManifest().version;
 // profil du joueur connecté, partagé par toutes les classes (créé au démarrage)
 var monProfil = null;
 

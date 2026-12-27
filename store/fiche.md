@@ -28,7 +28,7 @@ Allianzzz ajoute au jeu Fourmizzz des outils pour jouer en alliance.
   en cours.
 • Convois de l'alliance : la part de bois de chaque membre, les demandes, les livraisons en route et l'historique jour
   par jour. Le suivi est partagé sur le forum de votre alliance : l'extension y note d'elle-même les convois en route
-  vers vous, ceux que vous avez reçus et la clôture de vos demandes.
+  vers vous, ceux que vous avez reçus, la clôture de vos demandes et un bilan à la fin du mois.
 • Armée : sur la page Armée, les troupes en chasse, en attaque et en colonie, le total par unité et les sorties en
   cours avec leur composition, leur cible et leur lieu.
 • Historique du terrain de chasse : vos gains et pertes de terrain relevés dans vos rapports, en tableau et en
@@ -67,7 +67,7 @@ Code source (licence GPL v3) : https://github.com/bdienot/allianzzz
 | `storage` | Conserver dans le stockage de l'extension l'historique du terrain de chasse, l'historique de l'armée et les envois de la dernière heure (les troupes en sortie et les préférences sont rangées dans le stockage du site du jeu). |
 | `unlimitedStorage` | L'historique du terrain de chasse et celui de l'armée grandissent avec le temps (plusieurs serveurs, plusieurs mois) et dépassent la limite de 10 Mo du stockage de l'extension. |
 | `webRequest` | Observer, sans les bloquer ni les modifier, les envois de chasses et d'attaques vers AcquerirTerrain.php et ennemie.php sur *.fourmizzz.fr, pour retenir la composition des troupes envoyées : le jeu ne l'affiche jamais pour les chasses. |
-| Accès à `https://*.fourmizzz.fr/*` | L'extension ajoute ses outils aux pages du jeu. Elle lit les pages du jeu (armée, colonies, ressources, commerce, membres, messagerie dont les messages « Convoi reçu », forum de l'alliance) et l'API publique du jeu. Elle écrit sur le forum de l'alliance du joueur : ses demandes et livraisons de convois et, automatiquement, les convois en route vers lui, les convois reçus et la clôture de ses demandes. Elle n'agit sur aucun autre site. |
+| Accès à `https://*.fourmizzz.fr/*` | L'extension ajoute ses outils aux pages du jeu. Elle lit les pages du jeu (armée, colonies, ressources, commerce, membres, messagerie dont les messages « Convoi reçu », forum de l'alliance) et l'API publique du jeu. Elle écrit sur le forum de l'alliance du joueur : ses demandes et livraisons de convois et, automatiquement, les convois en route vers lui, les convois reçus, la clôture de ses demandes, le titre de son sujet et un bilan de fin de mois. Elle n'agit sur aucun autre site. |
 
 **Code distant** : Non, je n'utilise pas de code distant. Toutes les bibliothèques (jQuery, Chart.js, moment,
 numeral) sont incluses dans le paquet.
@@ -96,11 +96,11 @@ forum de l'alliance du joueur, dans le jeu. Rien n'est envoyé à l'auteur ni à
 > only runs on *.fourmizzz.fr and requires a game account. It reads game pages and posts convoy tracking messages on the
 > player's own alliance forum; nothing is sent to third parties.
 
-**Notes de la version 1.0.0.4** :
+**Notes de la version 1.0.1** :
 
-> - Convois de l'alliance : part de bois du jour de chaque membre, livraisons en route avec heure d'arrivée, historique jour
->   par jour sur 7, 14 ou 30 jours.
-> - Les convois en route vers vous, les convois reçus et la clôture de vos demandes sont notés automatiquement sur le forum
->   de votre alliance.
-> - Armée : les troupes en colonie et les renforts en route sont comptés.
-> - Requêtes au jeu espacées d'au moins 2 secondes.
+> - Forum : chaque joueur a maintenant un seul sujet par mois pour ses demandes de bois, avec un titre tenu à jour. Toute
+>   l'alliance doit passer à la version 1.0.1 pour voir les nouvelles demandes.
+> - Bilan de fin de mois : bois reçu en tout et par expéditeur.
+> - Synthèse, onglet Chaîne : historique des convois reçus par un joueur, mois par mois.
+> - Un second convoi en route est noté même si la demande est déjà couverte ou close.
+> - Fenêtres Convois, Armée et Historique TDC : avancement réel du chargement.
