@@ -44,7 +44,7 @@ ${html}<h2>Ce site</h2>
 <p>allianzzz.fr ne dépose aucun cookie, ne mesure pas l'audience et ne charge rien depuis un autre site.</p>
 </main>
 <footer class="pied"><div class="cadre"><p>Allianzzz est une extension indépendante, sans lien avec l'éditeur de Fourmizzz.</p>
-<nav aria-label="Liens de bas de page"><a href="/">Accueil</a> <a href="https://github.com/bdienot/allianzzz">Code source (GPL v3)</a></nav></div></footer>
+<nav aria-label="Liens de bas de page"><a href="/">Accueil</a> <a href="/mentions-legales">Mentions légales</a> <a href="https://github.com/bdienot/allianzzz">Code source (GPL v3)</a></nav></div></footer>
 </body>
 </html>
 `;
