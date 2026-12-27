@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Les pages du jeu avec Allianzzz, Allianzzz</title>
-<meta name="description" content="Ce que l'extension Allianzzz ajoute aux pages Commerce et Armée de Fourmizzz, à la colonne de gauche et au menu, et les pages qu'elle lit sans les changer.">
+<meta name="description" content="Ce que l'extension Allianzzz ajoute à Fourmizzz : pages Commerce et Armée complétées, page Synthèse en quatre onglets, bandeau et boîtes.">
 <link rel="canonical" href="https://allianzzz.fr/pages">
 <link rel="icon" type="image/png" href="/images/icone-96.png">
 <meta property="og:title" content="Les pages du jeu avec Allianzzz, Allianzzz">
@@ -17,15 +17,15 @@
 <div class="foret">
   <header class="entete cadre">
     <a class="marque" href="/"><img src="/images/icone-128.png" alt="" width="44" height="44">Allianzzz</a>
-    <nav aria-label="Navigation principale"><a href="/">Accueil</a> <a href="/aide">Aide</a> <a href="/pages" aria-current="page">Pages du jeu</a> <a href="/synthese">Synthèse</a> <a href="/confidentialite">Confidentialité</a></nav>
+    <nav aria-label="Navigation principale"><a href="/">Accueil</a> <a href="/aide">Aide</a> <a href="/pages" aria-current="page">Pages du jeu</a> <a href="/confidentialite">Confidentialité</a></nav>
   </header>
   <div class="cadre aide-titre">
     <h1>Les pages du jeu avec Allianzzz</h1>
-    <p>Allianzzz complète deux pages, Commerce et Armée, et ajoute quelques éléments visibles partout. Les fonctions du jeu restent en place.</p>
+    <p>Allianzzz complète les pages Commerce et Armée, ajoute une page Synthèse et quelques éléments visibles partout. Les fonctions du jeu restent en place.</p>
   </div>
 </div>
 <div class="cadre aide">
-<nav class="sommaire" aria-label="Sommaire de la page"><ul><li><a href="#commerce">Commerce</a></li><li><a href="#armee">Armée</a></li><li><a href="#partout">Sur toutes les pages</a></li><li><a href="#forum">Forum de l'alliance</a></li><li><a href="#lues">Pages lues sans changement</a></li></ul></nav>
+<nav class="sommaire" aria-label="Sommaire de la page"><ul><li><a href="#commerce">Commerce</a></li><li><a href="#armee">Armée</a></li><li><a href="#synthese">Synthèse</a><ul><li><a href="#synthese-fourmiliere">📊 Synthèse</a></li><li><a href="#synthese-terrain">📈 Historique TDC</a></li><li><a href="#synthese-armee">⚔️ Armée</a></li><li><a href="#synthese-chaine">🔗 Chaîne</a></li></ul></li><li><a href="#partout">Sur toutes les pages</a></li><li><a href="#forum">Forum de l'alliance</a></li><li><a href="#lues">Pages lues sans changement</a></li></ul></nav>
 <main id="contenu">
 
 <p class="note-captures">Captures prises dans le jeu. Les pseudos, l'alliance et certaines données ont été remplacés. Cliquez sur une image pour l'agrandir.</p>
@@ -69,6 +69,89 @@
   <p>Elle est retenue quand vous envoyez vos troupes, ou lue dans la page quand le jeu l'affiche. Pour une armée en colonie, elle est lue sur la page Colonies. À défaut, le bouton Saisir vous permet de l'écrire.</p>
 </section>
 
+<section id="synthese">
+  <h2>Synthèse</h2>
+  <p>Une page ajoutée au jeu, qui réunit votre fourmilière, votre terrain, votre armée et les convois de l'alliance.</p>
+  <p>Dans le menu <strong>Fourmilière</strong> du jeu, cliquez sur <strong>Synthèse</strong>. La page comporte quatre onglets. Les fenêtres Armée et Historique TDC du bandeau ont aussi un lien direct vers le leur.</p>
+  <figure class="vue"><a class="capture" href="/images/menu-synthese.png"><img src="/images/menu-synthese.png" width="431" height="331" loading="lazy" alt="Menu Fourmilière du jeu ouvert, avec l'entrée Synthèse en dernière position."></a><figcaption>L'entrée Synthèse dans le menu du jeu.</figcaption></figure>
+
+  <div id="synthese-fourmiliere" class="partie">
+  <h3 class="onglet">📊 Onglet Synthèse</h3>
+  <p>L'état de votre fourmilière en cinq blocs. Le lien Ouvrir de chaque bloc mène à la page du jeu correspondante.</p>
+  <h4>Informations générales</h4>
+  <p>Pseudo, position, alliance, état (normal ou colonisé, et par qui), nombre de colonies, terrain, niveaux de fourmilière et de technologie, trophées de combat, serveur et Compte+.</p>
+  <h4>Reine</h4>
+  <p>Les pontes en cours, leur lieu de garnison et le temps restant.</p>
+  <figure class="vue"><a class="capture" href="/images/informations-reine.png"><img src="/images/informations-reine.png" width="815" height="441" loading="lazy" alt="Blocs Informations Générales et Reine côte à côte, avec deux pontes en cours."></a><figcaption>Informations générales et Reine.</figcaption></figure>
+  <h4>Ressources</h4>
+  <p>Deux colonnes, nourriture et matériaux, avec le remplissage des entrepôts.</p>
+  <figure class="vue"><a class="capture" href="/images/ressources.png"><img src="/images/ressources.png" width="815" height="340" loading="lazy" alt="Bloc Ressources : stocks et jauges, production, délai avant entrepôt plein, consommation de l'armée et solde net."></a><figcaption>Le bloc Ressources.</figcaption></figure>
+  <dl class="colonnes">
+    <div><dt>Production quotidienne</dt><dd>Ce que vous récoltez par jour.</dd></div>
+    <div><dt>Entrepôt plein dans…</dt><dd>Le délai au rythme actuel. « Jamais » si le solde est nul ou négatif.</dd></div>
+    <div><dt>Ouvrières affectées</dt><dd>Leur répartition entre nourriture et matériaux.</dd></div>
+    <div><dt>Production terrain et champignonnière</dt><dd>D'où vient la récolte.</dd></div>
+    <div><dt>Consommation armée</dt><dd>La nourriture mangée chaque jour par vos troupes.</dd></div>
+    <div><dt>Solde net</dt><dd>Ce qu'il reste une fois tout compté.</dd></div>
+  </dl>
+  <h4>Constructions et Laboratoire</h4>
+  <p>Le niveau global, puis chaque construction ou recherche avec son niveau en jauge. Celle qui est en cours est en rouge, avec sa date de fin.</p>
+  <figure class="vue"><a class="capture" href="/images/constructions.png"><img src="/images/constructions.png" width="815" height="502" loading="lazy" alt="Blocs Constructions et Laboratoire : niveau global puis une jauge de niveau par ligne."></a><figcaption>Constructions et Laboratoire.</figcaption></figure>
+</div>
+
+  <div id="synthese-terrain" class="partie">
+  <h3 class="onglet">📈 Onglet Historique TDC</h3>
+  <p>Tout ce qui a fait varier votre terrain de chasse, relevé dans les rapports de votre messagerie.</p>
+  <figure class="vue"><a class="capture" href="/images/graphique-terrain.png"><img src="/images/graphique-terrain.png" width="1053" height="671" loading="lazy" alt="Courbe du terrain de chasse du 12 au 27 décembre, avec un repère pour chaque chasse et chaque butin."></a><figcaption>L'évolution du terrain, avec un repère par événement.</figcaption></figure>
+  <ul>
+    <li><strong>Graphique :</strong> l'évolution du terrain depuis le premier événement connu, avec le terrain actuel, celui d'origine et l'écart.</li>
+    <li><strong>Terrain :</strong> le total pris aux autres (Butin), perdu (Vol), gagné en chasse, et le solde.</li>
+    <li><strong>Combats :</strong> attaques, chasses et invasions réussies ou échouées, rébellions et trophées.</li>
+    <li><strong>Pertes et victoires :</strong> vos fourmis tuées, les ennemis tués et le rapport entre les deux.</li>
+    <li><strong>Événements :</strong> la liste complète avec type, cible, lieu, détails et quantité.</li>
+  </ul>
+  <p>Trois filtres, par type, par cible et par alliance, réduisent la liste. Réinitialiser les efface.</p>
+  <figure class="vue"><a class="capture" href="/images/evenements-terrain.png"><img src="/images/evenements-terrain.png" width="1053" height="710" loading="lazy" alt="Totaux de terrain, de combats et de pertes, puis les filtres et la liste des événements."></a><figcaption>Les totaux, les filtres et la liste des événements.</figcaption></figure>
+</div>
+
+  <div id="synthese-armee" class="partie">
+  <h3 class="onglet">⚔️ Onglet Armée</h3>
+  <h4>Armée complète</h4>
+  <p>Une ligne par unité possédée, une colonne par lieu, et le total. Les dernières lignes donnent la vie, l'attaque et la défense avec vos bonus, puis la consommation par jour.</p>
+  <figure class="vue"><a class="capture" href="/images/armee-complete.png"><img src="/images/armee-complete.png" width="843" height="372" loading="lazy" alt="Tableau Armée complète : trois unités réparties par lieu, puis vie, attaque, défense et consommation."></a><figcaption>L'armée complète.</figcaption></figure>
+  <h4>Sorties en cours</h4>
+  <p>Les chasses, attaques, renforts et armées en colonie, comme sous le tableau de la page Armée.</p>
+  <h4>Évolution</h4>
+  <p>Un relevé par jour. À gauche du graphique, le nombre d'unités, au total et en sortie. À droite, la vie, l'attaque et la défense. Un clic sur un nom de la légende affiche ou masque sa courbe.</p>
+  <figure class="vue"><a class="capture" href="/images/evolution-armee.png"><img src="/images/evolution-armee.png" width="843" height="516" loading="lazy" alt="Graphique à cinq courbes : unités au total et en sortie, vie, attaque et défense de l'armée."></a><figcaption>L'évolution de l'armée jour par jour.</figcaption></figure>
+  <h4>Journal des sorties</h4>
+  <p>Chaque sortie terminée : départ, fin, durée, composition et pertes. Vous pouvez n'afficher que les chasses ou les attaques. Un bilan additionne les pertes lues dans vos rapports et le temps de ponte qu'elles représentent.</p>
+  <figure class="vue"><a class="capture" href="/images/journal-sorties.png"><img src="/images/journal-sorties.png" width="843" height="638" loading="lazy" alt="Journal des sorties : bilan des pertes puis la liste des attaques et des chasses terminées."></a><figcaption>Le bilan des pertes et le journal.</figcaption></figure>
+</div>
+
+  <div id="synthese-chaine" class="partie">
+  <h3 class="onglet">🔗 Onglet Chaîne</h3>
+  <p>Le suivi des livraisons de l'alliance d'après le forum. Il se consulte seulement : les demandes et les livraisons se font sur la page Commerce.</p>
+  <ul>
+    <li><strong>En cours :</strong> les convois pas encore arrivés.</li>
+    <li><strong>Demandes de part ouvertes :</strong> bois demandé, livré, en route et restant pour chaque membre.</li>
+    <li><strong>Historique :</strong> sur 7, 14 ou 30 jours, le nombre de convois et le bois livré chaque jour, ce que vous avez envoyé et reçu. Dépliez une journée pour voir ses convois.</li>
+  </ul>
+  <figure class="vue"><a class="capture" href="/images/onglet-chaine.png"><img src="/images/onglet-chaine.png" width="843" height="308" loading="lazy" alt="Onglet Chaîne : une demande de part ouverte et l'historique de deux journées."></a><figcaption>Les demandes ouvertes et l'historique.</figcaption></figure>
+</div>
+
+  <div id="synthese-fraicheur" class="partie">
+  <h3 class="onglet">Données à jour</h3>
+  <ul>
+    <li><strong>Synthèse :</strong> les pages du jeu sont relues à l'ouverture, avec une copie gardée 2 minutes.</li>
+    <li><strong>Armée :</strong> la dernière lecture sert pendant 3 minutes. Actualiser la relance tout de suite.</li>
+    <li><strong>Historique TDC et pertes :</strong> la messagerie est analysée au plus toutes les 15 minutes.</li>
+    <li><strong>Chaîne :</strong> les données connues s'affichent d'abord, puis le forum est relu.</li>
+  </ul>
+  <p>L'historique et l'évolution commencent avec l'extension : ils se remplissent au fil des jours. Pour les garder en changeant d'ordinateur, <a href="/aide#regler">exportez vos données</a>.</p>
+</div>
+</section>
+
 <section id="partout">
   <h2>Sur toutes les pages</h2>
   <div class="cote"><div>
@@ -80,8 +163,7 @@
   <p>Allianzzz affiche une boîte équivalente : pontes, constructions, recherches, chasses, attaques et convois en cours. Elle se remplit quand vous passez sur les pages du jeu correspondantes. Avec le vrai Compte+, celle du jeu reste telle quelle.</p>
   </div><div class="cote-images"><figure class="vue"><a class="capture" href="/images/bandeau.png"><img src="/images/bandeau.png" width="57" height="191" loading="lazy" alt="Les quatre icônes du bandeau, avec une pastille rouge sur la première."></a><figcaption>Le bandeau</figcaption></figure><figure class="vue"><a class="capture" href="/images/boites.png"><img src="/images/boites.png" width="225" height="565" loading="lazy" alt="Boîte Compte+ recréée par Allianzzz, au-dessus de la boîte Alliance et de ses quatre membres."></a><figcaption>Les boîtes de la colonne de gauche</figcaption></figure></div></div>
   <h3>L'entrée Synthèse</h3>
-  <p>Elle s'ajoute au menu Fourmilière. La page « Ma Fourmilière » du jeu n'est pas modifiée. <a href="/synthese">Voir la Synthèse en détail</a>.</p>
-  <figure class="vue"><a class="capture" href="/images/menu-synthese.png"><img src="/images/menu-synthese.png" width="431" height="331" loading="lazy" alt="Menu Fourmilière du jeu ouvert, avec l'entrée Synthèse en dernière position."></a><figcaption>L'entrée Synthèse dans le menu Fourmilière.</figcaption></figure>
+  <p>Elle s'ajoute au menu Fourmilière. La page « Ma Fourmilière » du jeu n'est pas modifiée. <a href="#synthese">Ce que contient la Synthèse</a>.</p>
 </section>
 
 <section id="forum">

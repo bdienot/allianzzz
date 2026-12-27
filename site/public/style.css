@@ -161,3 +161,9 @@ details p {margin:0 0 1.2rem;}
 .cote-images figcaption {max-width:14rem;}
 @media (max-width:900px) {.cote {grid-template-columns:minmax(0, 1fr);}}
 .note-captures {margin-bottom:2rem;}
+
+/* Synthèse, dans les pages du jeu */
+.sommaire ul ul {padding-left:1rem !important; font-size:0.95rem;}
+.partie {margin-top:2.8rem; scroll-margin-top:1.5rem;}
+.aide h3.onglet {font-family:var(--titres); font-size:1.5rem;}
+.aide h4 {margin:1.5rem 0 0; font-size:1.05rem;}

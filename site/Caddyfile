@@ -18,6 +18,9 @@
     }
     header /images/* Cache-Control "public, max-age=604800"
 
+    # ancienne page, réunie aux pages du jeu
+    redir /synthese /pages#synthese 301
+
     # /confidentialite sert confidentialite.html
     try_files {path} {path}.html
     file_server
