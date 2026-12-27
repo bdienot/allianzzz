@@ -13,7 +13,8 @@
 * des messages ajoutés à la suite, jamais modifiés (le forum ne signale pas une modification) ; seul le titre change, tenu à
 * jour par l'extension du joueur (actualiserTitres). Une demande y va de son message « d » au suivant ; son id est
 * « sujet#message », et les messages qui la concernent portent s=message. Les sujets des versions précédentes (un par
-* demande, « [Ouverte] » ou « [Close] ») sont encore lus et complétés, sans être convertis.
+* demande, « [Ouverte] » ou « [Close] ») sont encore lus et complétés, sans être convertis. Le mois passé, l'extension du
+* joueur y ajoute un bilan (cloreMois) et le titre devient « terminé, reçu 212M » : ce qui suit le bilan ne compte pas.
 *
 * Lecture : une requête pour la liste des sujets de la section, puis une par demande ouverte dont le sujet a changé
 * depuis la dernière lecture (nombre de réponses et dernier message), l'une après l'autre. Les sujets closes
@@ -136,21 +137,23 @@ class ForumConvois
         return `Convois de ${pseudo} (${mois}) : ${etat}`.replace(/\s+/g, " ").trim();
     }
     /**
-    * @return {Object|null} {pseudo, mois (MM/AAAA), etat, ouverte} d'après le titre, null pour un autre sujet
+    * @return {Object|null} {pseudo, mois (MM/AAAA), moisIso (AAAA-MM), etat, ouverte, termine} d'après le titre, null pour un autre sujet
     */
     static sujetJoueur(titre)
     {
         const m = String(titre || "").replace(/\s+/g, " ").trim().match(/^Convois de (.+) \((\d{2}\/\d{4})\)(?: : ?(.*))?$/);
-        return m ? {pseudo : m[1], mois : m[2], etat : m[3] || "", ouverte : /^ouverte/.test(m[3] || "")} : null;
+        return m ? {pseudo : m[1], mois : m[2], moisIso : m[2].slice(3) + "-" + m[2].slice(0, 2), etat : m[3] || "", ouverte : /^ouverte/.test(m[3] || ""), termine : /^terminé/.test(m[3] || "")} : null;
     }
     /**
     * État écrit dans le titre : « ouverte, reste 3M, en route 12,1M », « close, en route 9,2M » ou « aucune demande ».
     *
     * @param {Array} demandes DemandeConvoi du sujet
     */
-    static etatJoueur(demandes, maintenant = Date.now())
+    static etatJoueur(demandes, maintenant = Date.now(), bilan = null)
     {
-        const court = (n) => numeral(n).format("0.[0]a").replace(/\s/g, ""), ouvertes = demandes.filter((d) => !d.close),
+        const court = (n) => numeral(n).format("0.[0]a").replace(/\s/g, "");
+        if(bilan) return "terminé, reçu " + court(bilan.total);
+        const ouvertes = demandes.filter((d) => !d.close),
             total = (liste, valeur) => liste.reduce((t, d) => { const v = valeur(d); return t + v.n + v.m; }, 0),
             route = total(demandes, (d) => d.bilanReel(maintenant).route), reste = total(ouvertes, (d) => d.bilan(maintenant).reste),
             suite = [reste ? "reste " + court(reste) : "", route ? "en route " + court(route) : ""].filter(Boolean);
@@ -170,6 +173,8 @@ class ForumConvois
         for(const message of messages){
             const ligne = DemandeConvoi.lireLigne(message.texte);
             if(!ligne) continue;
+            // mois terminé : rien ne compte après le bilan du joueur
+            if(ligne.type === "b" && message.auteur === messages[0].auteur) break;
             if(ligne.type === "d"){
                 if(message.auteur === messages[0].auteur) demandes.push({id : lu.id + "#" + message.id, titre : lu.titre, ferme : lu.ferme, messages : [message]});
                 continue;
@@ -178,6 +183,15 @@ class ForumConvois
             if(demande) demande.messages.push(message);
         }
         return demandes;
+    }
+    /**
+    * Bilan de fin de mois écrit par le joueur dans son sujet, null s'il n'y en a pas.
+    */
+    static bilanDuSujet(lu)
+    {
+        const messages = [...((lu && lu.messages) || [])].sort((a, b) => Number(a.id) - Number(b.id)),
+            message = messages.find((m) => m.auteur === messages[0].auteur && DemandeConvoi.lireBilan(m.texte));
+        return message ? DemandeConvoi.lireBilan(message.texte) : null;
     }
     /**
     * Date du forum sans « aujourd'hui » ni « hier » : elle reste juste dans un sujet gardé plusieurs jours.
@@ -327,10 +341,11 @@ class ForumConvois
         // pour des demandes de part (lignes c postées aujourd'hui)
         const recusNotes = new Set(), envois = new Map(), closes = [], miens = [],
             moi = typeof monProfil !== "undefined" && monProfil ? String(monProfil.pseudo).toLowerCase() : "";
-        // sujet mensuel à lire : demande ouverte, message d'aujourd'hui, ou le mien dont le titre annonce encore un convoi
+        // sujet mensuel à lire : demande ouverte, message d'aujourd'hui, ou le mien dont le titre annonce encore un convoi ou
+        // dont le mois est passé sans être terminé
         const joueurALire = (s) => {
             const joueur = ForumConvois.sujetJoueur(s.titre);
-            return !!joueur && (joueur.ouverte || ForumConvois.estAujourdhui(s.dernier) || (/en route/.test(joueur.etat) && String(s.auteur).toLowerCase() === moi));
+            return !!joueur && (joueur.ouverte || ForumConvois.estAujourdhui(s.dernier) || ((/en route/.test(joueur.etat) || (joueur.moisIso < aujourdhui.slice(0, 7) && !joueur.termine)) && String(s.auteur).toLowerCase() === moi));
         };
         const closeAujourdhui = (s) => s.titre.startsWith(DemandeConvoi.CLOSE) && ForumConvois.estAujourdhui(s.dernier),
             titreDuJour = ForumConvois.titreLivraisons(maintenant),
@@ -364,7 +379,7 @@ class ForumConvois
                 continue;
             }
             const duSujet = ForumConvois.demandesDuSujet(lu).map((s) => DemandeConvoi.depuisSujet(s)).filter(Boolean);
-            if(ForumConvois.sujetJoueur(sujet.titre) && String(sujet.auteur).toLowerCase() === moi) miens.push({sujet, lu, demandes : duSujet});
+            if(ForumConvois.sujetJoueur(sujet.titre) && String(sujet.auteur).toLowerCase() === moi) miens.push({sujet, lu, demandes : duSujet, bilan : ForumConvois.bilanDuSujet(lu)});
             for(const demande of duSujet){
                 for(const r of demande.recus) recusNotes.add(r.id);
                 if(demande.part) for(const c of demande.convois)
@@ -568,13 +583,7 @@ class ForumConvois
             if(estDemande && !joueur && /pommes/.test(sujet.titre.slice(sujet.titre.lastIndexOf(" : ") + 3))) continue;
             // demande ouverte (toujours), demande close dont le dernier message est dans la période, livraisons d'un jour de la période
             if(jourLiv ? !dansPeriode(jourLiv) : !(estDemande && (ouverte || (joueur && joueur.ouverte) || dansPeriode(jourDernier)))) continue;
-            const signature = ForumConvois.signature(sujet, maintenant), garde0 = cache[sujet.id],
-                frais = ForumConvois.estFrais(garde0, sujet, maintenant);
-            let lu = frais ? garde0.sujet : null, quand = frais ? garde0.lu : maintenant;
-            if(!lu) lu = await this._lire(sujet.id);
-            if(lu && lu.messages && lu.messages.length) garde[sujet.id] = {signature, sujet : lu, lu : quand};
-            // gardé au fur et à mesure : une longue période interrompue (page quittée) reprend où elle en était
-            if(!frais) ForumConvois.garderSujets(garde, Donnees.lireStockage(ForumConvois.CLE_CACHE, {}), liste, maintenant);
+            const lu = await this._lireGarde(sujet, {cache, garde, liste, maintenant});
             if(jourLiv){
                 // tous les sujets d'un même jour lus ensemble : un convoi noté dans deux sujets n'y compte qu'une fois, et
                 // son annulation l'efface où qu'elle soit écrite
@@ -588,6 +597,119 @@ class ForumConvois
         ForumConvois.garderSujets(garde, cache, liste, maintenant);
         const ordre = (a, b) => b.jour.localeCompare(a.jour) || (b.arrivee || 0) - (a.arrivee || 0);
         return {debut, convois : convois.sort(ordre), demandes : demandes.sort(ordre)};
+    }
+    /**
+    * Sujet gardé s'il peut servir, sinon lu sur le forum et gardé au fur et à mesure : une longue lecture interrompue (page
+    * quittée) reprend où elle en était.
+    */
+    async _lireGarde(sujet, {cache, garde, liste, maintenant})
+    {
+        const garde0 = cache[sujet.id], frais = ForumConvois.estFrais(garde0, sujet, maintenant), lu = frais ? garde0.sujet : await this._suivre("Sujets du forum", () => this._lire(sujet.id));
+        if(lu && lu.messages && lu.messages.length) garde[sujet.id] = {signature : ForumConvois.signature(sujet, maintenant), sujet : lu, lu : frais ? garde0.lu : maintenant};
+        if(!frais) ForumConvois.garderSujets(garde, Donnees.lireStockage(ForumConvois.CLE_CACHE, {}), liste, maintenant);
+        return lu;
+    }
+    /**
+    * Convois de la chaîne reçus par un joueur pendant un mois : ses demandes de part (sujet du mois, et sujets des versions
+    * précédentes) et les livraisons directes des sujets quotidiens.
+    *
+    * @param {String} moisIso AAAA-MM
+    * @return {Promise<Array|null>} convois de historiqueChaine, null si un sujet n'a pas pu être lu
+    */
+    async _convoisDuMois(pseudo, moisIso, liste, maintenant)
+    {
+        const cle = String(pseudo).toLowerCase(), duMois = (j) => !!j && j.startsWith(moisIso), convois = [], directs = [],
+            contexte = {cache : Donnees.lireStockage(ForumConvois.CLE_CACHE, {}), garde : {}, liste, maintenant};
+        for(const sujet of liste){
+            const jourLiv = ForumConvois.jourLivraisons(sujet.titre), joueur = ForumConvois.sujetJoueur(sujet.titre), sien = String(sujet.auteur).toLowerCase() === cle,
+                jourDernier = ForumConvois.jourForum(sujet.dernier, maintenant),
+                ancien = sien && (sujet.titre.startsWith(DemandeConvoi.OUVERTE) || sujet.titre.startsWith(DemandeConvoi.CLOSE)) && !/pommes/.test(sujet.titre.slice(sujet.titre.lastIndexOf(" : ") + 3))
+                    && !!jourDernier && jourDernier >= moisIso + "-01";
+            if(!(jourLiv ? duMois(jourLiv) : joueur ? sien && joueur.moisIso === moisIso : ancien)) continue;
+            const lu = await this._lireGarde(sujet, contexte);
+            if(!lu || !lu.messages || !lu.messages.length) return null;
+            if(jourLiv) directs.push(lu);
+            else ForumConvois._historiqueSujet(lu, {quand : maintenant, jourDernier, dansPeriode : duMois, maintenant}, convois, []);
+        }
+        return [...convois.filter((c) => duMois(c.jour)), ...ForumConvois.livraisons(directs).filter((l) => l.pseudo.toLowerCase() === cle)
+            .map((l) => ({jour : moisIso, type : "direct", donneur : l.donneur, destinataire : l.pseudo, bois : l.bois, arrivee : l.arrivee}))];
+    }
+    /**
+    * Bilan des mois passés du joueur, dans ses sujets lus par demandes() : à partir du 2 du mois suivant, une fois ses
+    * demandes closes et tous ses convois arrivés. Un essai toutes les 6 heures au plus.
+    */
+    async cloreMois(maintenant = Date.now())
+    {
+        const aujourdhui = Chaine.jour(maintenant), moisCourant = aujourdhui.slice(0, 7), moisPrecedent = ForumConvois.jourAvant(moisCourant + "-01", 1).slice(0, 7), miens = this._sujetsMiens || [];
+        for(const entree of miens){
+            const {pseudo, mois, moisIso, termine} = ForumConvois.sujetJoueur(entree.sujet.titre), id = entree.sujet.id;
+            if(entree.bilan || termine || moisIso >= moisCourant || (moisIso === moisPrecedent && aujourdhui.slice(8) < "02")) continue;
+            if(entree.demandes.some((d) => !d.close || d.bilanReel(maintenant).route.m > 0)) continue;
+            await Donnees.avecVerrou([ForumConvois.CLE_BILANS], async () => {
+                const essais = Donnees.lireStockage(ForumConvois.CLE_BILANS, {});
+                if(maintenant - ((essais.essais || {})[id] || 0) < 6 * 3600 * 1000) return;
+                Donnees.ecrireStockage(ForumConvois.CLE_BILANS, {...essais, essais : {[id] : maintenant}});
+                const section = await this.section(), liste = (section && await this._liste(section)) || [];
+                // deux sujets du même mois (créés par deux appareils) : le bilan n'est écrit que dans le premier
+                if(liste.some((s) => { const j = ForumConvois.sujetJoueur(s.titre); return j && j.moisIso === moisIso && s.auteur === entree.sujet.auteur && Number(s.id) < Number(id); })){
+                    entree.fini = true;
+                    return;
+                }
+                const convois = await this._convoisDuMois(pseudo, moisIso, liste, maintenant);
+                if(!convois || convois.some((c) => c.arrivee > maintenant)) return;
+                // relu juste avant d'écrire : un autre appareil a pu poster le bilan
+                entree.bilan = ForumConvois.bilanDuSujet(await this._lire(id));
+                if(entree.bilan) return;
+                const message = DemandeConvoi.messageBilan(mois, convois);
+                await this.ajouter({sujet : id}, message);
+                entree.bilan = DemandeConvoi.lireBilan(message);
+            });
+        }
+    }
+    /**
+    * Convois reçus par un joueur depuis son premier sujet mensuel, mois par mois. Un mois terminé vient de son bilan : une
+    * seule lecture, gardée pour de bon (CLE_BILANS). Un mois sans bilan est recalculé ; ses livraisons directes ne sont
+    * connues que sur les JOURS_HISTORIQUE derniers jours (partiel).
+    *
+    * @return {Promise<Array|null>} [{mois (AAAA-MM), total, nb, par : [{de, bois, nb}], route (bois pas encore arrivé, hors
+    *   total), bilan (Boolean), partiel}] du plus récent au plus ancien, null si la section n'existe pas
+    */
+    async historiqueJoueur(pseudo, maintenant = Date.now())
+    {
+        const recent = await this.historiqueChaine(ForumConvois.JOURS_HISTORIQUE, maintenant), id = recent && await this.section(), liste = id && await this._liste(id);
+        if(!liste) return null;
+        const cle = String(pseudo).toLowerCase(), garde = Donnees.lireStockage(ForumConvois.CLE_BILANS, {}), bilans = garde.bilans || {}, mois = new Map(),
+            convois = recent.convois.filter((c) => String(c.destinataire).toLowerCase() === cle && c.jour >= recent.debut), connus = new Set(),
+            signe = (c) => [c.jour, c.type, String(c.donneur).toLowerCase(), c.bois, c.arrivee].join("|"),
+            contexte = {cache : Donnees.lireStockage(ForumConvois.CLE_CACHE, {}), garde : {}, liste, maintenant};
+        for(const c of convois) connus.add(signe(c));
+        for(const sujet of liste){
+            const joueur = ForumConvois.sujetJoueur(sujet.titre);
+            if(!joueur || String(sujet.auteur).toLowerCase() !== cle) continue;
+            let bilan = bilans[sujet.id];
+            // mois ni terminé ni commencé avant la période récente : déjà entièrement dans l'historique récent
+            if(!bilan && (joueur.termine || joueur.moisIso + "-01" < recent.debut)){
+                const lu = await this._lireGarde(sujet, contexte);
+                bilan = ForumConvois.bilanDuSujet(lu);
+                if(bilan){
+                    const actuel = Donnees.lireStockage(ForumConvois.CLE_BILANS, {});
+                    Donnees.ecrireStockage(ForumConvois.CLE_BILANS, {...actuel, bilans : {...(actuel.bilans || {}), [sujet.id] : bilan}});
+                }else if(lu){
+                    const anciens = [];
+                    ForumConvois._historiqueSujet(lu, {quand : maintenant, jourDernier : null, dansPeriode : (j) => !!j, maintenant}, anciens, []);
+                    convois.push(...anciens.filter((c) => !connus.has(signe(c))));
+                }
+            }
+            if(bilan) mois.set(joueur.moisIso, {mois : joueur.moisIso, ...bilan, route : 0, bilan : true, partiel : false});
+        }
+        const sansBilan = new Map();
+        for(const c of convois){
+            const m = c.jour.slice(0, 7);
+            if(!mois.has(m)) sansBilan.set(m, [...(sansBilan.get(m) || []), c]);
+        }
+        const enRoute = (c) => c.arrivee > maintenant;
+        for(const [m, duMois] of sansBilan) mois.set(m, {mois : m, ...DemandeConvoi.totaux(duMois.filter((c) => !enRoute(c))), route : duMois.filter(enRoute).reduce((t, c) => t + c.bois, 0), bilan : false, partiel : m + "-01" < recent.debut});
+        return [...mois.values()].sort((a, b) => b.mois.localeCompare(a.mois));
     }
     /**
     * Ajoute à l'historique les demandes de part d'un sujet et leurs convois.
@@ -732,8 +854,8 @@ class ForumConvois
     */
     async actualiserTitres(maintenant = Date.now())
     {
-        for(const {sujet, lu, demandes} of this._sujetsMiens || []){
-            const {pseudo, mois} = ForumConvois.sujetJoueur(sujet.titre), titre = ForumConvois.titreJoueur(pseudo, ForumConvois.etatJoueur(demandes, maintenant), mois),
+        for(const {sujet, lu, demandes, bilan, fini} of this._sujetsMiens || []){
+            const {pseudo, mois} = ForumConvois.sujetJoueur(sujet.titre), titre = ForumConvois.titreJoueur(pseudo, fini ? "terminé" : ForumConvois.etatJoueur(demandes, maintenant, bilan), mois),
                 essais = Donnees.lireStockage(ForumConvois.CLE_TITRES, {}), essai = essais[sujet.id];
             if(titre === sujet.titre || (essai && essai.titre === titre && maintenant - essai.date < ForumConvois.DUREE_CACHE)) continue;
             Donnees.ecrireStockage(ForumConvois.CLE_TITRES, {[sujet.id] : {titre, date : maintenant}});
@@ -795,8 +917,10 @@ try{
         localStorage.removeItem("allianzzz_chaineHistorique");
     }
 }catch(e){}
-// plus longue période de l'historique de la chaîne (jours)
-ForumConvois.JOURS_HISTORIQUE = 30;
+// bilans des mois terminés, gardés pour de bon (bilans : id du sujet → bilan), et derniers essais de clôture (essais)
+ForumConvois.CLE_BILANS = "allianzzz_convoisBilans";
+// durée de conservation des sujets lus (jours) : la plus longue période affichée est de 30 jours, un mois entier de 31
+ForumConvois.JOURS_HISTORIQUE = 31;
 ForumConvois.CLE_CREATION = "allianzzz_convoisCreationTentee";
 // (la pause entre requêtes est assurée par RequeteJeu)
 // début du titre du sujet des livraisons directes d'un jour

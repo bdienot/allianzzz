@@ -115,6 +115,47 @@ class DemandeConvoi
             + "Envoyez avec Allianzzz (page Commerce) pour que le convoi soit compté. Merci de ne pas modifier ces messages.";
     }
     /**
+    * Dernier message du sujet mensuel d'un joueur : bois reçu pendant le mois, par expéditeur (type b : m total, n convois ;
+    * j expéditeurs, q bois et c convois de chacun, séparés par des points). Rien n'est compté après lui.
+    *
+    * @param {String} mois MM/AAAA
+    * @param {Array} convois {donneur, bois}
+    */
+    static messageBilan(mois, convois)
+    {
+        const {total, nb, par} = DemandeConvoi.totaux(convois);
+        return `Bilan de ${mois} : ${nb ? `${DemandeConvoi.quantites(0, total)} reçus en ${nb} ${nb > 1 ? "convois" : "convoi"}` : "aucun convoi reçu"} (demandes de part et livraisons directes). Le suivi de ce mois est terminé.\n`
+            + par.map((p) => `- ${DemandeConvoi.nettoyer(p.de)} : ${DemandeConvoi.quantites(0, p.bois)} (${p.nb})\n`).join("")
+            + DemandeConvoi.ligne("b", {m : total, n : nb, j : par.map((p) => DemandeConvoi.encoderPseudo(p.de)).join("."), q : par.map((p) => p.bois).join("."), c : par.map((p) => p.nb).join(".")});
+    }
+    /**
+    * Bilan écrit dans un message, null si ce n'en est pas un.
+    *
+    * @return {Object|null} {total, nb, par : [{de, bois, nb}]}
+    */
+    static lireBilan(texte)
+    {
+        const ligne = DemandeConvoi.lireLigne(texte);
+        if(!ligne || ligne.type !== "b") return null;
+        const entier = (v) => Math.max(0, parseInt(v) || 0), liste = (v) => v ? String(v).split(".") : [], {m, n, j, q, c} = ligne.champs;
+        return {total : entier(m), nb : entier(n), par : liste(j).map((hexa, i) => ({de : DemandeConvoi.decoderPseudo(hexa), bois : entier(liste(q)[i]), nb : entier(liste(c)[i])})).filter((p) => p.de)};
+    }
+    /**
+    * Bois et nombre de convois, en tout et par expéditeur (du plus gros au plus petit).
+    */
+    static totaux(convois)
+    {
+        const par = new Map();
+        for(const c of convois){
+            const cle = String(c.donneur).toLowerCase(), p = par.get(cle) || {de : c.donneur, bois : 0, nb : 0};
+            p.bois += c.bois;
+            p.nb += c.nb || 1;
+            par.set(cle, p);
+        }
+        const liste = [...par.values()].sort((a, b) => b.bois - a.bois);
+        return {total : liste.reduce((t, p) => t + p.bois, 0), nb : liste.reduce((t, p) => t + p.nb, 0), par : liste};
+    }
+    /**
     * Message du demandeur qui clôt sa demande, avec ce qu'il a reçu.
     */
     static messageCloture(nourriture, materiaux, auto = false)

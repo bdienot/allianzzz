@@ -56,6 +56,10 @@ les convois envoyés pour eux. Tout est rangé sur le forum de l'alliance, dans 
 un sujet par mois, « Convois de Pseudo (12/2026) : ouverte, reste 3M, en route 12,1M », et chaque événement (demande, convoi envoyé, reçu ou annulé, clôture) y est un message ajouté
 à la suite, lisible par tous. Les messages ne sont jamais modifiés ; seul le titre l'est, par l'extension du joueur. Les sujets des
 versions précédentes (un par demande, « [Ouverte] » ou « [Close] ») restent lus et complétés, sans conversion.
+- **Bilan de fin de mois** : à partir du 2, une fois les demandes closes et les convois arrivés, l'extension du joueur ajoute à son
+  sujet du mois passé le bois reçu en tout et par expéditeur (livraisons directes comprises) ; le titre devient « terminé, reçu 212M ».
+  Ce qui est écrit après le bilan ne compte plus. Ne supprimez pas ces sujets : ils servent d'archive.
+- **Historique par joueur** (Synthèse, onglet Chaîne) : bois reçu mois par mois et par expéditeur, lu à la demande d'après les bilans.
 - **Création de la section** : automatique, par l'extension du premier administrateur du forum qui ouvre le forum.
 - **Page Commerce et boîte Convois** (bandeau) : votre part du jour et la chaîne de l'alliance, toujours affichée. Pour chaque membre : sa part,
   sa demande de part (reste), ses convois en route (bois, heure d'arrivée, expéditeur) et un bouton : « Livrer » sert sa demande ou lui envoie sa part

@@ -822,6 +822,36 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
         verifier("30 jours : un sujet de 22 jours reste en cache, un de 37 jours non", !!garde.v1 && !garde.v3, Object.keys(garde).join());
         if(avant === null) w.localStorage.removeItem(FC.CLE_CACHE); else w.localStorage.setItem(FC.CLE_CACHE, avant);
     }
+    // onglet Chaîne de la Synthèse : bloc « Historique par joueur »
+    {
+        for(const f of ["js/page/Fourmiliere.js"]){
+            const src = fs.readFileSync(path.join(repo, f), "utf8");
+            vm.runInContext(src + "\n;" + [...src.matchAll(/^class (\w+)/gm)].map((m) => "globalThis." + m[1] + " = " + m[1] + ";").join(""), ctx, {filename : f});
+        }
+        const P = w.ForumConvois.prototype, avant = [P.historiqueChaine, P.historiqueJoueur], demandes = [];
+        P.historiqueChaine = async () => ({debut : "2026-12-01", demandes : [], convois : [{jour : "2026-12-20", type : "demande", donneur : "Walk", destinataire : "Exmembre", bois : 5, arrivee : 1}]});
+        P.historiqueJoueur = async (p) => { demandes.push(p); return [{mois : "2026-12", total : 42, nb : 1, par : [{de : "Walk", bois : 42, nb : 1}], bilan : true, partiel : false}]; };
+        w.$("body").append("<div id='o_fm_contenuChaine'></div>");
+        const page = Object.create(w.PageFourmiliere.prototype), attendre = () => new Promise((r) => setTimeout(r, 20));
+        page.afficherChaine(7); await attendre();
+        const choix = w.$("#o_ch_pseudo option").toArray().map((o) => o.value);
+        verifier("historique par joueur : liste des joueurs, rien de lu avant le clic", w.$("#o_ch_joueur").length === 1 && choix.includes("Exmembre") && !demandes.length, choix.join());
+        w.$("#o_ch_pseudo").val("Exmembre"); w.$("#o_ch_joueurAfficher").click(); await attendre();
+        page.afficherChaine(14); await attendre();
+        verifier("historique affiché, et gardé quand la période change", demandes.join() === "Exmembre" && w.$("#o_ch_joueur").length === 1 && /42 bois reçus en 1 convoi/.test(w.$("#o_ch_joueurResultat").text()) && w.$("#o_ch_pseudo").val() === "Exmembre", w.$("#o_ch_joueur").text().slice(0, 300));
+        w.$("#o_ch_joueurAfficher").click(); await attendre();
+        verifier("bouton toujours actif après le rafraîchissement", demandes.length === 2 && !w.$("#o_ch_joueurAfficher").prop("disabled"));
+        [P.historiqueChaine, P.historiqueJoueur] = avant;
+        w.$("#o_fm_contenuChaine").remove();
+    }
+    // VueChaine.historiqueJoueur : par mois et par expéditeur
+    {
+        const div = w.$("<div>").html(VueChaine.historiqueJoueur([{mois : "2027-01", total : 100, nb : 1, par : [{de : "<b>Walk", bois : 100, nb : 1}], route : 77, bilan : false, partiel : false},
+            {mois : "2026-12", total : 300, nb : 2, par : [{de : "Mocte", bois : 200, nb : 1}, {de : "<b>Walk", bois : 100, nb : 1}], bilan : true, partiel : false}], "Zorgzebu"));
+        verifier("historiqueJoueur : total, mois, expéditeurs cumulés, pseudos neutralisés", /400 bois reçus en 3 convois/.test(div.text()) && div.find("table").first().find("tbody tr").length === 2 && /terminé/.test(div.text()) && /en cours, 77 en route/.test(div.text())
+            && div.find("table").eq(1).find("tbody tr").length === 2 && div.find("details").length === 2 && !div.find("td b").length, div.html().slice(0, 600));
+        verifier("historiqueJoueur : rien trouvé", /Aucun convoi/.test(VueChaine.historiqueJoueur([], "Bob")));
+    }
     // VueChaine.historiqueDetaille : un tableau par jour
     {
         const m = Date.parse("2026-12-27T12:00:00+01:00"), h = 3600000,

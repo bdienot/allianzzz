@@ -145,6 +145,7 @@ class PageFourmiliere
         const moi = typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "", maintenant = Date.now(),
             periode = (n) => `<button type="button" class="o_button o_ar_filtre o_ch_periode${jours === n ? " o_ar_filtreActif" : ""}" aria-pressed="${jours === n}" data-jours="${n}">${n} jours</button>`,
             remplir = (suivi) => {
+                if(this._joueurChaine) this._joueurChaine.detach();
                 conteneur.html(`
                     <div class="o_fm_bloc o_ar_bloc"><h3>🚚 En cours</h3>${VueChaine.enCours(suivi, moi, maintenant)}</div>
                     <div class="o_fm_bloc o_ar_bloc"><h3>📋 Demandes de part ouvertes</h3>${VueChaine.demandesOuvertes(suivi, moi)}</div>
@@ -156,7 +157,10 @@ class PageFourmiliere
                         · <button type="button" id="o_ch_actualiser" class="o_button">Actualiser</button></p></div>`);
                 $("#o_ch_actualiser").click(() => this.afficherChaine());
                 conteneur.find(".o_ch_periode").click((e) => this.afficherChaine(Number($(e.currentTarget).data("jours"))));
+                conteneur.append(this._joueurChaine = this._joueurChaine || this._blocJoueur(suivi, moi));
             };
+        // historique par joueur déjà affiché : retiré le temps de la mise à jour, puis remis tel quel
+        if(this._joueurChaine) this._joueurChaine.detach();
         // affichage immédiat des données en cache
         const cache = typeof Donnees !== "undefined" ? Donnees.lireStockage(ForumConvois.CLE_CACHE, {}) : {};
         if(Object.keys(cache).length) try{
@@ -178,6 +182,40 @@ class PageFourmiliere
             conteneur.html("<p class='o_ar_vide'>Le forum n'a pas pu être lu (erreur réseau ou session expirée). Rechargez la page pour réessayer.</p>");
         });
         return this;
+    }
+    /**
+    * Bloc « Historique par joueur » de l'onglet Chaîne : rien n'est lu avant le clic sur « Afficher ».
+    */
+    _blocJoueur(suivi, moi)
+    {
+        const membres = typeof Alliance !== "undefined" && Alliance.membresActuels ? Object.keys(Alliance.membresActuels() || {}) : [], pseudos = new Map();
+        for(const p of [moi, ...membres, ...suivi.convois.map((c) => c.destinataire)]) if(p && !pseudos.has(p.toLowerCase())) pseudos.set(p.toLowerCase(), p);
+        const bloc = $(`<div id="o_ch_joueur" class="o_fm_bloc o_ar_bloc"><h3>👤 Historique par joueur</h3>
+            <p class="o_ar_filtres"><select id="o_ch_pseudo" aria-label="Joueur">${[...pseudos.values()].sort((a, b) => a.localeCompare(b)).map((p) =>
+                `<option value="${Texte.echapper(p)}"${VueChaine.estMoi(p, moi) ? " selected" : ""}>${Texte.echapper(p)}</option>`).join("")}</select>
+                <button type="button" id="o_ch_joueurAfficher" class="o_button">Afficher</button></p>
+            <div id="o_ch_joueurResultat"></div>
+            <p class="o_ar_note">Tous les convois de la chaîne reçus par un joueur, d'après ses sujets mensuels du forum. Un mois terminé n'est lu qu'une fois.
+            « Partiel » : mois sans bilan, dont les livraisons directes de plus de ${ForumConvois.JOURS_HISTORIQUE} jours ne sont pas comptées.</p></div>`);
+        bloc.find("#o_ch_joueurAfficher").click(async (e) => {
+            const bouton = $(e.currentTarget).prop("disabled", true), pseudo = bloc.find("#o_ch_pseudo").val(), resultat = bloc.find("#o_ch_joueurResultat"),
+                // demandé par un clic : passe avant les lectures de la synthèse
+                forum = new ForumConvois(null, {priorite : true}), progression = forum.progression = new Progression();
+            resultat.html("<p class='o_ar_vide'>Lecture de l'historique sur le forum…</p>");
+            Progression.afficher(progression, resultat);
+            let html;
+            try{
+                const mois = await forum.historiqueJoueur(pseudo);
+                html = mois ? VueChaine.historiqueJoueur(mois, pseudo) : "<p class='o_ar_vide'>La section des convois n'existe pas encore sur le forum.</p>";
+            }catch(erreur){
+                console.warn("Allianzzz : historique du joueur non affiché", erreur);
+                html = "<p class='o_ar_vide'>Le forum n'a pas pu être lu (erreur réseau ou session expirée). Réessayez.</p>";
+            }
+            progression.terminer();
+            resultat.html(html);
+            bouton.prop("disabled", false);
+        });
+        return bloc;
     }
     /**
     * Affiche l'onglet Armée : état complet (garnison par lieu, chasses, attaques), sorties en cours,

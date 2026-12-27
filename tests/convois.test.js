@@ -332,6 +332,60 @@ const decoder = (o) => {
     verifier("même demande ouverte dans un ancien sujet : refusée (doublon)", refusAncien && refusAncien.code === "doublon");
     await nouveau().ajouter({sujet : "602"}, D.messageCloture(0, 0));
     verifier("ancien sujet : message sans renvoi, comme avant", /ALZ1;f$/.test(sujets[1].messages[1].texte) && !(await nouveau().demandes()).some((d) => d.sujet === "602"));
+    // ---- bilan de fin de mois ----
+    const C = w.Chaine, iso = F.jourAvant(C.jour().slice(0, 7) + "-01", 1).slice(0, 7), [an, mm] = iso.split("-"), nomMois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."][Number(mm) - 1],
+        le = (j, h = "10h00") => j + " " + nomMois + " à " + h, instant = (j) => C.instantParis(iso + "-" + j, "12", "00"), avantBilan = sujets.length;
+    dateMsg = le("10");
+    simule.creerSujet(F.titreJoueur(moiAvant, "ouverte", mm + "/" + an), D.messageSujet(moiAvant, mm + "/" + an), "970");
+    const passe = sujets[avantBilan], idPasse = passe.id;
+    simule.envoyerMessage(idPasse, D.messageDemande({nourriture : 0, materiaux : 5000000, part : true, id : "p1"}));
+    const demandeP = {sujet : idPasse + "#" + passe.messages[1].id};
+    w.monProfil.pseudo = "brindille";
+    simule.envoyerMessage(idPasse, D.messageConvoi({id : "c9", nourriture : 0, materiaux : 4000000, arrivee : instant("11")}));
+    w.monProfil.pseudo = "pucerone"; dateMsg = le("12");
+    simule.creerSujet("Chaîne : livraisons directes du 12/" + mm + "/" + an, D.messageLivraison({id : "l1", materiaux : 1500000, arrivee : instant("12")}, moiAvant), "970");
+    simule.envoyerMessage(String(numSujet), D.messageLivraison({id : "l2", materiaux : 777, arrivee : instant("12")}, "brindille"));
+    w.monProfil.pseudo = moiAvant;
+    const cloturer = async (quand = Date.now()) => { const g = nouveau(); await g.demandes(); ecritures = []; await g.cloreMois(quand); await g.actualiserTitres(); return g; };
+    const le2 = C.instantParis(F.jourAvant(C.jour().slice(0, 7) + "-03", 1), "12", "00");
+    await cloturer(le2);
+    verifier("mois passé, demande encore ouverte : pas de bilan", !ecritures.some((e) => e.startsWith("msg")) && !/terminé/.test(passe.titre), ecritures.join());
+    simule.envoyerMessage(idPasse, D.messageCloture(0, 4000000) + ";s=" + passe.messages[1].id);
+    await cloturer(C.instantParis(C.jour().slice(0, 7) + "-01", "12", "00"));
+    verifier("le 1er du mois suivant : pas encore de bilan", !F.bilanDuSujet({messages : passe.messages}));
+    await cloturer(le2);
+    const bilan = F.bilanDuSujet({messages : passe.messages});
+    verifier("bilan : demandes de part et livraisons directes, par expéditeur ; titre « terminé »", bilan && bilan.total === 5500000 && bilan.nb === 2 && bilan.par.map((p) => p.de + p.bois).join() === "brindille4000000,pucerone1500000"
+        && /: terminé, reçu 5,5M$/.test(passe.titre) && /Bilan de/.test(passe.messages[passe.messages.length - 1].texte), JSON.stringify(bilan) + passe.titre + passe.messages[passe.messages.length - 1].texte);
+    const nbMessages = passe.messages.length;
+    w.localStorage.removeItem(F.CLE_BILANS);
+    await cloturer(le2 + 86400000);
+    verifier("mois terminé : ni second bilan ni nouveau titre", passe.messages.length === nbMessages && !ecritures.length, ecritures.join());
+    // écrit après le bilan, ou faux bilan d'un autre
+    w.monProfil.pseudo = "brindille";
+    simule.envoyerMessage(idPasse, D.messageConvoi({id : "c10", nourriture : 0, materiaux : 9000000, arrivee : instant("13")}) + ";s=" + passe.messages[1].id);
+    simule.envoyerMessage(idPasse, D.messageBilan(mm + "/" + an, [{donneur : "x", bois : 1}]));
+    w.monProfil.pseudo = moiAvant;
+    const apresBilan = F.demandesDuSujet({id : idPasse, titre : passe.titre, messages : passe.messages}).map((x) => D.depuisSujet(x));
+    verifier("message ajouté après le bilan, ou bilan d'un autre joueur : sans effet", apresBilan.length === 1 && apresBilan[0].convois.length === 1 && F.bilanDuSujet({messages : passe.messages}).total === 5500000);
+    // historique par joueur
+    const hj = await nouveau().historiqueJoueur(moiAvant), moisP = hj.find((m) => m.mois === iso), moisC = hj.find((m) => m.mois === C.jour().slice(0, 7));
+    verifier("historique du joueur : mois terminé d'après son bilan, mois en cours recalculé", moisP && moisP.bilan && moisP.total === 5500000 && moisC && !moisC.bilan && moisC.total === 0 && moisC.route === 2500000, JSON.stringify(hj));
+    const hPlusTard = (await nouveau().historiqueJoueur(moiAvant, Date.now() + 3 * 3600000)).filter((m) => !m.bilan);
+    verifier("historique du joueur : convois comptés comme reçus une fois arrivés", hPlusTard.reduce((t, m) => t + m.total, 0) === 2500000 && hPlusTard.every((m) => !m.route), JSON.stringify(hPlusTard));
+    lus = []; w.localStorage.removeItem(F.CLE_CACHE); F.JOURS_HISTORIQUE = 1;
+    const hj2 = await nouveau().historiqueJoueur(moiAvant);
+    F.JOURS_HISTORIQUE = 31;
+    verifier("bilan gardé : le sujet du mois terminé n'est plus lu", !lus.includes(idPasse) && hj2.find((m) => m.mois === iso).total === 5500000, lus.join());
+    // sans bilan : signalé partiel, sans compter deux fois
+    const hb = await nouveau().historiqueJoueur("brindille");
+    verifier("joueur sans sujet : seulement les livraisons directes récentes", Array.isArray(hb) && hb.every((m) => !m.bilan), JSON.stringify(hb));
+    // deux sujets du même mois : un seul bilan
+    simule.creerSujet(F.titreJoueur(moiAvant, "aucune demande", mm + "/" + an), D.messageSujet(moiAvant, mm + "/" + an), "970");
+    w.localStorage.removeItem(F.CLE_BILANS);
+    await cloturer(le2);
+    verifier("second sujet du même mois : terminé sans second bilan", /: terminé$/.test(sujets[sujets.length - 1].titre) && !ecritures.some((e) => e.startsWith("msg")), ecritures.join());
+    sujets.length = avantBilan; dateMsg = "aujourd'hui à 10h00";
     // erreurs d'envoi
     perdre = true;
     verifier("demande non enregistrée par le forum : erreur, même si une identique figure plus haut", /n'a pas été enregistré/.test(await echoue(nouveau().creerDemande(part(3000000), {doublon : true})) || ""));

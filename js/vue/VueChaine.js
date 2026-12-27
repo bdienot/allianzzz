@@ -86,6 +86,25 @@ class VueChaine
         return resume + detail;
     }
     /**
+    * Convois reçus par un joueur, mois par mois et par expéditeur.
+    *
+    * @param {Array} mois ForumConvois.historiqueJoueur
+    */
+    static historiqueJoueur(mois, pseudo)
+    {
+        if(!mois.length) return `<p class="o_ar_vide">Aucun convoi de la chaîne trouvé sur le forum pour ${Texte.echapper(pseudo)}.</p>`;
+        const nb = VueChaine.nb, {total, nb : convois, par} = DemandeConvoi.totaux(mois.flatMap((m) => m.par.map((p) => ({donneur : p.de, bois : p.bois, nb : p.nb})))),
+            nom = (m) => { const t = moment(m + "-01", "YYYY-MM-DD").format("MMMM YYYY"); return t.charAt(0).toUpperCase() + t.slice(1); },
+            table = (entetes, lignes) => `<table class="o_maxWidth o_livraisonsDirectes" cellspacing=0><thead><tr class="ligne_paire">${entetes}</tr></thead><tbody>${lignes.map((l, i) => `<tr class="${i % 2 ? "ligne_paire" : ""}">${l}</tr>`).join("")}</tbody></table>`,
+            expediteurs = (liste, somme) => table(`<th>Expéditeur</th><th class="o_right">Convois</th><th class="o_right">Bois</th><th class="o_right">Part</th>`,
+                liste.map((p) => `<td>${Texte.echapper(p.de)}</td><td class="o_right">${nb(p.nb)}</td><td class="o_right">${nb(p.bois)}</td><td class="o_right">${somme ? Math.round(p.bois / somme * 100) : 0} %</td>`));
+        return `<p><b>${Texte.echapper(pseudo)}</b> : ${nb(total)} bois reçus en ${nb(convois)} ${convois > 1 ? "convois" : "convoi"}</p>
+            ${table(`<th>Mois</th><th class="o_right">Convois</th><th class="o_right">Bois reçu</th><th>Suivi</th>`, mois.map((m) => `<td>${nom(m.mois)}</td><td class="o_right">${nb(m.nb)}</td><td class="o_right">${nb(m.total)}</td>
+                <td>${m.bilan ? "terminé" : m.partiel ? "partiel" : "en cours"}${m.route ? `, ${nb(m.route)} en route` : ""}</td>`))}
+            ${par.length ? `<p class="o_marginT15"><b>Par expéditeur</b></p>${expediteurs(par, total)}` : ""}
+            ${mois.length > 1 ? mois.filter((m) => m.par.length).map((m) => `<details class="o_marginT15"><summary>${nom(m.mois)}</summary>${expediteurs(m.par, m.total)}</details>`).join("") : ""}`;
+    }
+    /**
     * Historique de la page Commerce : un tableau par jour, du plus récent au plus ancien, qui réunit par destinataire sa
     * demande de part et les convois livrés pour elle ou directement. Les convois en route sont dans celui d'aujourd'hui.
     *

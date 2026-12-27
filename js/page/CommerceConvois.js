@@ -233,8 +233,8 @@ class CommerceConvois
         // l'historique, lu ensuite, a son propre texte d'attente
         this._forum.progression = null;
         this.afficher();
-        // après l'affichage : un titre en retard n'empêche rien
-        if(this._lu && this._forum.actualiserTitres) this._forum.actualiserTitres().catch((erreur) => console.warn("Allianzzz : titre du sujet non mis à jour", erreur));
+        // après l'affichage : un bilan ou un titre en retard n'empêche rien. Bilan des mois passés sur la page Commerce seulement
+        if(this._lu && this._forum.actualiserTitres) (this._horsCommerce ? Promise.resolve() : this._forum.cloreMois()).then(() => this._forum.actualiserTitres()).catch((erreur) => console.warn("Allianzzz : titre du sujet non mis à jour", erreur));
         return this;
     }
     afficher()
