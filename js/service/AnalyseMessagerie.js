@@ -12,8 +12,12 @@
  */
 class AnalyseMessagerie
 {
-    constructor()
+    /**
+     * @param {Progression} progression - Avancement des lectures (facultatif)
+     */
+    constructor(progression = null)
     {
+        this._progression = progression;
         /**
          * Entrées extraites (clé : id du sous-message)
          */
@@ -52,7 +56,9 @@ class AnalyseMessagerie
                 $liste = Dom.parseHtml(listeCourante.prop("outerHTML"));
                 $liste.find("[id^='o_'], [class^='o_'], [class*=' o_'], .info_supp").remove();
             } else {
+                this._progression?.prevoir(1, "Liste des messages");
                 $liste = Dom.parseHtml(await AnalyseMessagerie._requete({url: `${location.origin}/messagerie.php`, type: 'GET', dataType: 'html'}));
+                this._progression?.avancer();
             }
             await this._analyserListe($liste);
         } catch (erreur) {
@@ -121,7 +127,8 @@ class AnalyseMessagerie
             aTraiter.push({ msgId: 'id_' + idConversation, idConversation: idConversation, cible: AnalyseMessagerie.cibleRebellion($(ligne).find("a").text()) });
         });
 
-        const resultats = await Dom.executerParLots(aTraiter.map((t) => () => this.recupererDetailMessage(t.msgId, t.cible)), 3);
+        this._progression?.prevoir(aTraiter.length, "Rapports de combat et de chasse");
+        const resultats = await Dom.executerParLots(aTraiter.map((t) => () => this.recupererDetailMessage(t.msgId, t.cible).finally(() => this._progression?.avancer())), 3);
         // une conversation dont la lecture a échoué sera retentée à la prochaine analyse
         aTraiter.forEach((t, i) => { if (resultats[i] === false) delete vues[t.idConversation]; });
         // retenues par enregistrerConversations, une fois les entrées enregistrées

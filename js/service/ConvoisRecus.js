@@ -35,19 +35,24 @@ class ConvoisRecus
     * À appeler sous le verrou ConvoisRecus.CLE, sans le reprendre ici : un verrou repris par son détenteur l'attend sans fin.
     *
     * @param {Number} depuis ms : les convois arrivés avant sont ignorés
+    * @param {Progression} progression avancement des lectures
     * @return {Promise<Object>} {recus : [{id, date, de, nourriture, materiaux}] triés par date, incomplet (une conversation illisible)}
     */
-    static async lire(depuis = 0, maintenant = Date.now())
+    static async lire(depuis = 0, maintenant = Date.now(), progression = null)
     {
         const garde = Donnees.lireStockage(ConvoisRecus.CLE, {}), conversations = garde.conversations || {}, recus = garde.recus || {};
         const resultat = (r, incomplet) => ({recus : Object.entries(r).map(([id, c]) => ({id, ...c})).filter((c) => c.date >= depuis).sort((a, b) => a.date - b.date), incomplet});
         // messagerie lue il y a moins de PAUSE_LISTE : les convois gardés suffisent (la vue est relue après chaque action)
         if(garde.lu && maintenant - garde.lu >= 0 && maintenant - garde.lu < ConvoisRecus.PAUSE_LISTE) return resultat(recus, false);
+        progression?.prevoir(1, "Messages de convois reçus");
         const liste = Dom.parseHtml(await RequeteJeu.fetch({url : `${location.origin}/messagerie.php`, type : "GET", dataType : "html"}));
+        progression?.avancer();
         let incomplet = false;
         const lignes = liste.find("tr[id^='conversation_']").toArray().filter((tr) => /Convoi reçu de/.test($(tr).text()));
+        const signer = (tr) => $(tr).text().replace(/\s+/g, " ").trim();
+        progression?.prevoir(lignes.filter((tr) => conversations[tr.id.replace(/\D/g, "")] !== signer(tr)).length, "Messages de convois reçus");
         for(const tr of lignes){
-            const id = tr.id.replace(/\D/g, ""), signature = $(tr).text().replace(/\s+/g, " ").trim();
+            const id = tr.id.replace(/\D/g, ""), signature = signer(tr);
             if(conversations[id] === signature) continue;
             let page;
             try{
@@ -55,6 +60,8 @@ class ConvoisRecus
             }catch(erreur){
                 incomplet = true;
                 continue;
+            }finally{
+                progression?.avancer();
             }
             const messages = page.find("tr[id^='message_']");
             if(!messages.length){

@@ -22,6 +22,8 @@ class ForumConvois
     constructor(client = null, {priorite = false} = {})
     {
         this._priorite = priorite;
+        // avancement des requêtes (Progression), posé par CommerceConvois le temps d'un chargement affiché
+        this.progression = null;
         this._client = client || (priorite ? new ForumAlliance({priorite : true}) : (window.forumGlobal || new ForumAlliance()));
     }
     /* ------------------------------------------------------------------ */
@@ -171,13 +173,13 @@ class ForumConvois
         let verifiee = false;
         try{ verifiee = sessionStorage.getItem(ForumConvois.CLE_VERIFIEE) === "1"; }catch(e){}
         if(retenu && !chercher && verifiee) return retenu;
-        const page = await RequeteJeu.fetch({url : location.origin + "/alliance.php?forum_menu", priorite : this._priorite});
+        const page = await this._suivre("Sections du forum", () => RequeteJeu.fetch({url : location.origin + "/alliance.php?forum_menu", priorite : this._priorite}));
         let sections = ForumConvois.lireSections(Dom.parseHtml(page));
         if(!sections.length){
             // liste des sections chargée par le forum après la page, comme le fait le jeu : callGetForum(), avec la
             // section citée dans la page s'il y en a une, sans argument sinon
             const autre = (String(page).match(/callGetForum\('?(\d+)/) || [])[1];
-            sections = ForumConvois.lireSections(ForumAlliance.contenuReponse(await this._client.consulterSection(autre)));
+            sections = ForumConvois.lireSections(ForumAlliance.contenuReponse(await this._suivre("Sections du forum", () => this._client.consulterSection(autre))));
         }
         // aucune section lue (forum injoignable, page inattendue) : rien n'est conclu, l'id retenu reste
         if(!sections.length) return chercher ? null : retenu;
@@ -186,6 +188,19 @@ class ForumConvois
         if(id) ForumConvois.memoriserSection(id);
         else localStorage.removeItem(ForumConvois.CLE_SECTION);
         return id;
+    }
+    /**
+    * Fait une requête et la compte dans l'avancement affiché, s'il y en a un.
+    */
+    async _suivre(libelle, requete)
+    {
+        const progression = this.progression;
+        progression?.prevoir(1, libelle);
+        try{
+            return await requete();
+        }finally{
+            progression?.avancer();
+        }
     }
     /* ------------------------------------------------------------------ */
     /* ---- Lecture des demandes ---------------------------------------- */
@@ -223,16 +238,21 @@ class ForumConvois
             titreDuJour = ForumConvois.titreLivraisons(maintenant),
             titreHier = ForumConvois.titreLivraisons(typeof Chaine !== "undefined" ? Chaine.instantParis(ForumConvois.jourAvant(aujourdhui, 1), 12, 0) : maintenant - 86400000),
             livraisons = [], livraisonsHier = [];
-        for(const sujet of liste.filter((s) => s.titre.startsWith(DemandeConvoi.OUVERTE) || closeAujourdhui(s) || s.titre === titreDuJour || s.titre === titreHier)){
-            const signature = sujet.reponses + "|" + sujet.dernier;
-            // une modification de message ne change pas la signature : un sujet gardé plus d'une heure, ou lu un autre jour
-            // (ses dates « aujourd'hui » sont devenues « hier »), est relu
-            const garde0 = cache[sujet.id], frais = ForumConvois.estFrais(garde0, sujet, maintenant);
-            let lu = frais ? garde0.sujet : null, quand = frais ? garde0.lu : maintenant;
-            if(lu && !(lu.messages && lu.messages[0] && typeof lu.messages[0].date === "string")) lu = null;
+        // une modification de message ne change pas la signature : un sujet gardé plus d'une heure, ou lu un autre jour
+        // (ses dates « aujourd'hui » sont devenues « hier »), est relu
+        const enCache = (s) => {
+            const g = cache[s.id];
+            return ForumConvois.estFrais(g, s, maintenant) && g.sujet && g.sujet.messages && g.sujet.messages[0] && typeof g.sujet.messages[0].date === "string" ? g : null;
+        };
+        const sujets = liste.filter((s) => s.titre.startsWith(DemandeConvoi.OUVERTE) || closeAujourdhui(s) || s.titre === titreDuJour || s.titre === titreHier),
+            progression = this.progression;
+        progression?.prevoir(sujets.filter((s) => !enCache(s)).length, "Sujets du forum");
+        for(const sujet of sujets){
+            const signature = sujet.reponses + "|" + sujet.dernier, connu = enCache(sujet), quand = connu ? connu.lu : maintenant;
+            let lu = connu ? connu.sujet : null;
             if(!lu){
-                quand = maintenant;
                 lu = ForumConvois.lireSujet(ForumAlliance.contenuReponse(await this._client.consulterSujet(sujet.id)), sujet.id);
+                progression?.avancer();
             }
             // un sujet lu sans aucun message (réponse inattendue) n'est pas gardé : il sera relu la prochaine fois
             if(lu && lu.messages && lu.messages.length) garde[sujet.id] = {signature, sujet : lu, lu : quand};
@@ -542,7 +562,7 @@ class ForumConvois
     {
         if(this._listeCache && this._listeCache.id === id && Date.now() - this._listeCache.quand < ForumConvois.DUREE_CACHE_LISTE)
             return this._listeCache.sujets;
-        const racine = ForumAlliance.contenuReponse(await this._client.consulterSection(id)),
+        const racine = ForumAlliance.contenuReponse(await this._suivre("Liste des demandes", () => this._client.consulterSection(id))),
             active = racine.find(`span.forum${id}`).first().text().replace(/\s+/g, " ").trim();
         if(ForumAlliance.accesRefuse(racine) || !ForumConvois.estSection(active)) return null;
         const sujets = ForumConvois.lireListe(racine);
@@ -599,10 +619,10 @@ class ForumConvois
     async ajouter(demande, message)
     {
         this._listeCache = null;
-        await this._client.envoyerMessage(demande.sujet, message);
+        await this._suivre("Mise à jour de la demande", () => this._client.envoyerMessage(demande.sujet, message));
         // ligne « ALZ1;… » du message (motif de DemandeConvoi.lireLigne), à défaut le message entier
         const ligne = (String(message).match(/ALZ1;[a-z](?:;[a-z]=[0-9A-Za-z.\-]*)*/) || [String(message).trim()])[0], moi = String(monProfil.pseudo).toLowerCase(),
-            lu = ForumConvois.lireSujet(ForumAlliance.contenuReponse(await this._client.consulterSujet(demande.sujet)), demande.sujet);
+            lu = ForumConvois.lireSujet(ForumAlliance.contenuReponse(await this._suivre("Mise à jour de la demande", () => this._client.consulterSujet(demande.sujet))), demande.sujet);
         // ligne retrouvée telle quelle (« ALZ1;x;i=12 » ne se confond pas avec un « ALZ1;x;i=123 » posté avant)
         const lignes = (t) => String(t).match(/ALZ1;[a-z](?:;[a-z]=[0-9A-Za-z.\-]*)*/g) || [String(t).trim()];
         if(!lu.messages.some((m) => m.auteur.toLowerCase() === moi && lignes(m.texte).includes(ligne)))
@@ -613,7 +633,7 @@ class ForumConvois
     */
     renommerClose(demande)
     {
-        return this._client.modifierSujet(DemandeConvoi.titre(demande.demandeur, demande.nourriture, demande.materiaux, true), demande.texte, demande.sujet);
+        return this._suivre("Clôture de la demande", () => this._client.modifierSujet(DemandeConvoi.titre(demande.demandeur, demande.nourriture, demande.materiaux, true), demande.texte, demande.sujet));
     }
 }
 ForumConvois.NOM_SECTION = "Convois Allianzzz";

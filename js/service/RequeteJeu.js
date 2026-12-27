@@ -12,29 +12,41 @@
 *
 * Les requêtes prioritaires (options.priorite = true) passent devant les autres dans la file.
 *
+* options.suivi (Progression) reçoit le nombre de requêtes qui passent avant la sienne.
+*
 * L'API publique (/api/exports/) n'est pas concernée : elle est sans authentification et ne compte pas.
 *
 * @class RequeteJeu
 */
 class RequeteJeu
 {
-    static async fetch(options)
+    static async fetch({suivi = null, ...options} = {})
     {
         return new Promise((resolve, reject) => {
-            const item = {options, resolve, reject};
+            const item = {options, resolve, reject, suivi};
             if(options && options.priorite){
                 const i = RequeteJeu._file.findIndex((r) => !(r.options && r.options.priorite));
                 if(i >= 0) RequeteJeu._file.splice(i, 0, item);
                 else RequeteJeu._file.push(item);
             }else RequeteJeu._file.push(item);
             if(!RequeteJeu._active) RequeteJeu._executer();
+            RequeteJeu._signaler();
         });
+    }
+    /**
+    * Indique à chaque requête suivie combien d'autres passent avant elle, celle en cours comprise.
+    */
+    static _signaler()
+    {
+        RequeteJeu._file.forEach((item, i) => { if(item.suivi) item.suivi.attente(i + 1); });
     }
     static async _executer()
     {
         RequeteJeu._active = true;
         while(RequeteJeu._file.length){
-            const {options, resolve, reject} = RequeteJeu._file.shift();
+            const {options, resolve, reject, suivi} = RequeteJeu._file.shift();
+            if(suivi) suivi.attente(0);
+            RequeteJeu._signaler();
             const depuis = Date.now() - RequeteJeu._derniere;
             if(depuis < RequeteJeu.DELAI_MINIMAL)
                 await new Promise((r) => setTimeout(r, RequeteJeu.DELAI_MINIMAL - depuis));

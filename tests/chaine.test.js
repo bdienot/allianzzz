@@ -22,7 +22,7 @@ w.HTMLElement.prototype.scrollIntoView = function(){};
 // fournis par le navigateur, absents du contexte de jsdom
 w.TextEncoder = TextEncoder;
 w.TextDecoder = TextDecoder;
-for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js",
+for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Progression.js", "js/commun/Jeu.js",
     "js/donnees/couts.js", "js/modele/DemandeConvoi.js", "js/service/ForumAlliance.js", "js/service/ForumConvois.js", "js/service/Chaine.js", "js/service/ConvoisRecus.js", "js/page/CommerceConvois.js", "js/vue/VueChaine.js"]){
     let src = fs.readFileSync(path.join(repo, f), "utf8");
     src += "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/gm)].map((m) => `globalThis.${m[1]} = ${m[1]};`).join("");
@@ -97,7 +97,7 @@ lycaon.convois = [{expediteur : "Dragonox", nourriture : 0, materiaux : 500, arr
 vue._demandes = [enRoute, lycaon];
 const html2 = vue.blocChaine(), boutons2 = w.$(html2).find(".o_livrerPart").map((i, b) => w.$(b).attr("data-pseudo")).get();
 verifier("demande en route ou livrée mais pas close : pas de « Demander ma part », invitation à la clore ; pas de « Livrer » direct pour ce membre",
-    !w.$(html2).find("#o_demanderPart").length && texte(html2).includes("closez-la une fois reçue") && !boutons2.includes("Lycaon") && boutons2.includes("Poupette"),
+    !w.$(html2).find("#o_demanderPart").length && texte(html2).includes("clôturez-la une fois reçue") && !boutons2.includes("Lycaon") && boutons2.includes("Poupette"),
     texte(html2).slice(0, 300) + " | " + boutons2.join());
 vue._demandes = [new D({sujet : "7", demandeur : "Zorgzebu", materiaux : 2000000, part : true}), new D({sujet : "8", demandeur : "Walk", materiaux : 5456456, part : true})];
 verifier("tableau : reste de la demande de Walk", /5\s456\s456/.test(ligneWalk.find("td").eq(2).text()), ligneWalk.text());

@@ -132,6 +132,8 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
 - **Respect du serveur** : toutes les requêtes vers les pages du jeu passent par une file d'attente unique
   (`RequeteJeu`) qui impose au moins 2 secondes entre deux appels consécutifs. L'API publique, consultée
   indépendamment, est appelée au plus une fois par heure conformément aux recommandations officielles.
+- **Avancement réel** : pendant un chargement, les fenêtres Convois, Armée et Historique TDC affichent le nombre de
+  requêtes terminées sur celles prévues (`Progression`), sans aucune requête de plus.
 
 ## Organisation du code ##
 

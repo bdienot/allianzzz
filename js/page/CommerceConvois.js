@@ -179,9 +179,20 @@ class CommerceConvois
         return this;
     }
     /**
-    * Lit les demandes sur le forum et les affiche.
+    * Lit les demandes sur le forum et les affiche, avec l'avancement des requêtes pendant la lecture.
     */
     async charger()
+    {
+        const progression = this._forum.progression = new Progression();
+        Progression.afficher(progression, "#o_convoisEtat");
+        try{
+            return await this._charger();
+        }finally{
+            progression.terminer();
+            if(this._forum.progression === progression) this._forum.progression = null;
+        }
+    }
+    async _charger()
     {
         // vrai une fois le forum lu en entier : « Livrer » demandé depuis la boîte n'est préparé qu'après une lecture réussie
         this._lu = false;
@@ -219,6 +230,8 @@ class CommerceConvois
         this._lu = !this._forum.incomplet;
         CommerceConvois.memoriserResume(this._demandes);
         $("#o_convoisEtat").empty();
+        // l'historique, lu ensuite, a son propre texte d'attente
+        this._forum.progression = null;
         this.afficher();
         return this;
     }
@@ -423,7 +436,7 @@ class CommerceConvois
                     ? `<p class="o_chaineDetail o_red">Le forum n'a été lu qu'en partie : rechargez la page avant de demander votre part.</p>`
                     : ouverte
                     ? `<p class="o_chaineDetail">${reste > 0 ? `Votre demande est ouverte : il reste ${nb(reste)} bois à recevoir.`
-                        : "Votre demande de bois est en route ou livrée : closez-la une fois reçue, pour pouvoir demander à nouveau."}</p>`
+                        : "Votre demande de bois est en route ou livrée : clôturez-la une fois reçue, pour pouvoir demander à nouveau."}</p>`
                     : Chaine.demandeeAujourdhui(maintenant)
                         ? `<p class="o_chaineDetail">Vous avez déjà demandé votre part aujourd'hui : prochaine demande demain.</p>`
                     : !aRecevoir
@@ -574,7 +587,7 @@ class CommerceConvois
         let poste = false;
         try{
             await Donnees.avecVerrou([ConvoisRecus.CLE], async () => {
-                const {recus} = await ConvoisRecus.lire(depuis),
+                const {recus} = await ConvoisRecus.lire(depuis, Date.now(), this._forum.progression),
                     // livraisons directes au joueur, du jour et de la veille (convoi envoyé la veille, arrivé aujourd'hui)
                     directs = [...(this._forum.livraisonsAujourdhui || []), ...(this._forum.livraisonsHier || [])].filter((l) => String(l.pseudo).toLowerCase() === moi),
                     // relus sous le verrou : un autre onglet a pu noter ces convois ou clore la demande entre-temps

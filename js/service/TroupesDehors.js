@@ -614,28 +614,32 @@ class TroupesDehors
     * garde de la session si elles ont moins de DUREE_CACHE_TROUPES secondes.
     *
     * @param {Boolean} forcer relire toutes les pages
+    * @param {Progression} progression avancement des pages à lire
     * @return {Promise<Object>} {armee : {t, garnison, attaques}, ressources : {t, chasses}, colonies : {t, liste}}
     */
-    static async lirePages(forcer = false)
+    static async lirePages(forcer = false, progression = null)
     {
         let cache = {};
         try{ cache = JSON.parse(sessionStorage.getItem(CLE_PAGES_TROUPES)) || {}; }catch(e){}
         const frais = (cle) => !forcer && cache[cle] && Date.now() - cache[cle].t < DUREE_CACHE_TROUPES * 1000,
-            lire = async (cle, url, extraire) => {
+            lire = async (cle, url, nom, extraire) => {
                 if(frais(cle)) return;
+                progression?.etape(nom);
                 try{
-                    const html = await RequeteJeu.fetch({url : location.origin + url}), t = Date.now();
+                    const html = await RequeteJeu.fetch({url : location.origin + url, suivi : progression}), t = Date.now();
                     cache[cle] = {t, ...extraire(Dom.parseHtml(html), t)};
                 }catch(e){
                     delete cache[cle];
                 }
+                progression?.avancer();
             };
+        progression?.prevoir(["armee", "ressources", "colonies"].filter((cle) => !frais(cle)).length, "Pages du jeu");
         // une page sans ses repères (connexion après une session expirée, maintenance, erreur) n'est pas lue : prise pour
         // une page vide, elle archiverait toutes les sorties comme annulées et écrirait une armée à zéro
         const verifier = (page, repere) => { if(!page.find(repere).length) throw new Error("page du jeu illisible"); return page; };
-        await lire("armee", "/Armee.php", (page, t) => (verifier(page, TroupesDehors.REPERE_ARMEE), {...TroupesDehors.garnisons(page), attaques : TroupesDehors.extraireAttaques(page, t)}));
-        await lire("ressources", "/Ressources.php", (page, t) => (verifier(page, TroupesDehors.REPERE_RESSOURCES), {chasses : TroupesDehors.extraireChasses(page, t)}));
-        await lire("colonies", "/colonies.php", (page) => (verifier(page, TroupesDehors.REPERE_COLONIES), {liste : TroupesDehors.extraireColonies(page)}));
+        await lire("armee", "/Armee.php", "Page Armée", (page, t) => (verifier(page, TroupesDehors.REPERE_ARMEE), {...TroupesDehors.garnisons(page), attaques : TroupesDehors.extraireAttaques(page, t)}));
+        await lire("ressources", "/Ressources.php", "Page Ressources", (page, t) => (verifier(page, TroupesDehors.REPERE_RESSOURCES), {chasses : TroupesDehors.extraireChasses(page, t)}));
+        await lire("colonies", "/colonies.php", "Page Colonies", (page) => (verifier(page, TroupesDehors.REPERE_COLONIES), {liste : TroupesDehors.extraireColonies(page)}));
         TroupesDehors.memoriserPages(cache);
         return cache;
     }
@@ -660,12 +664,12 @@ class TroupesDehors
     * @return {Promise<Object|null>} {garnison, lieux : [terrain, dôme, loge], chasse, attaque, dehors, sorties,
     *     colonies : [{nom, unite}], colonie (total des colonies), lu (ms)}
     */
-    static async compter(forcer = false)
+    static async compter(forcer = false, progression = null)
     {
         await TroupesDehors.reprendreEnvois();
         // la page affichée (Armee.php, Ressources.php) est lue sur place : elle n'est pas redemandée au jeu
         if(!forcer) TroupesDehors.synchroniserPage();
-        const pages = await TroupesDehors.lirePages(forcer);
+        const pages = await TroupesDehors.lirePages(forcer, progression);
         if(pages.armee) TroupesDehors.synchroniserAttaques(pages.armee.attaques, pages.armee.t);
         if(pages.ressources) TroupesDehors.synchroniserChasses(pages.ressources.chasses, pages.ressources.t);
         // une session expirée se voit à la page Armée : sans elle, une page Colonies vide ne prouve rien

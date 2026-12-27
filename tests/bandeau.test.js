@@ -18,7 +18,7 @@ for(const f of ["jquery.min.js", "../compat.js", "numeral.js", "numeral-locale-f
 const exposer = (src) => src + "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/gm)].map((m) => `globalThis.${m[1]} = ${m[1]};`).join("");
 lancer("init0", `numeral.locale("fr"); moment.locale("fr"); var VERSION = "2.6.0"; $.fx.off = true;
     function afficherNouveautes(forcer){ window.nouveautes = forcer; }`);
-for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Interface.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/modele/Armee.js", "js/modele/Parametre.js", "js/vue/VueArmee.js", "js/service/TroupesDehors.js",
+for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Interface.js", "js/commun/Progression.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/modele/Armee.js", "js/modele/Parametre.js", "js/vue/VueArmee.js", "js/service/TroupesDehors.js",
     "js/service/Historique.js", "js/service/ForumAlliance.js", "js/modele/DemandeConvoi.js", "js/service/ForumConvois.js", "js/service/Chaine.js", "js/boite/Boite.js", "js/boite/Convois.js", "js/boite/Armee.js",
     "js/boite/HistoriqueTdc.js", "js/boite/Parametres.js", "js/boite/Dock.js", "js/page/CommerceConvois.js", "js/page/Commerce.js"])
     lancer(f, exposer(fs.readFileSync(path.join(repo, f), "utf8")));

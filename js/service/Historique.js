@@ -34,6 +34,10 @@ class Historique
          * Recherche des alliances manquantes déjà lancée à l'affichage
          */
         this._alliancesCherchees = false;
+        /**
+         * Avancement de la lecture de la messagerie, affiché par la boîte Historique TDC
+         */
+        this.progression = typeof Progression !== "undefined" ? new Progression() : null;
     }
 
     /**
@@ -45,12 +49,22 @@ class Historique
      */
     async analyserMessagerie(forcer = false)
     {
+        try {
+            return await this._analyser(forcer);
+        } finally {
+            this.progression?.terminer();
+        }
+    }
+
+    async _analyser(forcer)
+    {
         // Initialiser le tableau des nouvelles données
         this._tabHistoTdc = {};
         this._chargement = null;
-        const analyse = new AnalyseMessagerie(), nouvelles = await analyse.analyserMessagerie(forcer);
+        const analyse = new AnalyseMessagerie(this.progression), nouvelles = await analyse.analyserMessagerie(forcer);
         Object.assign(this._tabHistoTdc, nouvelles);
         if (Object.keys(this._tabHistoTdc).length > 0) {
+            this.progression?.etape("Enregistrement des rapports");
             // Récupérer les alliances et combiner les données en une seule opération
             try {
                 await this._finaliser();

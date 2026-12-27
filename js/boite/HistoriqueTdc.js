@@ -15,7 +15,7 @@ class BoiteTdc extends Boite
 {
     constructor()
     {
-        super("o_boiteTdc", "Historique TDC", `<div id="o_boiteTdcContenu"></div>`);
+        super("o_boiteTdc", "Historique TDC", `<div id="o_boiteTdcProgression"></div><div id="o_boiteTdcContenu"></div>`);
     }
     /**
     * Variation du terrain depuis une date : butins et chasses réussies moins les vols.
@@ -47,9 +47,14 @@ class BoiteTdc extends Boite
         this.charger();
         return cree;
     }
+    /**
+    * Historique enregistré, affiché tout de suite. Si la messagerie est en cours de lecture, son avancement est affiché
+    * au-dessus et l'historique est relu à la fin.
+    */
     async charger()
     {
         const zone = $("#o_boiteTdcContenu"), historique = window.historiqueGlobal || new Historique();
+        if(historique.progression) Progression.afficher(historique.progression, "#o_boiteTdcProgression", () => this.charger());
         if(!zone.children().length) zone.html("<p>Lecture de l'historique…</p>");
         let entrees;
         try{
