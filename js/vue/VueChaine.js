@@ -81,7 +81,7 @@ class VueChaine
                     <td class="o_right">${VueChaine.nb(somme(duJour.filter((c) => VueChaine.estMoi(c.donneur, moi))))}</td>
                     <td class="o_right">${VueChaine.nb(somme(duJour.filter((c) => VueChaine.estMoi(c.destinataire, moi))))}</td></tr>`;
             }).join("")}</tbody></table>`;
-        const detail = jours.map((j) => `<details class="o_marginT15"><summary>${VueChaine.jour(j)} : ${arrives.filter((c) => c.jour === j).length} convois</summary>
+        const detail = jours.map((j) => `<details class="o_marginT15"><summary>${VueChaine.jour(j)} : ${((n) => n + (n > 1 ? " convois" : " convoi"))(arrives.filter((c) => c.jour === j).length)}</summary>
             ${VueChaine.tableConvois(arrives.filter((c) => c.jour === j), moi, maintenant, "")}</details>`).join("");
         return resume + detail;
     }

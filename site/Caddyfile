@@ -1,0 +1,29 @@
+{
+    auto_https off
+    admin off
+}
+
+# HTTPS et certificat : caddy_proxy, devant ce conteneur
+:80 {
+    root * /srv
+    encode zstd gzip
+
+    header {
+        Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        Cache-Control "no-cache"
+        -Server
+    }
+    header /images/* Cache-Control "public, max-age=604800"
+
+    # /confidentialite sert confidentialite.html
+    try_files {path} {path}.html
+    file_server
+
+    handle_errors {
+        rewrite * /404.html
+        file_server
+    }
+}

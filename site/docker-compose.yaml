@@ -1,0 +1,19 @@
+# Site officiel d'Allianzzz (https://allianzzz.fr) : pages statiques servies par Caddy, derrière caddy_proxy.
+networks:
+  npm-network:
+    external: true
+
+services:
+  allianzzz:
+    image: caddy:2.11.8
+    container_name: allianzzz
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /data
+      - /config
+    networks:
+      - npm-network
+    volumes:
+      - /docker/allianzzz/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /docker/allianzzz/public:/srv:ro

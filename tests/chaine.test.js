@@ -825,6 +825,9 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
         verifier("historique : mes lignes d'abord, mon nom en gras, totaux du jour", jour1.find(".o_histoQui.o_histoMoi").length === 1 && txt(jour1.find(".o_histoQui").first()) === "Alpha" && jour1.find("tr.o_mienne").length === 2
             && /50 000/.test(txt(jour1.find("tfoot"))) && /En route : 12 163 532/.test(txt(jour1.find("tfoot"))) && /101 000/.test(txt(jour2.find("tfoot"))), txt(jour1.find("tfoot")));
         verifier("historiqueDetaille : vide sans convois", VueChaine.historiqueDetaille({debut : "2026-12-20", convois : [], demandes : []}, "Alpha").includes("Aucun convoi"));
+        const c1 = (jour) => ({jour, type : "part", donneur : "Alpha", destinataire : "Beta", bois : 5, arrivee : 1000}),
+            resumes = w.$("<div>").html(VueChaine.historique({debut : "2026-12-01", demandes : [], convois : [c1("2026-12-20"), c1("2026-12-21"), c1("2026-12-21")]}, "Alpha", 2000)).find("summary").toArray().map((e) => e.textContent);
+        verifier("historique : « 1 convoi » au singulier, « 2 convois » au pluriel", resumes.length === 2 && / 2 convois$/.test(resumes[0]) && / 1 convoi$/.test(resumes[1]), JSON.stringify(resumes));
         if(process.env.APERCU) fs.writeFileSync(process.env.APERCU, `<meta charset="utf-8"><link rel="stylesheet" href="file:///${repo.replace(/\\/g, "/")}/css/allianzzz.css"><body style="background:#e8d9a8;width:720px;font:13px Verdana;margin:20px">${div.html()}</body>`);
     }
     console.log(`\n${ok} OK, ${ko} KO`);

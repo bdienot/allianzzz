@@ -15,6 +15,8 @@ Textes à copier dans le tableau de bord développeur de la Chrome Web Store ; l
 
 **Langue** : français
 
+**Site officiel** (« URL de la page d'accueil ») : https://allianzzz.fr
+
 **Description** :
 
 ```

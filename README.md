@@ -8,6 +8,8 @@ Elle ajoute également des fonctionnalités pratiques pour le joueur : suivi de 
 
 Version actuelle : **1.0.0**.
 
+Site officiel : <https://allianzzz.fr>
+
 Dépôt : <https://github.com/bdienot/allianzzz>
 
 Elle ajoute ses propres éléments (bandeau, boîtes, colonnes, entrée de menu) sans remplacer les pages du jeu, ne modifie
@@ -148,7 +150,8 @@ Pas de bundler : les scripts sont chargés dans l'ordre du `manifest.json` et pa
 | `js/content.js` | démarrage et table des routes (page du jeu → classe de page) |
 | `css/` | `allianzzz.css` (rangée en sections, avec un sommaire en tête), `historique.css`, `armee.css` |
 | `tests/` | tests automatiques (Node.js et jsdom), hors des paquets de l'extension |
-| `outils/` | production des paquets Chrome et Firefox, hors des paquets de l'extension |
+| `outils/` | production des paquets Chrome et Firefox, et de la page de confidentialité du site, hors des paquets de l'extension |
+| `site/` | site officiel <https://allianzzz.fr> (pages HTML et Caddy), hors des paquets ; après une modification de `CONFIDENTIALITE.md`, lancer `node outils/page-confidentialite.js` |
 
 Conventions : indentation de 4 espaces (voir `.editorconfig`), textes en français, identifiants et classes CSS
 préfixés `o_` en camelCase, en-tête de chaque fichier « chemin / rôle / origine », fins de ligne LF.
