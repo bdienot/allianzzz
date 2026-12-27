@@ -253,17 +253,17 @@ class CommerceConvois
         const jeton = this._jetonHistorique = (this._jetonHistorique || 0) + 1, conteneur = $("#o_convoisHistorique"),
             moi = typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "", maintenant = Date.now(),
             periode = (n) => `<button type="button" class="o_button o_ar_filtre o_histo_periode${jours === n ? " o_ar_filtreActif" : ""}" aria-pressed="${jours === n}" data-jours="${n}">${n} jours</button>`;
-        conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_filtres"><span class="o_segments">${periode(7)}${periode(14)}</span></p>
+        conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_filtres"><span class="o_segments">${periode(7)}${periode(14)}${periode(30)}</span></p>
             <p class="o_ar_vide">Lecture de l'historique sur le forum…</p>`);
         conteneur.find(".o_histo_periode").click((e) => this.chargerHistorique(Number($(e.currentTarget).data("jours"))));
         // affichage immédiat des données en cache, puis rafraîchissement en arrière-plan
         const cache = Donnees.lireStockage(ForumConvois.CLE_CACHE, {}),
             afficherSuivi = (lu) => {
                 const suivi = {...lu, convois : [...lu.convois, ...this.entrantsNonAnnonces(maintenant).map((c) => ({jour : Chaine.jour(maintenant), type : "jeu", donneur : c.de, destinataire : moi, bois : c.bois, arrivee : c.arrivee}))]};
-                conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_filtres"><span class="o_segments">${periode(7)}${periode(14)}</span>
+                conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_filtres"><span class="o_segments">${periode(7)}${periode(14)}${periode(30)}</span>
                     <button type="button" id="o_histoActualiser" class="o_button">Actualiser</button></p>${VueChaine.historiqueDetaille(suivi, moi, maintenant)}
                     <p class="o_chaineNote">D'après le forum de l'alliance : convois des demandes faites avec « Demander ma part » et livraisons directes (« Livrer » du tableau de la chaîne).
-                    Un convoi est rangé au jour de sa demande ou de sa livraison, un convoi en route dans le tableau d'aujourd'hui. Les quantités sont celles des convois, même au-delà de la part demandée. Vos lignes sont en gras.</p>`);
+                    Un convoi est rangé au jour de sa demande ou de sa livraison, un convoi en route dans le tableau d'aujourd'hui. Les quantités sont celles des convois, même au-delà de la part demandée. Votre nom est en gras.</p>`);
                 conteneur.find(".o_histo_periode").click((e) => this.chargerHistorique(Number($(e.currentTarget).data("jours"))));
                 $("#o_histoActualiser").click(() => this.chargerHistorique());
             };

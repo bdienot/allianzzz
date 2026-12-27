@@ -13,7 +13,7 @@
 * Les rapports de chasse et d'attaque lus par AnalyseMessagerie complètent la sortie correspondante (même type, même
 * heure à TOLERANCE_RAPPORT_ARMEE près, même surface ou même cible, même composition si elle est connue) ; un rapport
 * sans sortie connue (lancée ailleurs, ou avant l'installation) devient une entrée à lui seul.
-* Photo : {t, terrain, dome, loge, chasse, attaque} (nombre par unité, ordre d'Armee.unite)
+* Photo : {t, terrain, dome, loge, chasse, attaque, colonie} (nombre par unité, ordre d'Armee.unite)
 *
 * @class StockageArmee
 */
@@ -228,7 +228,7 @@ class StockageArmee
     /**
     * Garde la photo du jour de l'armée (au plus une écriture toutes les INTERVALLE_PHOTO_ARMEE secondes).
     *
-    * @param {Object} etat {terrain, dome, loge, chasse, attaque} (nombre par unité)
+    * @param {Object} etat {terrain, dome, loge, chasse, attaque, colonie} (nombre par unité)
     * @return {Promise}
     */
     static photographier(etat)
@@ -237,7 +237,7 @@ class StockageArmee
         return StockageArmee._modifier((historique) => {
             const photo = historique.photos[jour];
             if(photo && t - photo.t < INTERVALLE_PHOTO_ARMEE * 1000) return false;
-            historique.photos[jour] = {t, terrain : etat.terrain, dome : etat.dome, loge : etat.loge, chasse : etat.chasse, attaque : etat.attaque};
+            historique.photos[jour] = {t, terrain : etat.terrain, dome : etat.dome, loge : etat.loge, chasse : etat.chasse, attaque : etat.attaque, colonie : etat.colonie};
         });
     }
 }

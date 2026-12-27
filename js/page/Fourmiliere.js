@@ -133,14 +133,14 @@ class PageFourmiliere
     * d'après le forum de l'alliance (lecture seule).
     *
     * @method afficherChaine
-    * @param {Number} jours période de l'historique (7 ou 14 jours)
+    * @param {Number} jours période de l'historique (7, 14 ou 30 jours)
     */
     afficherChaine(jours = this._joursChaine || 7)
     {
         const conteneur = $("#o_fm_contenuChaine");
         if(typeof ForumConvois === "undefined" || typeof VueChaine === "undefined") return this;
         this._joursChaine = jours;
-        // seule la dernière lecture demandée s'affiche (clics rapides sur 7 / 14 jours ou Actualiser)
+        // seule la dernière lecture demandée s'affiche (clics rapides sur 7 / 14 / 30 jours ou Actualiser)
         const jeton = this._jetonChaine = (this._jetonChaine || 0) + 1;
         const moi = typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "", maintenant = Date.now(),
             periode = (n) => `<button type="button" class="o_button o_ar_filtre o_ch_periode${jours === n ? " o_ar_filtreActif" : ""}" aria-pressed="${jours === n}" data-jours="${n}">${n} jours</button>`,
@@ -148,7 +148,7 @@ class PageFourmiliere
                 conteneur.html(`
                     <div class="o_fm_bloc o_ar_bloc"><h3>🚚 En cours</h3>${VueChaine.enCours(suivi, moi, maintenant)}</div>
                     <div class="o_fm_bloc o_ar_bloc"><h3>📋 Demandes de part ouvertes</h3>${VueChaine.demandesOuvertes(suivi, moi)}</div>
-                    <div class="o_fm_bloc o_ar_bloc"><h3>📜 Historique</h3><p class="o_ar_filtres"><span class="o_segments">${periode(7)}${periode(14)}</span></p>
+                    <div class="o_fm_bloc o_ar_bloc"><h3>📜 Historique</h3><p class="o_ar_filtres"><span class="o_segments">${periode(7)}${periode(14)}${periode(30)}</span></p>
                         ${VueChaine.historique(suivi, moi, maintenant)}
                         <p class="o_ar_note">D'après le forum de l'alliance : convois des demandes faites avec « Demander ma part » et livraisons directes
                         (« Livrer » du tableau de la chaîne). Un convoi est rangé au jour de la demande ou de la livraison : servir aujourd'hui la demande
@@ -197,7 +197,7 @@ class PageFourmiliere
             conteneur.html(`
                 <div class="o_fm_bloc o_ar_bloc"><h3>⚔️ Armée complète</h3>${VueArmee.tableau(compte)}
                     <p class="o_ar_pied">${compte.lu ? `Lue ${moment(compte.lu).fromNow()}` : "Lecture incomplète"} · <button type="button" id="o_ar_actualiser" class="o_button">Actualiser</button> · <a href="Armee.php">Page Armée</a></p></div>
-                <div class="o_fm_bloc o_ar_bloc"><h3>🏹 Sorties en cours</h3>${VueArmee.sorties(compte.sorties)}</div>
+                <div class="o_fm_bloc o_ar_bloc"><h3>🏹 Sorties en cours</h3>${VueArmee.sorties(compte.sorties, compte.colonies)}</div>
                 <div class="o_fm_bloc o_ar_bloc"><h3>📈 Évolution</h3><div id="o_ar_graphique"></div>
                     <p class="o_ar_note">À gauche, le nombre d'unités : toute l'armée, et la part en chasse ou en attaque. À droite, la vie,
                     l'attaque et la défense de toute l'armée, bonus du bouclier et des armes compris (comme dans le tableau ci-dessus).

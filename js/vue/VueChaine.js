@@ -123,12 +123,12 @@ class VueChaine
         groupes.sort((a, b) => VueChaine.estMoi(b.pseudo, moi) - VueChaine.estMoi(a.pseudo, moi) || a.pseudo.localeCompare(b.pseudo));
         const lignes = groupes.map((g) => {
             const pourMoi = VueChaine.estMoi(g.pseudo, moi),
-                demande = g.demandes.map((d) => `${nb(d.demande)}${etatDemande(d)}`).join("<br/>") || `<span class="o_histoEtat">${g.convois.some((c) => c.type === "demande") ? "demande de la veille" : "sans demande"}</span>`,
-                tete = (n) => `<td rowspan="${n}" class="o_histoQui">${Texte.echapper(g.pseudo)}</td><td rowspan="${n}" class="o_right">${demande}</td>`;
+                demande = g.demandes.map((d) => `${nb(d.demande)} ${etatDemande(d)}`).join("<br/>") || `<span class="o_histoEtat">${g.convois.some((c) => c.type === "demande") ? "demande de la veille" : "sans demande"}</span>`,
+                tete = (n) => `<td rowspan="${n}" class="o_histoQui${pourMoi ? " o_histoMoi" : ""}">${Texte.echapper(g.pseudo)}</td><td rowspan="${n}" class="o_right">${demande}</td>`;
             if(!g.convois.length) return `<tr class="o_histoGroupe${pourMoi ? " o_mienne" : ""}">${tete(1)}<td colspan="4" class="o_histoAucun">Aucun convoi</td></tr>`;
             return g.convois.sort((a, b) => enRoute(b) - enRoute(a) || (a.arrivee || 0) - (b.arrivee || 0)).map((c, i) => {
                 const classes = [i ? "" : "o_histoGroupe", pourMoi || VueChaine.estMoi(c.donneur, moi) ? "o_mienne" : ""].filter(Boolean).join(" ");
-                return `<tr class="${classes}">${i ? "" : tete(g.convois.length)}<td>${Texte.echapper(c.donneur)}</td><td class="o_right">${nb(c.bois)}</td>
+                return `<tr class="${classes}">${i ? "" : tete(g.convois.length)}<td${VueChaine.estMoi(c.donneur, moi) ? ` class="o_histoMoi"` : ""}>${Texte.echapper(c.donneur)}</td><td class="o_right">${nb(c.bois)}</td>
                     <td class="o_histoHeure">${c.arrivee ? Chaine.dateHeureParis(c.arrivee) : "inconnue"}</td>
                     <td><span class="o_histoBadge ${enRoute(c) ? "o_histoRoute" : "o_histoArrive"}">${enRoute(c) ? "En route" : "Arrivé"}</span></td></tr>`;
             }).join("");
@@ -140,6 +140,6 @@ class VueChaine
             <caption>${estAujourdhui ? "Aujourd'hui, " : ""}${estAujourdhui ? titre : titre.charAt(0).toUpperCase() + titre.slice(1)}</caption>
             <thead><tr><th>Destinataire</th><th class="o_right">Part demandée</th><th>Expéditeur</th><th class="o_right">Bois</th><th>Arrivée</th><th>État</th></tr></thead>
             <tbody>${lignes}</tbody>
-            <tfoot><tr><td colspan="3">Arrivé${miens ? `<span class="o_histoEtat">${miens}</span>` : ""}</td><td class="o_right">${nb(somme(arrives))}</td><td colspan="2">${route.length ? `En route : ${nb(somme(route))}` : ""}</td></tr></tfoot></table>`;
+            <tfoot><tr><td colspan="3">Arrivé${miens ? ` <span class="o_histoEtat">${miens}</span>` : ""}</td><td class="o_right">${nb(somme(arrives))}</td><td colspan="2">${route.length ? `En route : ${nb(somme(route))}` : ""}</td></tr></tfoot></table>`;
     }
 }

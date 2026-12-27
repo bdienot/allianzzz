@@ -450,6 +450,8 @@ class ForumConvois
                 lu = ForumConvois.lireSujet(ForumAlliance.contenuReponse(await this._client.consulterSujet(sujet.id)), sujet.id);
             }
             if(lu && lu.messages && lu.messages.length) garde[sujet.id] = {signature, sujet : lu, lu : quand};
+            // gardé au fur et à mesure : une longue période interrompue (page quittée) reprend où elle en était
+            if(!frais) ForumConvois.garderSujets(garde, Donnees.lireStockage(ForumConvois.CLE_CACHE, {}), liste, maintenant);
             if(jourLiv){
                 // tous les sujets d'un même jour lus ensemble : un convoi noté dans deux sujets n'y compte qu'une fois, et
                 // son annulation l'efface où qu'elle soit écrite
@@ -473,13 +475,15 @@ class ForumConvois
     }
     /**
     * Un sujet gardé peut-il servir sans relecture ? Même signature, et : lu aujourd'hui depuis moins de DUREE_CACHE, ou clos
-    * (plus personne n'y écrit). Un sujet clos lu un autre jour est relu s'il porte des dates relatives (« aujourd'hui »).
+    * ou livraisons directes d'avant-hier et plus (plus personne n'y écrit). Un tel sujet lu un autre jour est relu s'il porte
+    * des dates relatives (« aujourd'hui »).
     */
     static estFrais(entree, sujet, maintenant = Date.now())
     {
         if(!entree || !entree.sujet || entree.signature !== sujet.reponses + "|" + sujet.dernier) return false;
         const memeJour = typeof Chaine === "undefined" || Chaine.jour(entree.lu || 0) === Chaine.jour(maintenant);
-        if(sujet.titre.startsWith(DemandeConvoi.CLOSE))
+        const jourLiv = ForumConvois.jourLivraisons(sujet.titre), termine = jourLiv && typeof Chaine !== "undefined" && jourLiv < ForumConvois.jourAvant(Chaine.jour(maintenant), 1);
+        if(termine || sujet.titre.startsWith(DemandeConvoi.CLOSE))
             return memeJour || !(entree.sujet.messages || []).some((m) => /aujourd|\bhier\b/i.test(m.date));
         return memeJour && maintenant - (entree.lu || 0) < ForumConvois.DUREE_CACHE;
     }
@@ -630,7 +634,7 @@ try{
     }
 }catch(e){}
 // plus longue période de l'historique de la chaîne (jours)
-ForumConvois.JOURS_HISTORIQUE = 14;
+ForumConvois.JOURS_HISTORIQUE = 30;
 ForumConvois.CLE_CREATION = "allianzzz_convoisCreationTentee";
 // (la pause entre requêtes est assurée par RequeteJeu)
 // début du titre du sujet des livraisons directes d'un jour

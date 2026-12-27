@@ -180,7 +180,7 @@ class Donnees
     static photoValide(jour, photo)
     {
         return /^\d{4}-\d{2}-\d{2}$/.test(jour) && !!photo && typeof photo === "object" && !Array.isArray(photo)
-            && ["terrain", "dome", "loge", "chasse", "attaque"].every((lieu) => photo[lieu] == null || Donnees.armeeValide(photo[lieu]));
+            && ["terrain", "dome", "loge", "chasse", "attaque", "colonie"].every((lieu) => photo[lieu] == null || Donnees.armeeValide(photo[lieu]));
     }
     /**
     * Rassemble les données à sauvegarder : les historiques de tous les serveurs et les préférences du serveur courant.

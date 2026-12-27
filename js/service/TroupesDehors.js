@@ -27,6 +27,9 @@ const CHAMP_UNITE_ARMEE = {1 : 0, 2 : 1, 3 : 2, 4 : 3, 5 : 4, 6 : 5, 7 : 7, 8 : 
 * Renforts (troupes rappelées d'une colonie, « Des renforts arrivent ») : le jeu n'en donne jamais la composition, elle est
 * relevée sur colonies.php au clic sur « Rappeler l'armée ». Ils comptent dans l'armée jusqu'à leur arrivée, sans journal.
 *
+* Colonies : les troupes stationnées dans les colonies du joueur sont lues sur colonies.php ; la dernière lecture est gardée
+* (CLE_COLONIES). Une armée qui n'y est plus donne sa composition aux renforts rappelés depuis un autre appareil.
+*
 * Entrée : {type : "chasse"|"attaque"|"renfort", id, unite (ordre d'Armee.unite, null si inconnue), lancee, retour, vu,
 *           terrain (cm² d'une chasse), cible (pseudo attaqué), lieu (1 terrain, 2 dôme, 3 loge)}
 *
@@ -49,6 +52,8 @@ const DELAI_DOUBLON_TROUPES = 30;
 // envois relevés par background.js (chrome.storage.local), et moment (ms) du dernier repris sur ce serveur
 const CLE_ENVOIS_TROUPES = "allianzzz_envois";
 const CLE_ENVOIS_REPRIS = "allianzzz_envoisRepris";
+// dernière lecture des colonies : {t (ms), liste : [{nom, unite}]}
+const CLE_COLONIES = "allianzzz_colonies";
 
 class TroupesDehors
 {
@@ -295,15 +300,16 @@ class TroupesDehors
     * @param {String} type
     * @param {Integer} id
     * @param {Array} unite nombre par unité, ordre d'Armee.unite
+    * @param {Boolean} saisie false : composition déduite, pas saisie par le joueur
     * @return {Boolean} composition enregistrée
     */
-    static completer(type, id, unite)
+    static completer(type, id, unite, saisie = true)
     {
         if(!Array.isArray(unite) || !unite.some((nb) => nb > 0)) return false;
         const liste = TroupesDehors.charger(), sortie = liste.find((t) => t.type === type && String(t.id) === String(id));
         if(!sortie) return false;
         sortie.unite = Array.from({length : NB_UNITES}, (v, i) => parseInt(unite[i]) || 0);
-        sortie.saisie = true;
+        if(saisie) sortie.saisie = true;
         TroupesDehors.sauvegarder(liste);
         return true;
     }
@@ -472,10 +478,62 @@ class TroupesDehors
     */
     static troupesColonie(lien)
     {
-        const bloc = $(lien).parent().clone();
-        bloc.find("br").replaceWith("\n");
-        const m = bloc.text().match(/Troupes pr[ée]sentes\s*:([\s\S]*?)Rappeler/i);
-        return m ? TroupesDehors.lireListe(m[1]) : null;
+        const texte = TroupesDehors.texteColonie($(lien).parent());
+        return texte ? TroupesDehors.lireListe(texte) : null;
+    }
+    /**
+    * Texte de la liste des troupes d'une colonie, une unité par ligne ; null si le bloc n'en a pas.
+    *
+    * @private
+    */
+    static texteColonie(bloc)
+    {
+        const copie = bloc.clone();
+        copie.find("br").replaceWith("\n");
+        const m = copie.text().match(/Troupes pr[ée]sentes\s*:([\s\S]*?)(?:Rappeler|Lib[ée]rer|Cette colonie|$)/i);
+        return m ? m[1].trim() : null;
+    }
+    /**
+    * Colonies du joueur et troupes qui y stationnent (colonies.php, un bloc .caseColonie par colonie).
+    *
+    * @param {jQuery} racine document (ou fragment) de colonies.php
+    * @return {Array} [{nom, unite (ordre d'Armee.unite, à zéro sans troupe ; null si la liste est illisible)}]
+    */
+    static extraireColonies(racine = $(document))
+    {
+        return racine.find(".caseColonie").toArray().map((elt) => {
+            const texte = TroupesDehors.texteColonie($(elt)), nom = $(elt).find("a").first().text().trim();
+            return {nom, unite : !texte || /^aucune/i.test(texte) ? new Array(NB_UNITES).fill(0) : TroupesDehors.lireListe(texte)};
+        });
+    }
+    /**
+    * Dernière lecture des colonies, null si elles n'ont jamais été lues.
+    */
+    static colonies()
+    {
+        const lu = Donnees.lireStockage(CLE_COLONIES, null);
+        return lu && Array.isArray(lu.liste) ? lu.liste : null;
+    }
+    /**
+    * Garde les colonies lues. Si l'armée d'une seule colonie a disparu depuis la lecture précédente et qu'un seul renfort
+    * apparu depuis est sans composition (rappel fait depuis un autre appareil), cette armée est la sienne.
+    * À appeler après synchroniserAttaques, qui connaît les renforts en route.
+    *
+    * @param {Array} liste extraireColonies()
+    * @param {Number} instant moment (ms) de la lecture
+    */
+    static synchroniserColonies(liste, instant = Date.now())
+    {
+        const avant = Donnees.lireStockage(CLE_COLONIES, null), present = (c) => !!c && (!c.unite || c.unite.some((nb) => nb > 0));
+        if(avant && avant.t > instant) return;
+        if(avant && Array.isArray(avant.liste)){
+            const renforts = TroupesDehors.charger().filter((t) => t.type === "renfort"),
+                parties = avant.liste.filter((c) => c.unite && present(c) && !present(liste.find((l) => l.nom === c.nom))
+                    && !renforts.some((t) => t.unite && t.unite.join() === c.unite.join())),
+                inconnus = renforts.filter((t) => t.id && !t.unite && t.lancee >= avant.t);
+            if(parties.length === 1 && inconnus.length === 1) TroupesDehors.completer("renfort", inconnus[0].id, parties[0].unite, false);
+        }
+        try{ Donnees.ecrireStockage(CLE_COLONIES, {t : instant, liste}); }catch(e){}
     }
     /**
     * Attaques en cours et renforts, sous la forme gardée dans le registre et le cache de session.
@@ -556,7 +614,7 @@ class TroupesDehors
     * garde de la session si elles ont moins de DUREE_CACHE_TROUPES secondes.
     *
     * @param {Boolean} forcer relire toutes les pages
-    * @return {Promise<Object>} {armee : {t, garnison, attaques}, ressources : {t, chasses}}
+    * @return {Promise<Object>} {armee : {t, garnison, attaques}, ressources : {t, chasses}, colonies : {t, liste}}
     */
     static async lirePages(forcer = false)
     {
@@ -577,6 +635,7 @@ class TroupesDehors
         const verifier = (page, repere) => { if(!page.find(repere).length) throw new Error("page du jeu illisible"); return page; };
         await lire("armee", "/Armee.php", (page, t) => (verifier(page, TroupesDehors.REPERE_ARMEE), {...TroupesDehors.garnisons(page), attaques : TroupesDehors.extraireAttaques(page, t)}));
         await lire("ressources", "/Ressources.php", (page, t) => (verifier(page, TroupesDehors.REPERE_RESSOURCES), {chasses : TroupesDehors.extraireChasses(page, t)}));
+        await lire("colonies", "/colonies.php", (page) => (verifier(page, TroupesDehors.REPERE_COLONIES), {liste : TroupesDehors.extraireColonies(page)}));
         TroupesDehors.memoriserPages(cache);
         return cache;
     }
@@ -598,7 +657,8 @@ class TroupesDehors
     *
     * La photo du jour est gardée dans l'historique de l'armée (StockageArmee).
     *
-    * @return {Promise<Object|null>} {garnison, lieux : [terrain, dôme, loge], chasse, attaque, dehors, sorties, lu (ms)}
+    * @return {Promise<Object|null>} {garnison, lieux : [terrain, dôme, loge], chasse, attaque, dehors, sorties,
+    *     colonies : [{nom, unite}], colonie (total des colonies), lu (ms)}
     */
     static async compter(forcer = false)
     {
@@ -608,18 +668,22 @@ class TroupesDehors
         const pages = await TroupesDehors.lirePages(forcer);
         if(pages.armee) TroupesDehors.synchroniserAttaques(pages.armee.attaques, pages.armee.t);
         if(pages.ressources) TroupesDehors.synchroniserChasses(pages.ressources.chasses, pages.ressources.t);
-        const renforts = TroupesDehors.total("renfort"), compte = {
+        // une session expirée se voit à la page Armée : sans elle, une page Colonies vide ne prouve rien
+        if(pages.colonies && pages.armee) TroupesDehors.synchroniserColonies(pages.colonies.liste, pages.colonies.t);
+        const renforts = TroupesDehors.total("renfort"), colonies = TroupesDehors.colonies() || [], compte = {
             garnison : pages.armee ? pages.armee.garnison : null,
             lieux : pages.armee && pages.armee.lieux ? pages.armee.lieux : null,
             chasse : TroupesDehors.total("chasse"),
             // les renforts en route comptent avec les attaques : ce sont des troupes qui en reviennent
             attaque : TroupesDehors.total("attaque").map((nb, i) => nb + renforts[i]),
             dehors : TroupesDehors.total(),
+            colonies : colonies.filter((c) => !c.unite || c.unite.some((nb) => nb > 0)),
+            colonie : colonies.reduce((total, c) => total.map((nb, i) => nb + (c.unite ? c.unite[i] || 0 : 0)), new Array(NB_UNITES).fill(0)),
             sorties : TroupesDehors.sorties(),
             lu : Math.min(...["armee", "ressources"].map((cle) => pages[cle] ? pages[cle].t : 0))
         };
         if(compte.lieux && pages.ressources && typeof StockageArmee !== "undefined")
-            StockageArmee.photographier({terrain : compte.lieux[0], dome : compte.lieux[1], loge : compte.lieux[2], chasse : compte.chasse, attaque : compte.attaque});
+            StockageArmee.photographier({terrain : compte.lieux[0], dome : compte.lieux[1], loge : compte.lieux[2], chasse : compte.chasse, attaque : compte.attaque, colonie : compte.colonie});
         return compte;
     }
     /* ------------------------------------------------------------------ */
@@ -652,6 +716,12 @@ class TroupesDehors
             const attaques = TroupesDehors.extraireAttaques($(document), t);
             TroupesDehors.synchroniserAttaques(attaques, t);
             cache.armee = {t, ...TroupesDehors.garnisons($(document)), attaques};
+            TroupesDehors.memoriserPages(cache);
+        }
+        if(location.pathname === "/colonies.php" && $(TroupesDehors.REPERE_COLONIES).length){
+            const liste = TroupesDehors.extraireColonies($(document));
+            TroupesDehors.synchroniserColonies(liste, t);
+            cache.colonies = {t, liste};
             TroupesDehors.memoriserPages(cache);
         }
         // AcquerirTerrain.php liste les mêmes chasses que Ressources.php, y compris dans sa réponse à un envoi
@@ -714,3 +784,5 @@ class TroupesDehors
 /** Repères qui prouvent qu'une réponse est bien la page Armée ou la page Ressources du jeu. */
 TroupesDehors.REPERE_ARMEE = "table.simulateur";
 TroupesDehors.REPERE_RESSOURCES = "#boite_tdc";
+// sans colonie, la page du jeu n'a que son menu
+TroupesDehors.REPERE_COLONIES = ".caseColonie, #menu";

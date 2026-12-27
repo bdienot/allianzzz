@@ -18,6 +18,7 @@ L'extension agit uniquement sur les pages `https://*.fourmizzz.fr`. Pour fonctio
 
 - les informations de votre compte de jeu : pseudo, alliance, terrain, armée, ressources, ponte de la reine,
   constructions et recherches (niveaux et évolutions en cours) ;
+- les troupes stationnées dans vos colonies (page Colonies) ;
 - la liste des membres de votre alliance (pseudo, rang, terrain, activité) ;
 - les rapports de combat et de chasse de votre messagerie de jeu, pour l'historique du terrain de chasse ;
 - les messages « Convoi reçu » de votre messagerie de jeu (expéditeur, quantités, heure), quand vous avez une demande

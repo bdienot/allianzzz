@@ -27,7 +27,9 @@ class VueArmee
             {cle : "dome", titre : "Dôme", unite : lieux[1], lieu : 2},
             {cle : "loge", titre : "Loge", unite : lieux[2], lieu : 3},
             {cle : "chasse", titre : "En chasse", unite : compte.chasse || vide, lieu : 1},
-            {cle : "attaque", titre : "En attaque", unite : compte.attaque || vide, lieu : 1}
+            {cle : "attaque", titre : "En attaque", unite : compte.attaque || vide, lieu : 1},
+            // seulement avec une armée en colonie
+            ...((compte.colonie || vide).some((nb) => nb > 0) ? [{cle : "colonie", titre : "En colonie", unite : compte.colonie, lieu : 1}] : [])
         ];
     }
     /**
@@ -99,14 +101,18 @@ class VueArmee
         return sortie.cible ? `Attaque de <a href="Membre.php?Pseudo=${encodeURIComponent(sortie.cible)}">${Texte.echapper(sortie.cible)}</a>${lieu}` : "Attaque" + lieu;
     }
     /**
-    * Sorties en cours : chasses, attaques puis renforts, avec le retour, un compte à rebours et la composition.
+    * Sorties en cours : chasses, attaques, renforts puis armées en colonie, avec le retour, un compte à rebours et la composition.
     * Une sortie sans composition propose de la saisir. À faire suivre de VueArmee.animer.
     *
     * @param {Array} sorties TroupesDehors.sorties()
+    * @param {Array} colonies [{nom, unite}] colonies où stationne une armée
     * @return {String} HTML
     */
-    static sorties(sorties)
+    static sorties(sorties, colonies = [])
     {
+        const stationnees = colonies.length ? `<tr class="o_gras o_ar_titre"><td colspan="4" class="o_left">Armées en colonie (${colonies.length})</td></tr>` + colonies.map((c) => `<tr>
+            <td class="o_left">Colonie <a href="Membre.php?Pseudo=${encodeURIComponent(c.nom)}">${Texte.echapper(c.nom)}</a></td>
+            <td class="o_left" colspan="2"><a href="colonies.php">Page Colonies</a></td><td class="o_left">${VueArmee.composition(c.unite)}</td></tr>`).join("") : "";
         const bloc = (type, titre) => {
             const duType = sorties.filter((s) => s.type === type);
             if(!duType.length) return "";
@@ -119,8 +125,8 @@ class VueArmee
                     <td class="o_left">${VueArmee.composition(s.unite)}${s.saisie ? " <small>(saisie)</small>" : ""}${s.unite ? "" : " <button type='button' class='o_button o_ar_saisir'>Saisir</button>"}</td>
                     </tr>`).join("");
         };
-        if(!sorties.length) return "<p class='o_ar_vide'>Aucune chasse ni attaque en cours.</p>";
-        return `<table class="o_ar_sorties" cellspacing="0">${bloc("chasse", "Chasses en cours")}${bloc("attaque", "Attaques en cours")}${bloc("renfort", "Renforts en route")}</table>`;
+        if(!sorties.length && !stationnees) return "<p class='o_ar_vide'>Aucune chasse ni attaque en cours.</p>";
+        return `<table class="o_ar_sorties" cellspacing="0">${bloc("chasse", "Chasses en cours")}${bloc("attaque", "Attaques en cours")}${bloc("renfort", "Renforts en route")}${stationnees}</table>`;
     }
     /**
     * Lance les comptes à rebours des sorties affichées dans `racine` et branche la saisie des compositions inconnues.
@@ -224,7 +230,7 @@ class VueArmee
         const armes = monProfil.niveauRecherche[RECH.ARMES], bouclier = monProfil.niveauRecherche[RECH.BOUCLIER],
             points = jours.map((jour) => {
                 const p = photos[jour], dehors = VueArmee.somme([p.chasse, p.attaque]);
-                return {t : p.t, tout : VueArmee.armee(VueArmee.somme([p.terrain, p.dome, p.loge, dehors])), dehors : VueArmee.armee(dehors)};
+                return {t : p.t, tout : VueArmee.armee(VueArmee.somme([p.terrain, p.dome, p.loge, p.colonie, dehors])), dehors : VueArmee.armee(dehors)};
             }),
             serie = (name, yAxis, valeur, visible = true) => ({name, yAxis, visible, data : points.map((p) => [p.t, valeur(p)])});
         // nombres d'unités à gauche, puissance de toute l'armée (bonus du bouclier et des armes compris) à droite

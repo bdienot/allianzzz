@@ -134,6 +134,28 @@ const CLE = "chrome:allianzzz_armee_S4";
         TD.synchroniserAttaques(lignesR(), Date.now() + 10);
         const r1 = TD.sorties().find((x) => x.type === "renfort");
         verifier("« Rappeler l'armée » : composition relevée et liée à la ligne des renforts, pas à l'attaque", r1 && r1.unite && r1.unite[0] === 1200 && r1.unite[10] === 7 && TD.total("attaque")[13] === 100 && TD.total("attaque")[0] === 0, JSON.stringify(TD.sorties()));
+        {
+            // page Colonies : troupes stationnées (balisage relevé sur s4, déc. 2026)
+            const pageColo = (...troupes) => { const d = w.document.createElement("div"); d.innerHTML = troupes.map(([nom, t]) => `<div class="caseColonie"><h3>Nom de la colonie: <a href="#">${nom}</a></h3><p>Troupes présentes:<br>${t}<br><br>${t ? `<a href="#">Rappeler l'armée</a> - ` : ""}<a href="#">Libérer la colonie</a></p><p>Cette colonie vous appartient depuis 18m 54s</p></div>`).join(""); return TD.extraireColonies(w.$(d)); };
+            const garde = TD.charger(), T0 = Date.now(), lues = pageColo(["Sam", "323 855 307 Jeunes Soldates Naines<br>156 327 Naines d’Élites<br>6 Tanks d’Élites<br>610 444 Tueuses d’Élites"], ["Vide", ""]);
+            verifier("colonies : troupes de chaque colonie, zéro sans troupe", lues.length === 2 && lues[0].nom === "Sam" && lues[0].unite[0] === 323855307 && lues[0].unite[2] === 156327 && lues[0].unite[11] === 6 && lues[0].unite[13] === 610444 && lues[1].nom === "Vide" && lues[1].unite.every((nb) => nb === 0), JSON.stringify(lues));
+            verifier("colonie : liste illisible, composition inconnue", pageColo(["Sam", "12 Licornes"])[0].unite === null);
+            const vide = new Array(14).fill(0), compte = {garnison : unite(5), lieux : [unite(5), vide, vide], chasse : vide, attaque : vide, colonie : lues[0].unite};
+            verifier("tableau : colonne « En colonie » seulement avec une armée en colonie", /En colonie/.test(VA.tableau(compte)) && !/En colonie/.test(VA.tableau({...compte, colonie : vide})) && /Armées en colonie \(1\)/.test(VA.sorties([], [lues[0]])));
+            // rappel fait depuis un autre appareil : l'armée disparue de la colonie est celle des renforts inconnus
+            TD.sauvegarder([]);
+            TD.synchroniserColonies(lues, T0 - 1000);
+            TD.synchroniserAttaques(lignesR(), T0 + 10);
+            TD.synchroniserColonies(pageColo(["Sam", ""], ["Vide", ""]), T0 + 20);
+            verifier("rappel depuis un autre appareil : composition déduite de la colonie", TD.total("renfort")[0] === 323855307 && !TD.sorties().find((x) => x.type === "renfort").saisie && TD.colonies()[0].unite[0] === 0);
+            TD.sauvegarder([]);
+            TD.synchroniserAttaques(lignesR(), T0 + 30);
+            TD.synchroniserColonies(lues, T0 + 40);
+            TD.synchroniserColonies(pageColo(["Sam", ""]), T0 + 50);
+            verifier("renforts déjà en route avant la dernière lecture de la colonie : composition laissée inconnue", TD.sorties().find((x) => x.type === "renfort").unite === null);
+            w.localStorage.removeItem("allianzzz_colonies");
+            TD.sauvegarder(garde);
+        }
         verifier("colonie sans troupe : rien à relever", TD.troupesColonie(colonie("Aucune troupe").querySelector("a")) === null);
         TD.synchroniserAttaques(lignesR().filter((l) => !l.renfort), Date.now() + 20);
         verifier("renforts arrivés : plus comptés", !TD.sorties().some((x) => x.type === "renfort"));

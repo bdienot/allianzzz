@@ -787,6 +787,21 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
             !ligneW.find(".o_livrer").length && ligneW.find(".o_livrerPart").length === 1 && vueFin.partDirecte("Walk") > 0
             && CC.resume([partHier("Walk")]).autres === 0, ligneW.text().replace(/\s+/g, " "));
     }
+    // historique sur 30 jours : cache assez long, et livraisons des jours passés non relues
+    {
+        const FC = w.ForumConvois, m = Date.parse("2026-12-27T12:00:00+01:00"), h = 3600000, titre = (j) => "Chaîne : livraisons directes du " + j,
+            sujet = (id, j, dernier) => ({id, titre : titre(j), reponses : 1, dernier}),
+            entree = (s, date, lu) => ({signature : s.reponses + "|" + s.dernier, lu, sujet : {titre : s.titre, messages : [{date}]}}),
+            vieux = sujet("v1", "05/12/2026", "05 déc. à 10h00"), hier = sujet("v2", "26/12/2026", "26 déc. à 10h00"), avant = w.localStorage.getItem(FC.CLE_CACHE);
+        verifier("30 jours : livraisons d'un jour passé non relues, sauf dates relatives ; celles d'hier relues après le délai",
+            FC.estFrais(entree(vieux, "05 déc. à 10h00", m - 48 * h), vieux, m) && !FC.estFrais(entree(vieux, "aujourd'hui à 10h00", m - 48 * h), vieux, m)
+            && !FC.estFrais(entree(hier, "26 déc. à 10h00", m - 3 * h), hier, m));
+        const trop = sujet("v3", "20/11/2026", "20 nov. à 10h00");
+        FC.garderSujets({}, {v1 : entree(vieux, "05 déc. à 10h00", m), v3 : entree(trop, "20 nov. à 10h00", m)}, [vieux, trop], m);
+        const garde = JSON.parse(w.localStorage.getItem(FC.CLE_CACHE));
+        verifier("30 jours : un sujet de 22 jours reste en cache, un de 37 jours non", !!garde.v1 && !garde.v3, Object.keys(garde).join());
+        if(avant === null) w.localStorage.removeItem(FC.CLE_CACHE); else w.localStorage.setItem(FC.CLE_CACHE, avant);
+    }
     // VueChaine.historiqueDetaille : un tableau par jour
     {
         const m = Date.parse("2026-12-27T12:00:00+01:00"), h = 3600000,
@@ -807,7 +822,7 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
             jour1.find(".o_histoRoute").length === 2 && jour1.find(".o_histoArrive").length === 1 && !jour2.find(".o_histoRoute").length && /Delta.*80 000.*reste 80 000.*Aucun convoi/.test(txt(jour1)), txt(jour1));
         verifier("historique : chargement réel affiché à côté de la part demandée", /Beta ?7 924 632 ?en route ?Yoyo ?12 088 532/.test(txt(jour1)), txt(jour1));
         verifier("historique : convois d'une même demande regroupés sous leur destinataire", jour2.find("tbody tr").length === 2 && jour2.find(".o_histoQui").length === 1 && jour2.find(".o_histoQui").attr("rowspan") === "2");
-        verifier("historique : mes lignes d'abord et en gras, totaux du jour", txt(jour1.find(".o_histoQui").first()) === "Alpha" && jour1.find("tr.o_mienne").length === 2
+        verifier("historique : mes lignes d'abord, mon nom en gras, totaux du jour", jour1.find(".o_histoQui.o_histoMoi").length === 1 && txt(jour1.find(".o_histoQui").first()) === "Alpha" && jour1.find("tr.o_mienne").length === 2
             && /50 000/.test(txt(jour1.find("tfoot"))) && /En route : 12 163 532/.test(txt(jour1.find("tfoot"))) && /101 000/.test(txt(jour2.find("tfoot"))), txt(jour1.find("tfoot")));
         verifier("historiqueDetaille : vide sans convois", VueChaine.historiqueDetaille({debut : "2026-12-20", convois : [], demandes : []}, "Alpha").includes("Aucun convoi"));
         if(process.env.APERCU) fs.writeFileSync(process.env.APERCU, `<meta charset="utf-8"><link rel="stylesheet" href="file:///${repo.replace(/\\/g, "/")}/css/allianzzz.css"><body style="background:#e8d9a8;width:720px;font:13px Verdana;margin:20px">${div.html()}</body>`);

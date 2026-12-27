@@ -303,24 +303,27 @@
 .o_chaineAlliance tfoot td {font-weight:bold;border-top:1px solid var(--o-couleur3, #bd8d46);padding-top:4px;}
 /* historique détaillé des convois (page Commerce) */
 .o_chaineHistorique {margin-top:18px;padding-top:12px;border-top:1px solid var(--o-couleur3, #bd8d46);}
-.o_histoTable {margin:14px 0 0;table-layout:fixed;border:1px solid var(--o-couleur3, #bd8d46);border-collapse:collapse;font-size:0.95em;}
-.o_histoTable caption {padding:7px 10px;text-align:left;font-size:1.05em;font-weight:bold;color:#ffffff;background:var(--o-titre, #787423);}
-.o_histoTable th, .o_histoTable td {box-sizing:border-box;padding:5px 10px;text-align:left;vertical-align:middle;}
+/* même présentation que le tableau de la chaîne au-dessus : fond clair, lignes serrées, texte normal */
+.o_histoTable {margin:10px 0 0;table-layout:fixed;border:1px solid var(--o-couleur3, #bd8d46);border-radius:6px;border-collapse:separate;border-spacing:0;overflow:hidden;background:rgba(255, 255, 255, 0.35);font-size:12px;line-height:1.4;}
+.o_histoTable caption {padding:4px 2px;text-align:left;font-size:13px;font-weight:bold;}
+.o_histoTable th, .o_histoTable td {box-sizing:border-box;padding:3px 8px;text-align:left;vertical-align:middle;}
 /* mêmes largeurs de colonnes d'un jour à l'autre */
-.o_histoTable th:nth-child(1), .o_histoTable th:nth-child(3) {width:19%;}
-.o_histoTable th:nth-child(2), .o_histoTable th:nth-child(4), .o_histoTable th:nth-child(5) {width:17%;}
+.o_histoTable th:nth-child(1), .o_histoTable th:nth-child(3) {width:18%;}
+.o_histoTable th:nth-child(2) {width:24%;}
+.o_histoTable th:nth-child(4) {width:14%;}
+.o_histoTable th:nth-child(5) {width:15%;}
 .o_histoTable td {overflow-wrap:anywhere;}
-.o_histoTable th {font-size:0.88em;background:var(--o-couleur2, #c9ad63);}
+.o_histoTable th {background:var(--o-couleur2, #c9ad63);}
 .o_histoTable th.o_right, .o_histoTable td.o_right {text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
-.o_histoTable tr.o_histoGroupe td {border-top:1px solid var(--o-couleur3, #bd8d46);}
-.o_histoTable tr.o_mienne td, .o_histoTable .o_histoQui {font-weight:bold;}
-.o_histoTable .o_histoEtat {display:block;font-size:0.85em;font-weight:normal;opacity:0.85;}
+.o_histoTable tbody tr.o_histoGroupe:not(:first-child) td {border-top:1px solid rgba(189, 141, 70, 0.45);}
+.o_histoTable .o_histoMoi {font-weight:bold;}
+.o_histoTable .o_histoEtat {margin-left:4px;font-size:11px;font-weight:normal;opacity:0.85;}
 .o_histoTable .o_histoHeure {white-space:nowrap;}
-.o_histoTable .o_histoAucun {font-weight:normal !important;font-style:italic;opacity:0.75;}
-.o_histoBadge {display:inline-block;padding:1px 8px;border-radius:9px;font-size:0.85em;font-weight:bold;white-space:nowrap;color:#ffffff;}
+.o_histoTable .o_histoAucun {font-style:italic;opacity:0.75;}
+.o_histoBadge {display:inline-block;padding:0 7px;border-radius:8px;font-size:10.5px;line-height:1.5;font-weight:bold;white-space:nowrap;color:#ffffff;}
 .o_histoArrive {background:#2f6b2f;}
 .o_histoRoute {background:#9a4a00;}
-.o_histoTable tfoot td {font-weight:bold;border-top:2px solid var(--o-couleur3, #bd8d46);background:var(--o-couleur2, #c9ad63);}
+.o_histoTable tfoot td {font-weight:bold;border-top:1px solid var(--o-couleur3, #bd8d46);}
 
 /* préférences */
 .o_prefNote {font-size:0.88em;margin:4px 0 6px;opacity:0.9;}

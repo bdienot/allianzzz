@@ -72,7 +72,7 @@ sujet, et chaque événement (convoi envoyé, annulé, demande close) un message
 - **Clôture automatique** dès que les messages du jeu montrent toute la demande reçue. Un convoi seulement annoncé sur
   le forum ne la clôt jamais (n'importe quel membre peut y écrire) : « Clore » reste là pour clore à la main. Les
   conversations « Convoi reçu » lues sont marquées comme lues dans le jeu.
-- **Historique des convois** (7 ou 14 jours) : un tableau par jour, qui réunit par destinataire la part demandée et les convois
+- **Historique des convois** (7, 14 ou 30 jours) : un tableau par jour, qui réunit par destinataire la part demandée et les convois
   arrivés ; les convois en route sont dans celui d'aujourd'hui. Les quantités sont les chargements réels, même au-delà de la
   part demandée.
 - **Rappel** du nombre de demandes de part ouvertes dans la colonne de gauche, sous les membres de l'alliance (forum relu
@@ -106,7 +106,7 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
   « Synthèse » ajoutée au menu « Fourmilière » du jeu. Elle s'ouvre sur `fourmiliere.php#o_synthese` (onglets
   `#o_armee`, `#o_historique` et `#o_chaine`) ; sans ce marqueur, la page « Ma Fourmilière » du jeu reste telle quelle.
   L'onglet **Chaîne** suit les livraisons de la chaîne d'après le forum (lecture seule) : convois en route, demandes de
-  part ouvertes, et historique sur 7 ou 14 jours (bois livré par jour, envoyé et reçu par vous, détail des convois).
+  part ouvertes, et historique sur 7, 14 ou 30 jours (bois livré par jour, envoyé et reçu par vous, détail des convois).
 - **Historique TDC** : lecture des rapports de la messagerie (attaques, invasions, butins, chasses, rébellions),
   graphique d'évolution, statistiques et filtres ; historique conservé sans limite, uniquement sur votre ordinateur.
 - **Armée** : colonnes « En chasse », « En attaque » et « Total » ajoutées au tableau du jeu, et sorties en cours
@@ -115,6 +115,7 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
   ou avant l'installation : toujours pour une attaque (page Armée), avec le Compte+ pour une chasse (page Ressources).
   Les renforts en route (armée rappelée d'une colonie) comptent dans la colonne « En attaque » : leur composition est
   relevée sur la page Colonies au clic sur « Rappeler l'armée », sinon elle se saisit à la main.
+  Une armée stationnée dans une de vos colonies compte aussi : colonne « En colonie », lue sur la page Colonies.
 
 ### Vos données et le jeu ###
 - **Rien ne quitte votre navigateur**, sauf les demandes de convois, écrites sur le forum de votre alliance.
