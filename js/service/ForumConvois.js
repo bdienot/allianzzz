@@ -251,11 +251,11 @@ class ForumConvois
             if(demande.part) for(const c of demande.convois)
                 if(!String(c.id).startsWith("r") && c.poste && ForumConvois.estAujourdhui(c.poste)){
                     const cle = c.expediteur.toLowerCase();
-                    envois.set(cle, (envois.get(cle) || 0) + c.materiaux);
+                    envois.set(cle, (envois.get(cle) || 0) + DemandeConvoi.reel(c).m);
                 }
             if(!demande.close) demandes.push(demande);
             else if(demande.part && ForumConvois.estAujourdhui(demande.date)){
-                const cle = demande.demandeur.toLowerCase(), {livre, route} = demande.bilan(maintenant);
+                const cle = demande.demandeur.toLowerCase(), {livre, route} = demande.bilanReel(maintenant);
                 servis.set(cle, (servis.get(cle) || 0) + Math.max(demande.recu.m, livre.m + route.m));
             }
         }
@@ -460,10 +460,10 @@ class ForumConvois
             if(!demande || !demande.part) continue;
             const jourDemande = ForumConvois.jourForum(demande.date, maintenant) || jourDernier;
             if(!demande.close ? !jourDemande : !dansPeriode(jourDemande)) continue;
-            const {livre, route, reste} = demande.bilan(maintenant);
+            const {livre, route} = demande.bilanReel(maintenant), {reste} = demande.bilan(maintenant);
             demandes.push({jour : jourDemande, demandeur : demande.demandeur, demande : demande.materiaux, livre : livre.m, route : route.m, reste : reste.m, close : !!demande.close});
-            for(const c of demande.convois) if(c.materiaux > 0)
-                convois.push({jour : jourDemande, type : "demande", donneur : c.expediteur, destinataire : demande.demandeur, bois : c.materiaux, arrivee : c.arrivee});
+            for(const c of demande.convois) if(DemandeConvoi.reel(c).m > 0)
+                convois.push({jour : jourDemande, type : "demande", donneur : c.expediteur, destinataire : demande.demandeur, bois : DemandeConvoi.reel(c).m, arrivee : c.arrivee});
         }
         for(const [jourLiv, sujets] of parJour)
             for(const l of ForumConvois.livraisons(sujets)) convois.push({jour : jourLiv, type : "direct", donneur : l.donneur, destinataire : l.pseudo, bois : l.bois, arrivee : l.arrivee});
@@ -516,10 +516,10 @@ class ForumConvois
             if(!demande || !demande.part) continue;
             const jourDemande = ForumConvois.jourForum(demande.date, quand) || jourDernier;
             if(!demande.close ? !jourDemande : !dansPeriode(jourDemande)) continue;
-            const {livre, route, reste} = demande.bilan(maintenant);
+            const {livre, route} = demande.bilanReel(maintenant), {reste} = demande.bilan(maintenant);
             demandes.push({jour : jourDemande, demandeur : demande.demandeur, demande : demande.materiaux, livre : livre.m, route : route.m, reste : reste.m, close : !!demande.close});
-            for(const c of demande.convois) if(c.materiaux > 0)
-                convois.push({jour : jourDemande, type : "demande", donneur : c.expediteur, destinataire : demande.demandeur, bois : c.materiaux, arrivee : c.arrivee});
+            for(const c of demande.convois) if(DemandeConvoi.reel(c).m > 0)
+                convois.push({jour : jourDemande, type : "demande", donneur : c.expediteur, destinataire : demande.demandeur, bois : DemandeConvoi.reel(c).m, arrivee : c.arrivee});
         }
         for(const [jourLiv, sujets] of parJour)
             for(const l of ForumConvois.livraisons(sujets)) convois.push({jour : jourLiv, type : "direct", donneur : l.donneur, destinataire : l.pseudo, bois : l.bois, arrivee : l.arrivee});

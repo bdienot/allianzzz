@@ -127,6 +127,23 @@ verifier("tableau : reste de la demande de Walk", /5\s456\s456/.test(ligneWalk.f
         cellule("Walk", 4) + " | " + cellule("Lycaon", 4) + " | " + hr.find("tfoot").text());
     verifier("« Livrer » et « Clore » sous l'état de la demande, dans la même colonne",
         hr.find("tbody tr").filter((j, tr) => w.$(tr).find("td").first().text() === "Lycaon").find("td").eq(2).find(".o_livrerPart").length === 1);
+    // convoi à recevoir vu dans le jeu, sans annonce sur le forum (expéditeur sans l'extension)
+    {
+        const arr = Date.now() + 7 * 3600e3, vueE = new CC([], {}, {horsCommerce : true}),
+            mienne = new D({sujet : "7", demandeur : "Zorgzebu", materiaux : 9214472, part : true}),
+            lire = () => { const x = w.$("<div>").html(vueE.blocChaine()); return x.find("tbody tr.o_mienne td").map((i, td) => w.$(td).text().replace(/\s+/g, " ")).get(); };
+        vueE._demandes = [mienne];
+        w.localStorage.setItem(CC.CLE_ENTRANTS, JSON.stringify([{de : "Yadox", bois : 9000000, arrivee : arr}, {de : "Walk", bois : 5, arrivee : Date.now() - 1000}]));
+        const l1 = lire();
+        verifier("convoi entrant non annoncé : « En route » de ma ligne et reste de ma demande diminué ; convoi arrivé ignoré",
+            /9 000 000 · .*Yadox/.test(l1[3]) && !/Walk/.test(l1[3]) && /reste 214 472/.test(l1[2]), l1.join(" | "));
+        mienne.convois = [{id : "a", expediteur : "yadox", nourriture : 0, materiaux : 9000000, annonce : {n : 0, m : 9000000}, arrivee : arr + 60000}];
+        const l2 = lire();
+        verifier("convoi entrant déjà annoncé sur le forum : compté une seule fois", (l2[3].match(/9 000 000/g) || []).length === 1 && /reste 214 472/.test(l2[2]), l2.join(" | "));
+        const hist = VueChaine.historiqueDetaille({debut : "2026-01-01", demandes : [], convois : [{jour : "2026-12-27", type : "jeu", donneur : "Yadox", destinataire : "Zorgzebu", bois : 5, arrivee : arr}]}, "Zorgzebu");
+        verifier("historique : convoi vu dans le jeu, en route dans le tableau d'aujourd'hui", /Aujourd'hui/.test(hist) && />En route</.test(hist) && /sans demande/.test(hist));
+        w.localStorage.removeItem(CC.CLE_ENTRANTS);
+    }
     // page Commerce : la chaîne de l'alliance est toujours affichée (pas repliable)
     const surCommerce = new CC([], {}, {});
     surCommerce._demandes = vue._demandes;
@@ -526,7 +543,7 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
         avecRecus.recus.length === 2 && avecRecus.recu.m === 3000000 && parId("c1") && parId("c1").recu && parId("r901") && parId("r901").expediteur === "Mocte",
         JSON.stringify(avecRecus.convois));
     verifier("convois reçus prioritaires : une annonce écrite à la main ne masque pas un vrai convoi ; demande reçue",
-        !parId("faux") && avecRecus.estRecue() && avecRecus.bilan(t0 + 8000000).reste.m === 0, JSON.stringify(avecRecus.convois));
+        parId("faux").materiaux === 0 && avecRecus.estRecue() && avecRecus.bilan(t0 + 8000000).reste.m === 0, JSON.stringify(avecRecus.convois));
     const sansRecu = D.depuisSujet(sujetRecu([ligneDemande, {auteur : "Walk", texte : D.messageConvoi({id : "faux", nourriture : 0, materiaux : 3000000, arrivee : t0})}]), t0 + 8000000);
     verifier("convoi annoncé seulement sur le forum : la demande semble livrée mais n'est pas reçue (pas de clôture automatique)",
         sansRecu.estComplete(t0 + 8000000) && !sansRecu.estRecue());
@@ -566,6 +583,39 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
     await vueRecus.confirmerRecus([dC]);
     verifier("reçu en partie : noté (le reste baisse pour les donneurs), demande laissée ouverte", postes.length === 1 && D.lireLigne(postes[0]).type === "r", JSON.stringify(postes));
     w.localStorage.removeItem(CR.CLE);
+    // convoi en route vers le joueur, annoncé par lui quand l'expéditeur n'a pas l'extension
+    {
+        const m = Date.now(), arr = m + 7 * 3600e3, postesE = [], forumE = {ajouter : async (d, t) => postesE.push(t)},
+            convoi = (joueur, materiaux) => ({envoi : false, joueur, nourriture : 0, materiaux, fin : w.moment(arr), secondes : 7 * 3600}),
+            sujetE = (...suite) => D.depuisSujet({id : "50", titre : "", ferme : false, messages : [ligneDemande, ...suite].map((x, i) => ({id : String(i + 1), date : "", ...x}))}, m),
+            vueE = (convois, lisibles = true) => { const v = new CC(convois, forumE, {}); v._entrantsLisibles = lisibles;
+                w.localStorage.setItem(CC.CLE_ENTRANTS, JSON.stringify(convois.map((c) => ({de : c.joueur, bois : c.materiaux, arrivee : arr})))); return v; };
+        const poste1 = await vueE([convoi("Walk", 12088532)]).annoncerEntrants([sujetE()]);
+        verifier("convoi en route non annoncé : noté dans la demande", poste1 && postesE.length === 1 && D.lireLigne(postesE[0]).type === "e" && /Convoi en route de Walk/.test(postesE[0]), postesE.join());
+        const relue = sujetE({auteur : "Zorgzebu", texte : postesE[0]}), c0 = relue.convois[0];
+        verifier("relu : en route au nom de l'expéditeur, plus rien à livrer, chargement entier affiché",
+            relue.convois.length === 1 && c0.expediteur === "Walk" && relue.bilan(m).reste.m === 0 && relue.bilan(m).route.m === 3000000 && D.reel(c0).m === 12088532 && relue.bilanReel(m).route.m === 12088532, JSON.stringify(relue.convois));
+        verifier("même ligne écrite par un autre membre : ignorée", sujetE({auteur : "Bob", texte : postesE[0]}).convois.length === 0);
+        await vueE([convoi("Walk", 12088532)]).annoncerEntrants([relue]);
+        await vueE([convoi("Walk", 12088532)]).annoncerEntrants([sujetE()]);
+        verifier("déjà annoncé sur le forum, ou par un autre onglet de cet appareil : rien n'est posté", postesE.length === 1);
+        const parWalk = {auteur : "Walk", texte : D.messageConvoi({id : "w1", nourriture : 0, materiaux : 12088532, arrivee : arr + 60000})};
+        await vueE([convoi("Walk", 12088532)]).annoncerEntrants([sujetE(parWalk)]);
+        const deux = [sujetE({auteur : "Zorgzebu", texte : postesE[0]}, parWalk), sujetE(parWalk, {auteur : "Zorgzebu", texte : postesE[0]})];
+        verifier("annoncé par l'expéditeur : rien n'est posté ; annoncé des deux côtés : compté une fois", postesE.length === 1 && deux.every((d) => d.convois.length === 1 && d.convois[0].id === "w1"));
+        const recuE = sujetE({auteur : "Zorgzebu", texte : postesE[0]}, {auteur : "Zorgzebu", texte : D.messageRecu({id : "77", de : "Walk", nourriture : 0, materiaux : 12088532, date : arr + 60000})});
+        verifier("reçu ensuite : l'annonce est confirmée, sans doublon", recuE.convois.length === 1 && recuE.convois[0].recu && recuE.estRecue());
+        await vueE([], false).annoncerEntrants([sujetE({auteur : "Zorgzebu", texte : postesE[0]})]);
+        verifier("page Commerce mal lue : aucune annonce retirée", postesE.length === 1);
+        await vueE([]).annoncerEntrants([sujetE({auteur : "Zorgzebu", texte : postesE[0]})]);
+        verifier("convoi annulé dans le jeu : annonce retirée", postesE.length === 2 && D.lireLigne(postesE[1]).type === "x"
+            && sujetE({auteur : "Zorgzebu", texte : postesE[0]}, {auteur : "Zorgzebu", texte : postesE[1]}).convois.length === 0);
+        const boite = vueE([convoi("Mocte", 5)]);
+        boite._horsCommerce = true;
+        verifier("boîte Convois ou aucune demande ouverte : rien n'est posté", !(await boite.annoncerEntrants([sujetE()])) && !(await vueE([convoi("Mocte", 5)]).annoncerEntrants([])) && postesE.length === 2);
+        w.localStorage.removeItem(CC.CLE_ENTRANTS);
+        w.localStorage.removeItem(CC.CLE_ANNONCES);
+    }
     // verrou du navigateur (non réentrant, absent de jsdom) : la messagerie est lue sous le verrou sans le redemander
     {
         const files = {}, tick = () => new Promise((r) => setTimeout(r, 0));
@@ -737,37 +787,30 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
             !ligneW.find(".o_livrer").length && ligneW.find(".o_livrerPart").length === 1 && vueFin.partDirecte("Walk") > 0
             && CC.resume([partHier("Walk")]).autres === 0, ligneW.text().replace(/\s+/g, " "));
     }
-    // VueChaine.historiqueDetaille
+    // VueChaine.historiqueDetaille : un tableau par jour
     {
-        const suivi = {
-            debut : "2026-12-20",
-            convois : [
-                {jour : "2026-12-26", type : "demande", donneur : "Alpha", destinataire : "Beta", bois : 100000, arrivee : Date.now() - 3600000},
-                {jour : "2026-12-26", type : "direct", donneur : "Gamma", destinataire : "Alpha", bois : 50000, arrivee : Date.now() - 1800000},
-                {jour : "2026-12-25", type : "demande", donneur : "Beta", destinataire : "Gamma", bois : 200000, arrivee : Date.now() - 86400000},
-                {jour : "2026-12-26", type : "direct", donneur : "Alpha", destinataire : "Delta", bois : 75000, arrivee : Date.now() + 3600000}
-            ],
+        const m = Date.parse("2026-12-27T12:00:00+01:00"), h = 3600000,
+            suivi = {debut : "2026-12-21", convois : [
+                {jour : "2026-12-27", type : "demande", donneur : "Yoyo", destinataire : "Beta", bois : 12088532, arrivee : m + 5 * h},
+                {jour : "2026-12-26", type : "demande", donneur : "Alpha", destinataire : "Gamma", bois : 75000, arrivee : m + h},
+                {jour : "2026-12-27", type : "direct", donneur : "Gamma", destinataire : "Alpha", bois : 50000, arrivee : m - h},
+                {jour : "2026-12-26", type : "demande", donneur : "Alpha", destinataire : "Beta", bois : 100000, arrivee : m - 20 * h},
+                {jour : "2026-12-26", type : "demande", donneur : "Yoyo", destinataire : "Beta", bois : 1000, arrivee : m - 19 * h}],
             demandes : [
-                {jour : "2026-12-26", demandeur : "Beta", demande : 100000, livre : 100000, route : 0, reste : 0, close : true},
-                {jour : "2026-12-26", demandeur : "Gamma", demande : 80000, livre : 30000, route : 50000, reste : 0, close : false}
-            ]
-        };
-        const html = VueChaine.historiqueDetaille(suivi, "Alpha");
-        const div = w.$("<div>").html(html);
-        verifier("historiqueDetaille : convois en route affichés", div.find(".o_histoTitre").first().text().includes("En route") && div.find("table").first().find("tbody tr").not(".o_histoJour").length === 1,
-            div.find("table").first().html());
-        verifier("historiqueDetaille : convois arrivés groupés par jour", div.find(".o_histoJour").length >= 2,
-            div.find(".o_histoJour").length);
-        verifier("historiqueDetaille : lignes de convois individuels", div.find("table").eq(1).find("tbody tr").not(".o_histoJour").length === 3,
-            div.find("table").eq(1).find("tbody tr").not(".o_histoJour").length);
-        verifier("historiqueDetaille : mes convois en gras (o_mienne)", div.find("tr.o_mienne").length >= 2,
-            div.find("tr.o_mienne").length);
-        verifier("historiqueDetaille : demandes ouvertes et closes séparées", div.text().includes("Ouvertes") && div.text().includes("Closes"),
-            div.text().slice(div.text().indexOf("Demandes"), div.text().indexOf("Demandes") + 200));
-        verifier("historiqueDetaille : totaux en pied de tableau", div.find("tfoot").length >= 2
-            && div.find("tfoot").eq(0).text().includes("Total en route") && div.find("tfoot").eq(1).text().includes("convois"),
-            div.find("tfoot").eq(0).text() + " | " + div.find("tfoot").eq(1).text());
+                {jour : "2026-12-27", demandeur : "Beta", demande : 7924632, livre : 0, route : 12088532, reste : 0, close : false},
+                {jour : "2026-12-27", demandeur : "Delta", demande : 80000, livre : 0, route : 0, reste : 80000, close : false},
+                {jour : "2026-12-26", demandeur : "Beta", demande : 90000, livre : 101000, route : 0, reste : 0, close : true}]},
+            div = w.$("<div>").html(VueChaine.historiqueDetaille(suivi, "Alpha", m)), tables = div.find("table"),
+            txt = (e) => e.text().replace(/\s+/g, " ").trim(), jour1 = tables.eq(0), jour2 = tables.eq(1);
+        verifier("historique : un tableau par jour, aujourd'hui en premier", tables.length === 2 && /^Aujourd'hui, dimanche 27 décembre$/.test(txt(jour1.find("caption"))) && /^Samedi 26 décembre$/.test(txt(jour2.find("caption"))), txt(div.find("caption")));
+        verifier("historique : convois en route tous dans le tableau d'aujourd'hui, avec les convois arrivés et les demandes",
+            jour1.find(".o_histoRoute").length === 2 && jour1.find(".o_histoArrive").length === 1 && !jour2.find(".o_histoRoute").length && /Delta.*80 000.*reste 80 000.*Aucun convoi/.test(txt(jour1)), txt(jour1));
+        verifier("historique : chargement réel affiché à côté de la part demandée", /Beta ?7 924 632 ?en route ?Yoyo ?12 088 532/.test(txt(jour1)), txt(jour1));
+        verifier("historique : convois d'une même demande regroupés sous leur destinataire", jour2.find("tbody tr").length === 2 && jour2.find(".o_histoQui").length === 1 && jour2.find(".o_histoQui").attr("rowspan") === "2");
+        verifier("historique : mes lignes d'abord et en gras, totaux du jour", txt(jour1.find(".o_histoQui").first()) === "Alpha" && jour1.find("tr.o_mienne").length === 2
+            && /50 000/.test(txt(jour1.find("tfoot"))) && /En route : 12 163 532/.test(txt(jour1.find("tfoot"))) && /101 000/.test(txt(jour2.find("tfoot"))), txt(jour1.find("tfoot")));
         verifier("historiqueDetaille : vide sans convois", VueChaine.historiqueDetaille({debut : "2026-12-20", convois : [], demandes : []}, "Alpha").includes("Aucun convoi"));
+        if(process.env.APERCU) fs.writeFileSync(process.env.APERCU, `<meta charset="utf-8"><link rel="stylesheet" href="file:///${repo.replace(/\\/g, "/")}/css/allianzzz.css"><body style="background:#e8d9a8;width:720px;font:13px Verdana;margin:20px">${div.html()}</body>`);
     }
     console.log(`\n${ok} OK, ${ko} KO`);
     process.exit(ko ? 1 : 0);

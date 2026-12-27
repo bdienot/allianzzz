@@ -143,12 +143,12 @@ class PageFourmiliere
         // seule la dernière lecture demandée s'affiche (clics rapides sur 7 / 14 jours ou Actualiser)
         const jeton = this._jetonChaine = (this._jetonChaine || 0) + 1;
         const moi = typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "", maintenant = Date.now(),
-            periode = (n) => `<button type="button" class="o_button o_ar_filtre o_ch_periode${jours === n ? " o_ar_filtreActif" : ""}" data-jours="${n}">${n} jours</button>`,
+            periode = (n) => `<button type="button" class="o_button o_ar_filtre o_ch_periode${jours === n ? " o_ar_filtreActif" : ""}" aria-pressed="${jours === n}" data-jours="${n}">${n} jours</button>`,
             remplir = (suivi) => {
                 conteneur.html(`
                     <div class="o_fm_bloc o_ar_bloc"><h3>🚚 En cours</h3>${VueChaine.enCours(suivi, moi, maintenant)}</div>
                     <div class="o_fm_bloc o_ar_bloc"><h3>📋 Demandes de part ouvertes</h3>${VueChaine.demandesOuvertes(suivi, moi)}</div>
-                    <div class="o_fm_bloc o_ar_bloc"><h3>📜 Historique</h3><p class="o_ar_filtres">${periode(7)} ${periode(14)}</p>
+                    <div class="o_fm_bloc o_ar_bloc"><h3>📜 Historique</h3><p class="o_ar_filtres"><span class="o_segments">${periode(7)}${periode(14)}</span></p>
                         ${VueChaine.historique(suivi, moi, maintenant)}
                         <p class="o_ar_note">D'après le forum de l'alliance : convois des demandes faites avec « Demander ma part » et livraisons directes
                         (« Livrer » du tableau de la chaîne). Un convoi est rangé au jour de la demande ou de la livraison : servir aujourd'hui la demande
@@ -193,7 +193,7 @@ class PageFourmiliere
         if(!conteneur.children().length) conteneur.html("<p class='o_ar_vide'>Lecture de l'armée…</p>");
         Promise.all([TroupesDehors.compter(forcer), StockageArmee.lire()]).then(([compte, historique]) => {
             const filtre = this._filtreJournal || "",
-                bouton = (type, libelle) => `<button type="button" class="o_button o_ar_filtre${filtre === type ? " o_ar_filtreActif" : ""}" data-type="${type}">${libelle}</button>`;
+                bouton = (type, libelle) => `<button type="button" class="o_button o_ar_filtre${filtre === type ? " o_ar_filtreActif" : ""}" aria-pressed="${filtre === type}" data-type="${type}">${libelle}</button>`;
             conteneur.html(`
                 <div class="o_fm_bloc o_ar_bloc"><h3>⚔️ Armée complète</h3>${VueArmee.tableau(compte)}
                     <p class="o_ar_pied">${compte.lu ? `Lue ${moment(compte.lu).fromNow()}` : "Lecture incomplète"} · <button type="button" id="o_ar_actualiser" class="o_button">Actualiser</button> · <a href="Armee.php">Page Armée</a></p></div>
@@ -203,7 +203,7 @@ class PageFourmiliere
                     l'attaque et la défense de toute l'armée, bonus du bouclier et des armes compris (comme dans le tableau ci-dessus).
                     Un clic sur un nom de la légende affiche ou masque sa courbe.</p></div>
                 <div class="o_fm_bloc o_ar_bloc"><h3>📜 Journal des sorties (${historique.journal.length})</h3>
-                    <p class="o_ar_filtres">${bouton("", "Tout")} ${bouton("chasse", "Chasses")} ${bouton("attaque", "Attaques")}</p>
+                    <p class="o_ar_filtres"><span class="o_segments">${bouton("", "Tout")}${bouton("chasse", "Chasses")}${bouton("attaque", "Attaques")}</span></p>
                     ${VueArmee.bilanPertes(historique.journal.filter((s) => !filtre || s.type === filtre))}
                     ${VueArmee.journal(historique.journal, filtre)}
                     <p class="o_ar_note">Les pertes sont lues dans les rapports de chasse et de combat, au fil de l'analyse de la messagerie (au plus toutes les 15 minutes).</p></div>`);

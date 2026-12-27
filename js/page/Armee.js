@@ -52,7 +52,7 @@ class PageArmee
             $(".o_ar_ajout").remove();
             // trois colonnes de plus dans le tableau du jeu
             table.find("td[colspan=10]").attr("colspan", 13);
-            table.find("strong.pas_sur_telephone").first().closest("tr").append(`<td class="o_ar_ajout o_ar_col o_gras" title="Troupes parties en chasse">En chasse</td><td class="o_ar_ajout o_ar_col o_gras" title="Troupes parties en attaque">En attaque</td><td class="o_ar_ajout o_ar_col o_gras" title="Garnison, chasses et attaques">Total</td>`);
+            table.find("strong.pas_sur_telephone").first().closest("tr").append(`<td class="o_ar_ajout o_ar_col o_gras" title="Troupes parties en chasse">En chasse</td><td class="o_ar_ajout o_ar_col o_gras" title="Troupes parties en attaque, et renforts qui en reviennent">En attaque</td><td class="o_ar_ajout o_ar_col o_gras" title="Garnison, chasses, attaques et renforts">Total</td>`);
             table.find("tr[align=center]").each((i, tr) => {
                 const indice = i < NB_UNITES ? TroupesDehors.indiceUnite($(tr).find(".pas_sur_telephone").text()) : -1;
                 if(indice < 0) return $(tr).append(`<td class="o_ar_ajout" colspan="3"></td>`);
@@ -62,7 +62,7 @@ class PageArmee
             // sorties en cours, sous le tableau
             const dehors = VueArmee.armee(compte.dehors), inconnues = compte.sorties.filter((s) => !s.unite).length,
                 resume = dehors.getSommeUnite() ? `<p class="o_ar_resume">Troupes dehors : <span class="o_gras">${numeral(dehors.getSommeUnite()).format()}</span> unités, ${IMG_ATT} ${numeral(dehors.getTotalAtt(monProfil.niveauRecherche[RECH.ARMES])).format()}, ${IMG_POMME} ${numeral(Math.round(dehors.getConsommation(1))).format()} par jour.</p>` : "",
-                note = inconnues ? `<p class="o_ar_note">${inconnues > 1 ? inconnues + " sorties ont été lancées" : "Une sortie a été lancée"} sans l'extension ou depuis un autre navigateur : sa composition est inconnue et ne compte pas dans les totaux tant qu'elle n'est pas saisie.</p>` : "";
+                note = inconnues ? `<p class="o_ar_note">${inconnues > 1 ? `${inconnues} sorties ont une composition inconnue : elles ne comptent pas dans les totaux tant qu'elles ne sont pas saisies` : "Une sortie a une composition inconnue : elle ne compte pas dans les totaux tant qu'elle n'est pas saisie"} (lancée sans l'extension ou depuis un autre navigateur, ou renforts rappelés d'une colonie).</p>` : "";
             table.after(`<div id="o_ar_bloc" class="simulateur o_ar_ajout o_ar_bloc"><h3>Sorties en cours</h3>${VueArmee.sorties(compte.sorties)}${resume}${note}
                 <p class="o_ar_pied"><a href="fourmiliere.php#o_armee">Synthèse et historique de l'armée</a> · <button type="button" id="o_ar_actualiser" class="o_button">Actualiser</button></p></div>`);
             // même largeur que le tableau de la garnison (qui prend celle de son contenu), centré comme lui

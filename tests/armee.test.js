@@ -112,6 +112,35 @@ const CLE = "chrome:allianzzz_armee_S4";
     s = TD.sorties();
     verifier("composition du jeu : attaque lancée ailleurs complétée, envoi corrigé", s.find((x) => x.id == 900).unite[0] === 1590 && s.find((x) => x.id == 900).unite[1] === 305 && s.find((x) => x.id == 901).unite[1] === 41 && s.find((x) => x.id == 901).lieu == 3, JSON.stringify(s.filter((x) => x.type == "attaque")));
     verifier("lieu et cible du jeu : gardés pour l'attaque lancée ailleurs, celui de l'envoi conservé", s.find((x) => x.id == 900).lieu === 2 && s.find((x) => x.id == 900).cible === "Autre" && s.find((x) => x.id == 901).lieu === 3, JSON.stringify(s.filter((x) => x.type == "attaque")));
+    // renforts : armée rappelée d'une colonie (balisage relevé sur s4, déc. 2026)
+    {
+        const htmlRenfort = `<center><h3>Attaque(s) en cours</h3>- Des renforts arrivent dans <span id="attaque_990">27m</span><br><script>reste(1629, "attaque_990")</script>${ligneJeu(991, "Bob", "100 Tueuses d’Élites", 3273)}</center>`;
+        const colonie = (troupes) => { const d = w.document.createElement("div"); d.innerHTML = `<p>Troupes présentes:<br>${troupes}<br><a href="colonies.php?retour=9445&t=n814">Rappeler l'armée</a> - <a href="#">Libérer la colonie</a></p>`; return d; };
+        const lignesR = () => { const d = w.document.createElement("div"); d.innerHTML = htmlRenfort; return TD.extraireAttaques(w.$(d), Date.now() + 10); };
+        const sauve = TD.charger();
+        TD.sauvegarder([]);
+        TD.synchroniserAttaques(lignesR(), Date.now() + 10);
+        const r0 = TD.sorties().find((x) => x.type === "renfort");
+        verifier("renforts listés avec une composition inconnue, à saisir", r0 && r0.id == 990 && r0.unite === null && TD.sorties().length === 2 && /Renforts en route/.test(VA.sorties(TD.sorties())), JSON.stringify(TD.sorties()));
+        const saisie = new w.Armee();
+        saisie.parseArmee("76 797 798 jsn, 1 669 910 sn, 69 tk, 543 023 te");
+        verifier("renforts saisis : comptés", TD.completer("renfort", 990, saisie.unite) && TD.total("renfort")[0] === 76797798 && TD.total("renfort")[1] === 1669910 && TD.total("renfort")[10] === 69 && TD.total("renfort")[13] === 543023, TD.total("renfort").join());
+        TD.sauvegarder([]);
+        TD.suivreFormulaires();
+        const page = colonie("1 200 Jeunes Soldates Naines<br>7 Tanks");
+        w.document.body.appendChild(page);
+        page.addEventListener("click", (e) => e.preventDefault());
+        page.querySelector("a").click();
+        TD.synchroniserAttaques(lignesR(), Date.now() + 10);
+        const r1 = TD.sorties().find((x) => x.type === "renfort");
+        verifier("« Rappeler l'armée » : composition relevée et liée à la ligne des renforts, pas à l'attaque", r1 && r1.unite && r1.unite[0] === 1200 && r1.unite[10] === 7 && TD.total("attaque")[13] === 100 && TD.total("attaque")[0] === 0, JSON.stringify(TD.sorties()));
+        verifier("colonie sans troupe : rien à relever", TD.troupesColonie(colonie("Aucune troupe").querySelector("a")) === null);
+        TD.synchroniserAttaques(lignesR().filter((l) => !l.renfort), Date.now() + 20);
+        verifier("renforts arrivés : plus comptés", !TD.sorties().some((x) => x.type === "renfort"));
+        page.remove();
+        TD.sauvegarder(sauve);
+        w.$(w.document).off(".o_troupesDehors");
+    }
     verifier("saisie d'une composition inconnue", TD.completer("chasse", chasses[0].id, unite(250000)) && TD.total("chasse")[0] == 256000 && TD.sorties().find((x) => x.id == chasses[0].id).saisie === true);
     verifier("saisie vide refusée", !TD.completer("chasse", chasses[1].id, unite(0)));
     // Compte+ : composition écrite par le jeu sous chaque chasse de Ressources.php (balisage relevé sur s5, déc. 2026)

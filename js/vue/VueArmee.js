@@ -94,11 +94,12 @@ class VueArmee
     static libelleSortie(sortie)
     {
         if(sortie.type === "chasse") return sortie.terrain ? `Chasse de ${numeral(sortie.terrain).format()} cm²` : "Chasse";
+        if(sortie.type === "renfort") return "Renforts";
         const lieu = sortie.lieu ? ` (${["Terrain de Chasse", "Fourmilière", "Loge Impériale"][sortie.lieu - 1]})` : "";
         return sortie.cible ? `Attaque de <a href="Membre.php?Pseudo=${encodeURIComponent(sortie.cible)}">${Texte.echapper(sortie.cible)}</a>${lieu}` : "Attaque" + lieu;
     }
     /**
-    * Sorties en cours : chasses puis attaques, avec le retour, un compte à rebours et la composition.
+    * Sorties en cours : chasses, attaques puis renforts, avec le retour, un compte à rebours et la composition.
     * Une sortie sans composition propose de la saisir. À faire suivre de VueArmee.animer.
     *
     * @param {Array} sorties TroupesDehors.sorties()
@@ -119,7 +120,7 @@ class VueArmee
                     </tr>`).join("");
         };
         if(!sorties.length) return "<p class='o_ar_vide'>Aucune chasse ni attaque en cours.</p>";
-        return `<table class="o_ar_sorties" cellspacing="0">${bloc("chasse", "Chasses en cours")}${bloc("attaque", "Attaques en cours")}</table>`;
+        return `<table class="o_ar_sorties" cellspacing="0">${bloc("chasse", "Chasses en cours")}${bloc("attaque", "Attaques en cours")}${bloc("renfort", "Renforts en route")}</table>`;
     }
     /**
     * Lance les comptes à rebours des sorties affichées dans `racine` et branche la saisie des compositions inconnues.

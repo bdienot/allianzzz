@@ -36,6 +36,16 @@ const convois = C.lireConvois();
 verifier("2 convois lus", convois.length == 2, convois.length);
 verifier("envoi Bob", convois[0].envoi && convois[0].joueur == "Bob" && convois[0].nourriture == 12000 && convois[0].materiaux == 3500 && convois[0].secondes == 2 * 3600 + 5 * 60 + 10, JSON.stringify({...convois[0], elt : null, fin : null}));
 verifier("réception Alice", !convois[1].envoi && convois[1].joueur == "Alice" && convois[1].nourriture == 500 && convois[1].secondes == 45 * 60 + 3);
+// ligne relevée sur s5 (déc. 2026) : <span class="gras">, nombre réécrit par Optizzz
+{
+    const div = w.document.createElement("span");
+    div.className = "gras";
+    div.innerHTML = `- Vous allez recevoir 0 <img> et <span class="optizzz-compact"><span class="optizzz-compact-full">12 088 532</span></span> <img> de <a href="Membre.php?Pseudo=YoyoSantos">YoyoSantos</a> dans 7H 5m 20s `;
+    w.document.getElementById("centre").appendChild(div);
+    const lu = C.lireConvois().find((c) => c.joueur === "YoyoSantos");
+    verifier("convoi à recevoir dans un <span class=gras> : lu", lu && !lu.envoi && lu.nourriture === 0 && lu.materiaux === 12088532 && lu.secondes === 7 * 3600 + 5 * 60 + 20, JSON.stringify(lu && {...lu, elt : null}));
+    div.remove();
+}
 verifier("tableau des convois retiré (hors du périmètre de l'extension)", C.formatForum === undefined && C.prototype.tableauConvois === undefined);
 
 // compte à rebours

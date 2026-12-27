@@ -22,12 +22,15 @@ L'extension agit uniquement sur les pages `https://*.fourmizzz.fr`. Pour fonctio
 - les rapports de combat et de chasse de votre messagerie de jeu, pour l'historique du terrain de chasse ;
 - les messages « Convoi reçu » de votre messagerie de jeu (expéditeur, quantités, heure), quand vous avez une demande
   de convoi ouverte ;
+- les convois en cours de la page Commerce (joueur, quantités, durée) ;
 - les demandes de convois publiées sur le forum de votre alliance ;
 - les exports publics de l'API de Fourmizzz (classements des joueurs et des alliances).
 
 Elle observe aussi les requêtes d'envoi de chasses et d'attaques vers `AcquerirTerrain.php` et `ennemie.php` sur
 `*.fourmizzz.fr`, pour retenir les troupes envoyées : composition, et selon l'envoi la surface chassée ou la cible et
-le lieu attaqué. Ces requêtes ne sont ni bloquées ni modifiées, et ce relevé est effacé au bout d'une heure.
+le lieu attaqué. Ces requêtes ne sont ni bloquées ni modifiées, et ce relevé est effacé au bout d'une heure. Quand vous
+cliquez sur « Rappeler l'armée » (page Colonies), elle retient aussi les troupes affichées, qui restent dans votre
+navigateur.
 
 ## Données conservées
 
@@ -57,7 +60,9 @@ L'extension n'envoie des données qu'aux serveurs du jeu :
 
 - quand vous publiez ou clôturez une demande de convoi, quand vous avez une demande ouverte et que les messages du
   jeu montrent un convoi reçu pour elle (l'expéditeur, la quantité et l'heure d'arrivée sont notés dans son sujet, et
-  la demande est close une fois entièrement reçue), quand vous livrez un convoi demandé, ou quand vous livrez
+  la demande est close une fois entièrement reçue), quand vous avez une demande de part ouverte et que la page Commerce
+  montre un convoi en route vers vous que son expéditeur n'a pas annoncé (l'expéditeur, la quantité et l'heure d'arrivée
+  sont notés dans son sujet, puis retirés si le convoi est annulé), quand vous livrez un convoi demandé, ou quand vous livrez
   directement la part du jour d'un membre (le pseudo du destinataire et la quantité de bois sont notés dans un sujet
   « Chaîne : livraisons directes » du jour) : un message est écrit sur le forum de votre alliance ;
 - une seule fois, automatiquement : si vous êtes administrateur du forum de votre alliance et qu'il n'a pas encore de

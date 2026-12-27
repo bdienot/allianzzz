@@ -150,6 +150,9 @@ class CommerceConvois
         $("#centre .Bas").first().before(`<div id="o_convois" class="simulateur o_centre o_marginT15"><h2>Demandes de convois de l'alliance</h2>
             <div id="o_convoisEtat">Chargement des demandes…</div><div id="o_convoisListes"></div></div>`);
         this._surveillerEnvoi()._surveillerAnnulation();
+        // convois à recevoir : gardés pour la boîte Convois des autres pages
+        this._entrantsLisibles = CommerceConvois.entrantsLisibles(this._convois);
+        Donnees.ecrireStockage(CommerceConvois.CLE_ENTRANTS, this._convois.filter((c) => !c.envoi).map((c) => ({de : c.joueur, bois : c.materiaux, arrivee : c.fin.valueOf()})));
         // sous verrou : deux onglets de la page Commerce ne postent ni ne comptent deux fois le même convoi
         await Donnees.avecVerrou([CommerceConvois.CLE_ENVOYES], async () => {
             await this.rattacher();
@@ -196,7 +199,9 @@ class CommerceConvois
             return this;
         }
         // convois reçus d'après les messages du jeu : notés dans les demandes du joueur, qui sont closes une fois reçues
-        if(!this._forum.incomplet && (await this.confirmerRecus(demandes))){
+        // convois en route vers le joueur, pas annoncés par leur expéditeur : notés dans sa demande
+        const relire = !this._forum.incomplet && [await this.confirmerRecus(demandes), await this.annoncerEntrants(demandes)].some(Boolean);
+        if(relire){
             try{
                 demandes = await this._forum.demandes();
             }catch(erreur){
@@ -247,17 +252,18 @@ class CommerceConvois
         this._joursHistorique = jours;
         const jeton = this._jetonHistorique = (this._jetonHistorique || 0) + 1, conteneur = $("#o_convoisHistorique"),
             moi = typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "", maintenant = Date.now(),
-            periode = (n) => `<button type="button" class="o_button o_ar_filtre o_histo_periode${jours === n ? " o_ar_filtreActif" : ""}" data-jours="${n}">${n} jours</button>`;
-        conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_filtres">${periode(7)} ${periode(14)}</p>
+            periode = (n) => `<button type="button" class="o_button o_ar_filtre o_histo_periode${jours === n ? " o_ar_filtreActif" : ""}" aria-pressed="${jours === n}" data-jours="${n}">${n} jours</button>`;
+        conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_filtres"><span class="o_segments">${periode(7)}${periode(14)}</span></p>
             <p class="o_ar_vide">Lecture de l'historique sur le forum…</p>`);
         conteneur.find(".o_histo_periode").click((e) => this.chargerHistorique(Number($(e.currentTarget).data("jours"))));
         // affichage immédiat des données en cache, puis rafraîchissement en arrière-plan
         const cache = Donnees.lireStockage(ForumConvois.CLE_CACHE, {}),
-            afficherSuivi = (suivi) => {
-                conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_filtres">${periode(7)} ${periode(14)}
+            afficherSuivi = (lu) => {
+                const suivi = {...lu, convois : [...lu.convois, ...this.entrantsNonAnnonces(maintenant).map((c) => ({jour : Chaine.jour(maintenant), type : "jeu", donneur : c.de, destinataire : moi, bois : c.bois, arrivee : c.arrivee}))]};
+                conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_filtres"><span class="o_segments">${periode(7)}${periode(14)}</span>
                     <button type="button" id="o_histoActualiser" class="o_button">Actualiser</button></p>${VueChaine.historiqueDetaille(suivi, moi, maintenant)}
                     <p class="o_chaineNote">D'après le forum de l'alliance : convois des demandes faites avec « Demander ma part » et livraisons directes (« Livrer » du tableau de la chaîne).
-                    Un convoi est rangé au jour de la demande ou de la livraison. Vos convois sont en gras. « Part » : convoi pour une demande de part ; « Direct » : livraison directe.</p>`);
+                    Un convoi est rangé au jour de sa demande ou de sa livraison, un convoi en route dans le tableau d'aujourd'hui. Les quantités sont celles des convois, même au-delà de la part demandée. Vos lignes sont en gras.</p>`);
                 conteneur.find(".o_histo_periode").click((e) => this.chargerHistorique(Number($(e.currentTarget).data("jours"))));
                 $("#o_histoActualiser").click(() => this.chargerHistorique());
             };
@@ -278,6 +284,83 @@ class CommerceConvois
             conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_vide">Le forum n'a pas pu être lu (erreur réseau ou session expirée).</p>`);
         });
         return this;
+    }
+    /**
+    * Bois en route vers le joueur d'après la page Commerce du jeu, envoyé par un membre de l'alliance et pas annoncé sur le
+    * forum (expéditeur sans l'extension). Un convoi annoncé (demande de part ou livraison directe) n'y est pas.
+    *
+    * @return {Array} [{de, bois, arrivee (ms)}]
+    */
+    entrantsNonAnnonces(maintenant = Date.now(), demandes = this._demandes || [])
+    {
+        const moi = String(monProfil.pseudo).toLowerCase(),
+            annonces = [
+                ...demandes.filter((d) => d.demandeur.toLowerCase() === moi)
+                    .flatMap((d) => d.convois.map((c) => ({de : c.expediteur, bois : c.annonce ? c.annonce.m : c.materiaux, arrivee : c.arrivee}))),
+                ...this.livraisonsDuJour().filter((l) => l.pseudo.toLowerCase() === moi).map((l) => ({de : l.donneur, bois : l.bois, arrivee : l.arrivee}))
+            ];
+        return Donnees.lireStockage(CommerceConvois.CLE_ENTRANTS, []).filter((c) => {
+            if(!(c.bois > 0) || !(c.arrivee > maintenant) || !CommerceConvois.estMembre(c.de)) return false;
+            const i = annonces.findIndex((a) => a.bois === c.bois && String(a.de).toLowerCase() === String(c.de).toLowerCase()
+                && (!a.arrivee || Math.abs(a.arrivee - c.arrivee) <= DemandeConvoi.ECART_RECU));
+            if(i >= 0) annonces.splice(i, 1);
+            return i < 0;
+        });
+    }
+    /**
+    * Tous les convois à recevoir de la page ont-ils été lus ? Sinon (ligne écrite autrement par le jeu), un convoi absent de
+    * la lecture ne peut pas être dit annulé.
+    */
+    static entrantsLisibles(convois)
+    {
+        const page = $("#centre").clone();
+        page.find("script, style, [id^='o_']").remove();
+        return page.length > 0 && (page.text().match(/Vous allez recevoir/g) || []).length === convois.filter((c) => !c.envoi).length;
+    }
+    /**
+    * Note dans la demande de part du joueur les convois en route vers lui que leur expéditeur n'a pas annoncés (les autres
+    * donneurs voient ce qui reste vraiment), et retire ceux que la page Commerce ne montre plus avant leur arrivée
+    * (annulés). Page Commerce seulement : elle seule montre les convois en cours.
+    *
+    * @return {Promise<Boolean>} vrai si un message a été posté
+    */
+    async annoncerEntrants(demandes, maintenant = Date.now())
+    {
+        const moi = String(monProfil.pseudo).toLowerCase(),
+            miennes = demandes.filter((d) => d.part && !d.close && d.demandeur.toLowerCase() === moi && !d.estExpiree(maintenant));
+        if(this._horsCommerce || !miennes.length) return false;
+        const enCours = this._convois.filter((c) => !c.envoi).map((c) => ({expediteur : c.joueur, annonce : {n : c.nourriture, m : c.materiaux}, arrivee : c.fin.valueOf()}));
+        let poste = false;
+        try{
+            await Donnees.avecVerrou([CommerceConvois.CLE_ANNONCES], async () => {
+                // annonces de cet appareil : un autre onglet, qui a lu le forum avant, ne les poste pas une seconde fois
+                const notes = Donnees.lireStockage(CommerceConvois.CLE_ANNONCES, []).filter((a) => a.arrivee > maintenant),
+                    noter = (note) => { notes.push(note); Donnees.ecrireStockage(CommerceConvois.CLE_ANNONCES, notes); };
+                for(const demande of miennes) for(const c of demande.convois.filter((x) => x.entrant && !x.recu && x.arrivee > maintenant + DemandeConvoi.ECART_RECU)){
+                    if(!this._entrantsLisibles || enCours.some((e) => DemandeConvoi.memeConvoi(e, c)) || notes.some((a) => a.retire === c.id)) continue;
+                    await this._forum.ajouter(demande, DemandeConvoi.messageAnnulation(c.id));
+                    noter({retire : c.id, arrivee : c.arrivee});
+                    demande.convois = demande.convois.filter((x) => x !== c);
+                    poste = true;
+                }
+                for(const entrant of this.entrantsNonAnnonces(maintenant, demandes)){
+                    const demande = miennes.find((d) => d.bilan(maintenant).reste.m > 0),
+                        vu = enCours.find((e) => e.expediteur === entrant.de && e.annonce.m === entrant.bois && e.arrivee === entrant.arrivee);
+                    if(!demande || !vu) continue;
+                    const convoi = {id : "e" + Math.round(vu.arrivee / 1000).toString(36) + Math.random().toString(36).slice(2, 6), expediteur : vu.expediteur, nourriture : vu.annonce.n, materiaux : vu.annonce.m,
+                        annonce : vu.annonce, arrivee : vu.arrivee, entrant : true};
+                    if(notes.some((a) => a.annonce && !notes.some((r) => r.retire === a.id) && DemandeConvoi.memeConvoi(a, convoi))) continue;
+                    await this._forum.ajouter(demande, DemandeConvoi.messageEntrant({...convoi, de : convoi.expediteur}));
+                    noter(convoi);
+                    demande.convois.push(convoi);
+                    poste = true;
+                }
+            });
+        }catch(erreur){
+            // forum injoignable : réessayé au prochain affichage de la page Commerce
+            console.warn("Allianzzz : convois en route non annoncés", erreur);
+        }
+        return poste;
     }
     /**
     * Bloc « Votre part du jour » (Chaine) : receveur, part à recevoir et bouton « Demander ma part » ; donneur, part à
@@ -309,14 +392,17 @@ class CommerceConvois
             demandeBois.add(cle);
             resteBois.set(cle, (resteBois.get(cle) || 0) + d.bilan(maintenant).reste.m);
         }
+        // convois à recevoir vus dans le jeu sans annonce sur le forum : ils servent ma demande de part
+        const entrants = this.entrantsNonAnnonces(maintenant), boisEntrant = entrants.reduce((t, c) => t + c.bois, 0), cleMoi = String(moi).toLowerCase();
+        if(resteBois.has(cleMoi)) resteBois.set(cleMoi, Math.max(0, resteBois.get(cleMoi) - boisEntrant));
         const incomplet = !!(this._forum && this._forum.incomplet);
         const production = `<p class="o_chaineDetail">Vous produisez ${nb(ma.production)} bois par jour, la part de chacun est de ${nb(parts.base)}.</p>`;
         let bloc;
         if(ma.part > 0){
             // ce qui a déjà été livré directement aujourd'hui est déduit de la part à demander
-            const cle = String(moi).toLowerCase(), recu = directs.get(cle) || 0, aRecevoir = restePartDe(ma),
-                // place libre, moins le bois déjà en route vers le joueur (livraisons directes) : il remplira l'entrepôt
-                enRouteVersMoi = this.livraisonsDuJour().filter((l) => l.pseudo.toLowerCase() === cle && l.arrivee > maintenant).reduce((t, l) => t + l.bois, 0),
+            const cle = String(moi).toLowerCase(), recu = directs.get(cle) || 0, aRecevoir = Math.max(0, restePartDe(ma) - boisEntrant),
+                // place libre, moins le bois déjà en route vers le joueur (livraisons directes, convois vus dans le jeu) : il remplira l'entrepôt
+                enRouteVersMoi = this.livraisonsDuJour().filter((l) => l.pseudo.toLowerCase() === cle && l.arrivee > maintenant).reduce((t, l) => t + l.bois, boisEntrant),
                 libreBrut = Chaine.placeLibre(), libre = libreBrut === null ? null : Math.max(0, libreBrut - enRouteVersMoi), bois = Chaine.aDemander(aRecevoir, libre),
                 ouverte = demandeBois.has(cle), reste = resteBois.get(cle) || 0;
             // part demandée aujourd'hui, retenue aussi d'après le forum (autre appareil, publication incertaine) : demande de
@@ -341,7 +427,7 @@ class CommerceConvois
                     : Chaine.demandeeAujourdhui(maintenant)
                         ? `<p class="o_chaineDetail">Vous avez déjà demandé votre part aujourd'hui : prochaine demande demain.</p>`
                     : !aRecevoir
-                        ? `<p class="o_chaineDetail">Votre part du jour vous a été livrée directement : rien à demander.</p>`
+                        ? `<p class="o_chaineDetail">Votre part du jour est ${boisEntrant ? "en route ou déjà livrée" : "livrée directement"} : rien à demander.</p>`
                     : bois > 0
                         ? `<button type="button" id="o_demanderPart" class="o_button" data-bois="${bois}">Demander ma part : ${nb(bois)} bois</button>
                             <p class="o_chaineNote">Limitée à la place libre de l'entrepôt.</p>`
@@ -365,8 +451,9 @@ class CommerceConvois
                 enRoute = [
                     // convois de ses demandes de part, y compris celle d'hier encore ouverte (convoi parti avant minuit)
                     ...this._demandes.filter((d) => d.part && d.demandeur.toLowerCase() === cleM)
-                        .flatMap((d) => d.convois.filter((c) => c.arrivee > maintenant && c.materiaux > 0).map((c) => ({de : c.expediteur, bois : c.materiaux, arrivee : c.arrivee}))),
-                    ...livraisons.filter((l) => l.pseudo.toLowerCase() === cleM && l.arrivee > maintenant).map((l) => ({de : l.donneur, bois : l.bois, arrivee : l.arrivee}))
+                        .flatMap((d) => d.convois.map((c) => ({de : c.expediteur, bois : DemandeConvoi.reel(c).m, arrivee : c.arrivee})).filter((c) => c.arrivee > maintenant && c.bois > 0)),
+                    ...livraisons.filter((l) => l.pseudo.toLowerCase() === cleM && l.arrivee > maintenant).map((l) => ({de : l.donneur, bois : l.bois, arrivee : l.arrivee})),
+                    ...(mienne ? entrants : [])
                 ].sort((a, b) => a.arrivee - b.arrivee),
                 heure = (t) => Chaine.heureParis(t, maintenant),
                 colonneRoute = enRoute.map((c) => `<span class="o_chaineRoute">${nb(c.bois)} · ${heure(c.arrivee)} <small>(${Texte.echapper(c.de)})</small></span>`).join("<br/>") || "-",
@@ -374,9 +461,9 @@ class CommerceConvois
                 // livraison à l'arrivée inconnue, rattrapée d'une version précédente, compte comme arrivée)
                 directsEnRoute = livraisons.filter((l) => l.pseudo.toLowerCase() === cleM && l.arrivee > maintenant).reduce((t, l) => t + l.bois, 0),
                 aujourdhui = Chaine.jour(maintenant),
-                recuTotal = (demande ? demande.convois.filter((c) => c.arrivee <= maintenant && Chaine.jour(c.arrivee) === aujourdhui).reduce((t, c) => t + c.materiaux, 0) : 0)
+                recuTotal = (demande ? demande.convois.filter((c) => c.arrivee <= maintenant && Chaine.jour(c.arrivee) === aujourdhui).reduce((t, c) => t + DemandeConvoi.reel(c).m, 0) : 0)
                     + Math.max(0, recu - directsEnRoute) + (servis.get ? servis.get(cleM) || 0 : 0),
-                pourcent = m.part > 0 && recuTotal > 0 ? Math.min(100, Math.round(recuTotal / m.part * 100)) : null;
+                pourcent = m.part > 0 && recuTotal > 0 ? Math.round(recuTotal / m.part * 100) : null;
             totaux.route += enRoute.reduce((t, c) => t + c.bois, 0);
             totaux.recu += recuTotal;
             const action = direct ? `<button type="button" class="o_livrerPart" data-pseudo="${Texte.echapper(m.pseudo)}" data-bois="${aLivrer}">Livrer</button>`
@@ -396,7 +483,7 @@ class CommerceConvois
             <table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Membre</th><th class="o_right">Part du jour</th><th class="o_right">Demande de sa part</th><th class="o_right">En route (arrivée)</th><th class="o_right">Reçu (total)</th></tr></thead>
             <tbody>${lignes}</tbody>
             <tfoot><tr><td colspan="3">Total de l'alliance</td><td class="o_right">${totaux.route ? nb(totaux.route) : "-"}</td><td class="o_right">${totaux.recu ? nb(totaux.recu) : "-"}</td></tr></tfoot></table>
-            <p class="o_chaineNote">Production : terrain de chasse × ${Chaine.BOIS_PAR_CM2} bois par jour, partagée en parts égales. « + » : à recevoir, « − » : à envoyer. « Livrer » sert sa demande de part, ou lui envoie sa part directement s'il ne l'a pas demandée ; « Clore » ferme votre demande une fois reçue. « En route » : bois, heure d'arrivée et expéditeur des convois pas encore arrivés ; « Reçu » : bois arrivé, et la part de sa part reçue (demande de part et livraisons directes du jour). Une livraison directe est notée sur le forum (sujet « livraisons directes » du jour) : les autres donneurs ne livrent que ce qui manque. La part de la colonie d'un membre colonisé n'est pas comptée.</p></div></div>`;
+            <p class="o_chaineNote">Production : terrain de chasse × ${Chaine.BOIS_PAR_CM2} bois par jour, partagée en parts égales. « + » : à recevoir, « − » : à envoyer. « Livrer » sert sa demande de part, ou lui envoie sa part directement s'il ne l'a pas demandée ; « Clore » ferme votre demande une fois reçue. « En route » : bois, heure d'arrivée et expéditeur des convois pas encore arrivés (pour vous, aussi ceux que la page Commerce du jeu affiche sans annonce sur le forum) ; « Reçu » : bois arrivé, et la part de sa part reçue (demande de part et livraisons directes du jour). Une livraison directe est notée sur le forum (sujet « livraisons directes » du jour) : les autres donneurs ne livrent que ce qui manque. La part de la colonie d'un membre colonisé n'est pas comptée.</p></div></div>`;
     }
     /**
     * « Demander ma part » : publie une demande de bois du montant de la part, limitée à la place libre de l'entrepôt.
@@ -452,9 +539,9 @@ class CommerceConvois
     async clore(demande, bouton)
     {
         if(!demande) return this;
-        const {livre} = demande.bilan(), maintenant = Date.now();
+        const {livre} = demande.bilanReel(), maintenant = Date.now();
         // convois annoncés sur le forum, par expéditeur : à comparer avec ce que le jeu a vraiment livré
-        const annonces = demande.convois.map((c) => `- ${c.expediteur} : ${DemandeConvoi.quantites(c.nourriture, c.materiaux)}${c.arrivee > maintenant ? " (en route)" : ""}`).join("\n");
+        const annonces = demande.convois.map((c) => `- ${c.expediteur} : ${DemandeConvoi.quantites(DemandeConvoi.reel(c).n, DemandeConvoi.reel(c).m)}${c.arrivee > maintenant ? " (en route)" : ""}`).join("\n");
         if(!confirm(`Clore la demande ? Reçu d'après le forum : ${DemandeConvoi.quantites(livre.n, livre.m)}.`
             + (annonces ? `\n\nConvois annoncés sur le forum :\n${annonces}\n\nVérifiez que vous les avez bien reçus dans le jeu.` : ""))) return this;
         bouton.prop("disabled", true);
@@ -536,7 +623,7 @@ class CommerceConvois
             if(await CommerceConvois.cloreDemande(demande, this._forum, false, "fin")){
                 ConvoisRecus.noter({close : demande.sujet});
                 close = true;
-                Toast.afficher({...TOAST_INFO, text : `Demande de part d'hier close (journée terminée) : reçu ${DemandeConvoi.quantites(0, Math.max(demande.bilan(maintenant).livre.m, demande.recu.m))}. Vous pouvez demander votre part du jour.`});
+                Toast.afficher({...TOAST_INFO, text : `Demande de part d'hier close (journée terminée) : reçu ${DemandeConvoi.quantites(0, Math.max(demande.bilanReel(maintenant).livre.m, demande.recu.m))}. Vous pouvez demander votre part du jour.`});
             }
         }
         return close;
@@ -550,7 +637,7 @@ class CommerceConvois
     */
     static async cloreDemande(demande, forum, lever = false, auto = false)
     {
-        const {livre} = demande.bilan(), recu = auto === true ? demande.recu
+        const {livre} = demande.bilanReel(), recu = auto === true ? demande.recu
             : auto === "fin" ? {n : Math.max(livre.n, demande.recu.n), m : Math.max(livre.m, demande.recu.m)} : {n : livre.n, m : livre.m};
         try{
             await forum.ajouter(demande, DemandeConvoi.messageCloture(recu.n, recu.m, auto));
@@ -964,6 +1051,10 @@ class CommerceConvois
 }
 CommerceConvois.CLE_PREVU = "allianzzz_convoiPrevu";
 CommerceConvois.CLE_ENVOYES = "allianzzz_convoisEnvoyes";
+// convois à recevoir lus sur la page Commerce : [{de, bois, arrivee}]
+CommerceConvois.CLE_ENTRANTS = "allianzzz_convoisEntrants";
+// convois en route annoncés (ou retirés) par cet appareil dans la demande du joueur, gardés jusqu'à leur arrivée
+CommerceConvois.CLE_ANNONCES = "allianzzz_convoisAnnonces";
 CommerceConvois.CLE_RESUME = "allianzzz_convoisResume";
 // « Livrer » cliqué hors de la page Commerce : demande à préparer à l'arrivée sur la page
 CommerceConvois.CLE_LIVRER = "allianzzz_convoiALivrer";

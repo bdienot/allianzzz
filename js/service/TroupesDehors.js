@@ -24,7 +24,10 @@ const CHAMP_UNITE_ARMEE = {1 : 0, 2 : 1, 3 : 2, 4 : 3, 5 : 4, 6 : 5, 7 : 7, 8 : 
 * jusqu'à ce que le joueur la saisisse (completer) ; elle ne compte pas dans les totaux d'ici là.
 * Chaque sortie terminée (rentrée ou annulée) est archivée dans le journal de StockageArmee.
 *
-* Entrée : {type : "chasse"|"attaque", id, unite (ordre d'Armee.unite, null si inconnue), lancee, retour, vu,
+* Renforts (troupes rappelées d'une colonie, « Des renforts arrivent ») : le jeu n'en donne jamais la composition, elle est
+* relevée sur colonies.php au clic sur « Rappeler l'armée ». Ils comptent dans l'armée jusqu'à leur arrivée, sans journal.
+*
+* Entrée : {type : "chasse"|"attaque"|"renfort", id, unite (ordre d'Armee.unite, null si inconnue), lancee, retour, vu,
 *           terrain (cm² d'une chasse), cible (pseudo attaqué), lieu (1 terrain, 2 dôme, 3 loge)}
 *
 * @class TroupesDehors
@@ -71,6 +74,8 @@ class TroupesDehors
     */
     static archiver(sorties, fin)
     {
+        // le journal ne suit que les chasses et les attaques
+        sorties = sorties.filter((t) => t.type !== "renfort");
         if(typeof StockageArmee === "undefined" || !sorties.length) return;
         StockageArmee.archiver(sorties.map((t) => ({...t, fin})));
     }
@@ -261,12 +266,13 @@ class TroupesDehors
     }
     static synchroniserAttaques(lignes, instant = Date.now())
     {
+        TroupesDehors.synchroniser("renfort", lignes.filter((l) => l.renfort), instant);
         return TroupesDehors.synchroniser("attaque", lignes.filter((l) => !l.renfort), instant);
     }
     /**
     * Nombre de chaque unité dehors (ordre d'Armee.unite), entrées liées seulement.
     *
-    * @param {String} type "chasse", "attaque" ou null pour les deux
+    * @param {String} type "chasse", "attaque", "renfort" ou null pour toutes
     * @return {Array}
     */
     static total(type = null)
@@ -433,10 +439,16 @@ class TroupesDehors
     {
         const m = String(texte || "").match(/Troupes en [^:]{1,20}:\s*([^\n]+)/i);
         if(!m) return null;
-        const liste = m[1].split(/\.(?=\s|$)|\bArriv/i)[0];
+        return TroupesDehors.lireListe(m[1].split(/\.(?=\s|$)|\bArriv/i)[0]);
+    }
+    /**
+    * Liste d'unités séparées par des virgules, « et » ou des sauts de ligne ; null si un morceau est illisible.
+    */
+    static lireListe(liste)
+    {
         const unite = new Array(NB_UNITES).fill(0);
         let lisible = true;
-        liste.split(/,|\bet\b/).forEach((morceau) => {
+        liste.split(/,|\bet\b|\n/).forEach((morceau) => {
             if(!morceau.trim()) return;
             // nombre : chiffres et séparateurs de milliers (espaces, points), terminé par un chiffre
             const p = morceau.trim().match(/^(\d(?:[\d\s\u00a0\u202f.]*\d)?)\s*([^\d\s.].*)$/);
@@ -450,6 +462,20 @@ class TroupesDehors
             else if(indice < -1) lisible = false;
         });
         return lisible && unite.some((nb) => nb > 0) ? unite : null;
+    }
+    /**
+    * Troupes présentes dans une colonie (colonies.php), lues entre « Troupes présentes: » et le lien de rappel :
+    *   <p>Troupes présentes:<br>…<br><a href="colonies.php?retour=…">Rappeler l'armée</a> - <a>Libérer la colonie</a></p>
+    *
+    * @param {Element} lien lien « Rappeler l'armée »
+    * @return {Array|null} ordre d'Armee.unite ; null si aucune troupe ou liste illisible
+    */
+    static troupesColonie(lien)
+    {
+        const bloc = $(lien).parent().clone();
+        bloc.find("br").replaceWith("\n");
+        const m = bloc.text().match(/Troupes pr[ée]sentes\s*:([\s\S]*?)Rappeler/i);
+        return m ? TroupesDehors.lireListe(m[1]) : null;
     }
     /**
     * Attaques en cours et renforts, sous la forme gardée dans le registre et le cache de session.
@@ -582,11 +608,12 @@ class TroupesDehors
         const pages = await TroupesDehors.lirePages(forcer);
         if(pages.armee) TroupesDehors.synchroniserAttaques(pages.armee.attaques, pages.armee.t);
         if(pages.ressources) TroupesDehors.synchroniserChasses(pages.ressources.chasses, pages.ressources.t);
-        const compte = {
+        const renforts = TroupesDehors.total("renfort"), compte = {
             garnison : pages.armee ? pages.armee.garnison : null,
             lieux : pages.armee && pages.armee.lieux ? pages.armee.lieux : null,
             chasse : TroupesDehors.total("chasse"),
-            attaque : TroupesDehors.total("attaque"),
+            // les renforts en route comptent avec les attaques : ce sont des troupes qui en reviennent
+            attaque : TroupesDehors.total("attaque").map((nb, i) => nb + renforts[i]),
             dehors : TroupesDehors.total(),
             sorties : TroupesDehors.sorties(),
             lu : Math.min(...["armee", "ressources"].map((cle) => pages[cle] ? pages[cle].t : 0))
@@ -641,6 +668,10 @@ class TroupesDehors
     */
     static suivreFormulaires()
     {
+        // colonies.php : armée rappelée, composition absente de la ligne « Des renforts arrivent »
+        $(document).on("click.o_troupesDehors", "a[href*='colonies.php?retour=']", (e) => {
+            TroupesDehors.enregistrer("renfort", TroupesDehors.troupesColonie(e.currentTarget));
+        });
         // formulaire d'attaque du jeu : les unités saisies partent telles quelles (le formulaire de chasse porte le même id)
         $(document).on("submit.o_troupesDehors", "#formulaireChoixArmee", (e) => {
             const formulaire = $(e.currentTarget), unite = TroupesDehors.uniteFormulaire(formulaire);

@@ -72,6 +72,7 @@ class PageCommerce
     /**
     * Lignes « Convois en cours » du jeu :
     * « - Vous allez livrer N [img] et M [img] à <a>Pseudo</a> dans 9H 38m 20s » suivi du lien Annuler.
+    * La ligne est un <strong> ou un <span> (relevé sur s5, déc. 2026, pour un convoi à recevoir).
     * Pour un envoi, « dans » est le retour des ouvrières (aller-retour).
     *
     * @return {Array} [{elt, envoi (vous livrez), joueur, nourriture, materiaux, secondes, fin}]
@@ -79,7 +80,7 @@ class PageCommerce
     static lireConvois()
     {
         const entier = (t) => parseInt(String(t).replace(/\D/g, "")) || 0;
-        return $("#centre > strong").toArray().filter((elt) => $(elt).find("a").length && /\bdans\b/.test($(elt).text())).map((elt) => {
+        return $("#centre > strong, #centre > span").toArray().filter((elt) => $(elt).find("a").length && /Vous allez (?:livrer|recevoir)\b[\s\S]*\bdans\b/.test($(elt).text())).map((elt) => {
             // quantités avant le pseudo, durée après : un pseudo qui contient « dans » ne coupe pas la ligne
             const texte = $(elt).text(), pseudo = $(elt).find("a").first().text(), position = pseudo ? texte.lastIndexOf(pseudo) : -1,
                 charge = position >= 0 ? texte.slice(0, position) : texte.split(/\bdans\b/)[0],

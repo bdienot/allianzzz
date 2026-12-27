@@ -86,8 +86,8 @@ class VueChaine
         return resume + detail;
     }
     /**
-    * Historique détaillé jour par jour pour la page Commerce : chaque convoi individuel, les demandes de part ouvertes et
-    * closes, les convois en route, avec totaux par jour et total général.
+    * Historique de la page Commerce : un tableau par jour, du plus récent au plus ancien, qui réunit par destinataire sa
+    * demande de part et les convois livrés pour elle ou directement. Les convois en route sont dans celui d'aujourd'hui.
     *
     * @param {Object} suivi {debut, convois, demandes} de ForumConvois.historiqueChaine
     * @param {String} moi pseudo du joueur
@@ -96,75 +96,50 @@ class VueChaine
     */
     static historiqueDetaille(suivi, moi, maintenant = Date.now())
     {
-        const nb = VueChaine.nb, heure = (t) => typeof Chaine !== "undefined" ? Chaine.dateHeureParis(t) : moment(t).format("DD/MM à HH[h]mm"),
-            somme = (liste) => liste.reduce((t, c) => t + c.bois, 0);
-        // convois en route
-        const enRoute = suivi.convois.filter((c) => c.arrivee > maintenant).sort((a, b) => a.arrivee - b.arrivee);
-        // convois arrivés (ou arrivée inconnue : rattrapée d'une version précédente)
-        const arrives = suivi.convois.filter((c) => (!c.arrivee || c.arrivee <= maintenant) && (!suivi.debut || c.jour >= suivi.debut));
-        if(!arrives.length && !enRoute.length && !suivi.demandes.length) return `<p class="o_ar_vide">Aucun convoi de la chaîne sur la période.</p>`;
-        let html = "";
-        // 1. Convois en route
-        if(enRoute.length){
-            html += `<h4 class="o_histoTitre">En route (${enRoute.length})</h4>`;
-            html += `<table class="o_maxWidth o_histoDetaille" cellspacing=0><thead><tr class="ligne_paire"><th>Expéditeur</th><th>Destinataire</th>
-                <th class="o_right">Bois</th><th>Type</th><th>Arrivée prévue</th></tr></thead><tbody>`;
-            for(const [i, c] of enRoute.entries()){
-                const mien = VueChaine.estMoi(c.donneur, moi) || VueChaine.estMoi(c.destinataire, moi);
-                html += `<tr class="${i % 2 ? "ligne_paire" : ""}${mien ? " o_mienne" : ""}"><td>${Texte.echapper(c.donneur)}</td><td>${Texte.echapper(c.destinataire)}</td>
-                    <td class="o_right">${nb(c.bois)}</td><td>${c.type === "direct" ? "Direct" : "Part"}</td><td>${heure(c.arrivee)}</td></tr>`;
-            }
-            html += `</tbody><tfoot><tr><td colspan="2">Total en route</td><td class="o_right">${nb(somme(enRoute))}</td><td colspan="2"></td></tr></tfoot></table>`;
-        }
-        // 2. Convois arrivés, jour par jour
-        if(arrives.length){
-            const jours = [...new Set(arrives.map((c) => c.jour))].sort().reverse();
-            let totalBois = 0, totalConvois = 0, totalEnvoye = 0, totalRecu = 0;
-            html += `<h4 class="o_histoTitre">Convois arrivés</h4>`;
-            html += `<table class="o_maxWidth o_histoDetaille" cellspacing=0><thead><tr class="ligne_paire"><th>Expéditeur</th><th>Destinataire</th>
-                <th class="o_right">Bois</th><th>Type</th><th>Arrivée</th></tr></thead><tbody>`;
-            for(const j of jours){
-                const duJour = arrives.filter((c) => c.jour === j).sort((a, b) => (b.arrivee || 0) - (a.arrivee || 0));
-                const boisJour = somme(duJour), envoyeJour = somme(duJour.filter((c) => VueChaine.estMoi(c.donneur, moi))),
-                    recuJour = somme(duJour.filter((c) => VueChaine.estMoi(c.destinataire, moi)));
-                totalBois += boisJour;
-                totalConvois += duJour.length;
-                totalEnvoye += envoyeJour;
-                totalRecu += recuJour;
-                html += `<tr class="o_histoJour"><td colspan="5">${VueChaine.jour(j)} — ${duJour.length} convoi${duJour.length > 1 ? "s" : ""}, ${nb(boisJour)} bois`
-                    + (envoyeJour ? ` · envoyé ${nb(envoyeJour)}` : "") + (recuJour ? ` · reçu ${nb(recuJour)}` : "") + `</td></tr>`;
-                for(const [i, c] of duJour.entries()){
-                    const mien = VueChaine.estMoi(c.donneur, moi) || VueChaine.estMoi(c.destinataire, moi);
-                    const arrivee = !c.arrivee ? "inconnue" : heure(c.arrivee);
-                    html += `<tr class="${i % 2 ? "ligne_paire" : ""}${mien ? " o_mienne" : ""}"><td>${Texte.echapper(c.donneur)}</td><td>${Texte.echapper(c.destinataire)}</td>
-                        <td class="o_right">${nb(c.bois)}</td><td>${c.type === "direct" ? "Direct" : "Part"}</td><td>${arrivee}</td></tr>`;
-                }
-            }
-            html += `</tbody><tfoot><tr><td colspan="2">${totalConvois} convois sur ${jours.length} jour${jours.length > 1 ? "s" : ""}</td><td class="o_right">${nb(totalBois)}</td>
-                <td colspan="2">${totalEnvoye ? `envoyé ${nb(totalEnvoye)}` : ""}${totalEnvoye && totalRecu ? " · " : ""}${totalRecu ? `reçu ${nb(totalRecu)}` : ""}</td></tr></tfoot></table>`;
-        }
-        // 3. Demandes de part
-        if(suivi.demandes.length){
-            const ouvertes = suivi.demandes.filter((d) => !d.close), closes = suivi.demandes.filter((d) => d.close);
-            html += `<h4 class="o_histoTitre">Demandes de part (${suivi.demandes.length})</h4>`;
-            html += `<table class="o_maxWidth o_histoDetaille" cellspacing=0><thead><tr class="ligne_paire"><th>Jour</th><th>Demandeur</th>
-                <th class="o_right">Demandé</th><th class="o_right">Livré</th><th class="o_right">En route</th><th class="o_right">Reste</th><th>État</th></tr></thead><tbody>`;
-            if(ouvertes.length) html += `<tr class="o_histoJour"><td colspan="7">Ouvertes (${ouvertes.length})</td></tr>`;
-            for(const [i, d] of ouvertes.entries()){
-                const mien = VueChaine.estMoi(d.demandeur, moi);
-                html += `<tr class="${i % 2 ? "ligne_paire" : ""}${mien ? " o_mienne" : ""}"><td>${VueChaine.jour(d.jour)}</td><td>${Texte.echapper(d.demandeur)}</td>
-                    <td class="o_right">${nb(d.demande)}</td><td class="o_right">${nb(d.livre)}</td><td class="o_right">${nb(d.route)}</td>
-                    <td class="o_right${d.reste > 0 ? " o_red" : ""}">${nb(d.reste)}</td><td>${d.reste > 0 ? "En cours" : "Livrée"}</td></tr>`;
-            }
-            if(closes.length) html += `<tr class="o_histoJour"><td colspan="7">Closes (${closes.length})</td></tr>`;
-            for(const [i, d] of closes.entries()){
-                const mien = VueChaine.estMoi(d.demandeur, moi);
-                html += `<tr class="${i % 2 ? "ligne_paire" : ""}${mien ? " o_mienne" : ""}"><td>${VueChaine.jour(d.jour)}</td><td>${Texte.echapper(d.demandeur)}</td>
-                    <td class="o_right">${nb(d.demande)}</td><td class="o_right">${nb(d.livre)}</td><td class="o_right">-</td>
-                    <td class="o_right">0</td><td>Close</td></tr>`;
-            }
-            html += `</tbody></table>`;
-        }
-        return html;
+        const aujourdhui = Chaine.jour(maintenant), enRoute = (c) => c.arrivee > maintenant, jours = new Map(),
+            groupe = (jour, pseudo) => {
+                if(!jours.has(jour)) jours.set(jour, new Map());
+                const groupes = jours.get(jour), cle = String(pseudo).toLowerCase();
+                if(!groupes.has(cle)) groupes.set(cle, {pseudo, demandes : [], convois : []});
+                return groupes.get(cle);
+            };
+        for(const d of suivi.demandes) groupe(d.jour, d.demandeur).demandes.push(d);
+        for(const c of suivi.convois)
+            if(enRoute(c)) groupe(aujourdhui, c.destinataire).convois.push(c);
+            else if(!suivi.debut || c.jour >= suivi.debut) groupe(c.jour, c.destinataire).convois.push(c);
+        if(!jours.size) return `<p class="o_ar_vide">Aucun convoi de la chaîne sur la période.</p>`;
+        return [...jours.keys()].sort().reverse().map((j) => VueChaine.tableJour(j, [...jours.get(j).values()], moi, maintenant, j === aujourdhui)).join("");
+    }
+    /**
+    * Tableau d'un jour : une ligne par convoi, regroupées par destinataire (les lignes du joueur d'abord), et les totaux.
+    */
+    static tableJour(jour, groupes, moi, maintenant, estAujourdhui)
+    {
+        const nb = VueChaine.nb, somme = (liste) => liste.reduce((t, c) => t + c.bois, 0), enRoute = (c) => c.arrivee > maintenant,
+            convois = groupes.flatMap((g) => g.convois), route = convois.filter(enRoute), arrives = convois.filter((c) => !enRoute(c)),
+            etatDemande = (d) => d.close ? `<span class="o_histoEtat">close</span>`
+                : d.reste > 0 ? `<span class="o_histoEtat o_red">reste ${nb(d.reste)}</span>`
+                : d.route > 0 ? `<span class="o_histoEtat">en route</span>` : `<span class="o_histoEtat o_green">livrée</span>`;
+        groupes.sort((a, b) => VueChaine.estMoi(b.pseudo, moi) - VueChaine.estMoi(a.pseudo, moi) || a.pseudo.localeCompare(b.pseudo));
+        const lignes = groupes.map((g) => {
+            const pourMoi = VueChaine.estMoi(g.pseudo, moi),
+                demande = g.demandes.map((d) => `${nb(d.demande)}${etatDemande(d)}`).join("<br/>") || `<span class="o_histoEtat">${g.convois.some((c) => c.type === "demande") ? "demande de la veille" : "sans demande"}</span>`,
+                tete = (n) => `<td rowspan="${n}" class="o_histoQui">${Texte.echapper(g.pseudo)}</td><td rowspan="${n}" class="o_right">${demande}</td>`;
+            if(!g.convois.length) return `<tr class="o_histoGroupe${pourMoi ? " o_mienne" : ""}">${tete(1)}<td colspan="4" class="o_histoAucun">Aucun convoi</td></tr>`;
+            return g.convois.sort((a, b) => enRoute(b) - enRoute(a) || (a.arrivee || 0) - (b.arrivee || 0)).map((c, i) => {
+                const classes = [i ? "" : "o_histoGroupe", pourMoi || VueChaine.estMoi(c.donneur, moi) ? "o_mienne" : ""].filter(Boolean).join(" ");
+                return `<tr class="${classes}">${i ? "" : tete(g.convois.length)}<td>${Texte.echapper(c.donneur)}</td><td class="o_right">${nb(c.bois)}</td>
+                    <td class="o_histoHeure">${c.arrivee ? Chaine.dateHeureParis(c.arrivee) : "inconnue"}</td>
+                    <td><span class="o_histoBadge ${enRoute(c) ? "o_histoRoute" : "o_histoArrive"}">${enRoute(c) ? "En route" : "Arrivé"}</span></td></tr>`;
+            }).join("");
+        }).join("");
+        const pour = (cle) => somme(convois.filter((c) => VueChaine.estMoi(c[cle], moi))),
+            miens = [["Envoyé par vous", pour("donneur")], ["Pour vous", pour("destinataire")]].filter(([, t]) => t).map(([l, t]) => `${l} : ${nb(t)}`).join(" · "),
+            titre = moment(jour, "YYYY-MM-DD").format("dddd D MMMM");
+        return `<table class="o_maxWidth o_histoTable" cellspacing=0>
+            <caption>${estAujourdhui ? "Aujourd'hui, " : ""}${estAujourdhui ? titre : titre.charAt(0).toUpperCase() + titre.slice(1)}</caption>
+            <thead><tr><th>Destinataire</th><th class="o_right">Part demandée</th><th>Expéditeur</th><th class="o_right">Bois</th><th>Arrivée</th><th>État</th></tr></thead>
+            <tbody>${lignes}</tbody>
+            <tfoot><tr><td colspan="3">Arrivé${miens ? `<span class="o_histoEtat">${miens}</span>` : ""}</td><td class="o_right">${nb(somme(arrives))}</td><td colspan="2">${route.length ? `En route : ${nb(somme(route))}` : ""}</td></tr></tfoot></table>`;
     }
 }

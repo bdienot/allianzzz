@@ -48,8 +48,6 @@
 #o_histo .o_histo_filtre_reset {display: flex; align-items: center;}
 #o_histo .o_histo_filtre_libelle {font-size: 11px; font-weight: bold; color: var(--o-texte, #000000);}
 #o_histo .o_histo_filtres select {padding: 4px 8px; border: 1px solid var(--o-couleur3, #dee2e6); border-radius: 3px; font-size: 10px; background: var(--o-couleur1, #f8f9fa); color: var(--o-texte, #000000); cursor: pointer;}
-#o_histo .o_histo_filtres button, #o_histo .o_histo_plus {padding: 4px 12px; border: 1px solid var(--o-couleur3, #dee2e6); border-radius: 3px; font-size: 10px; background: #6c757d; color: white; cursor: pointer; transition: background-color 0.2s;}
-#o_histo .o_histo_filtres button:hover, #o_histo .o_histo_plus:hover {background-color: #5a6268;}
 #o_histo .o_histo_plus {display: block; margin: 0 auto 10px;}
 #o_histo .o_histo_plus[hidden] {display: none;}
 
