@@ -10,6 +10,8 @@
 * au lieu d'appeler $.ajax ou fetch directement. Les requêtes sont exécutées une par une, avec au moins
 * DELAI_MINIMAL millisecondes entre la fin d'une requête et le début de la suivante.
 *
+* Les requêtes prioritaires (options.priorite = true) passent devant les autres dans la file.
+*
 * L'API publique (/api/exports/) n'est pas concernée : elle est sans authentification et ne compte pas.
 *
 * @class RequeteJeu
@@ -19,7 +21,12 @@ class RequeteJeu
     static async fetch(options)
     {
         return new Promise((resolve, reject) => {
-            RequeteJeu._file.push({options, resolve, reject});
+            const item = {options, resolve, reject};
+            if(options && options.priorite){
+                const i = RequeteJeu._file.findIndex((r) => !(r.options && r.options.priorite));
+                if(i >= 0) RequeteJeu._file.splice(i, 0, item);
+                else RequeteJeu._file.push(item);
+            }else RequeteJeu._file.push(item);
             if(!RequeteJeu._active) RequeteJeu._executer();
         });
     }

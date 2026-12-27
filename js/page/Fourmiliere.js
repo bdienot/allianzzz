@@ -142,26 +142,36 @@ class PageFourmiliere
         this._joursChaine = jours;
         // seule la dernière lecture demandée s'affiche (clics rapides sur 7 / 14 jours ou Actualiser)
         const jeton = this._jetonChaine = (this._jetonChaine || 0) + 1;
-        conteneur.html("<p class='o_ar_vide'>Lecture des convois de la chaîne sur le forum…</p>");
         const moi = typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "", maintenant = Date.now(),
-            periode = (n) => `<button type="button" class="o_button o_ar_filtre o_ch_periode${jours === n ? " o_ar_filtreActif" : ""}" data-jours="${n}">${n} jours</button>`;
+            periode = (n) => `<button type="button" class="o_button o_ar_filtre o_ch_periode${jours === n ? " o_ar_filtreActif" : ""}" data-jours="${n}">${n} jours</button>`,
+            remplir = (suivi) => {
+                conteneur.html(`
+                    <div class="o_fm_bloc o_ar_bloc"><h3>🚚 En cours</h3>${VueChaine.enCours(suivi, moi, maintenant)}</div>
+                    <div class="o_fm_bloc o_ar_bloc"><h3>📋 Demandes de part ouvertes</h3>${VueChaine.demandesOuvertes(suivi, moi)}</div>
+                    <div class="o_fm_bloc o_ar_bloc"><h3>📜 Historique</h3><p class="o_ar_filtres">${periode(7)} ${periode(14)}</p>
+                        ${VueChaine.historique(suivi, moi, maintenant)}
+                        <p class="o_ar_note">D'après le forum de l'alliance : convois des demandes faites avec « Demander ma part » et livraisons directes
+                        (« Livrer » du tableau de la chaîne). Un convoi est rangé au jour de la demande ou de la livraison : servir aujourd'hui la demande
+                        d'hier le range hier, alors que le compteur « Envoyé aujourd'hui » de la boîte Convois le compte aujourd'hui. Vos convois sont en gras.
+                        · <button type="button" id="o_ch_actualiser" class="o_button">Actualiser</button></p></div>`);
+                $("#o_ch_actualiser").click(() => this.afficherChaine());
+                conteneur.find(".o_ch_periode").click((e) => this.afficherChaine(Number($(e.currentTarget).data("jours"))));
+            };
+        // affichage immédiat des données en cache
+        const cache = typeof Donnees !== "undefined" ? Donnees.lireStockage(ForumConvois.CLE_CACHE, {}) : {};
+        if(Object.keys(cache).length) try{
+            const apercu = ForumConvois.extraireHistorique(cache, jours, maintenant);
+            if(apercu) remplir(apercu);
+            else conteneur.html("<p class='o_ar_vide'>Lecture des convois de la chaîne sur le forum…</p>");
+        }catch(e){ conteneur.html("<p class='o_ar_vide'>Lecture des convois de la chaîne sur le forum…</p>"); }
+        else conteneur.html("<p class='o_ar_vide'>Lecture des convois de la chaîne sur le forum…</p>");
         new ForumConvois().historiqueChaine(jours, maintenant).then((suivi) => {
             if(jeton !== this._jetonChaine) return;
             if(!suivi){
                 conteneur.html(`<p class='o_ar_vide'>La section « ${ForumConvois.NOM_SECTION} » n'existe pas encore sur le forum : aucun convoi de la chaîne à suivre.</p>`);
                 return;
             }
-            conteneur.html(`
-                <div class="o_fm_bloc o_ar_bloc"><h3>🚚 En cours</h3>${VueChaine.enCours(suivi, moi, maintenant)}</div>
-                <div class="o_fm_bloc o_ar_bloc"><h3>📋 Demandes de part ouvertes</h3>${VueChaine.demandesOuvertes(suivi, moi)}</div>
-                <div class="o_fm_bloc o_ar_bloc"><h3>📜 Historique</h3><p class="o_ar_filtres">${periode(7)} ${periode(14)}</p>
-                    ${VueChaine.historique(suivi, moi, maintenant)}
-                    <p class="o_ar_note">D'après le forum de l'alliance : convois des demandes faites avec « Demander ma part » et livraisons directes
-                    (« Livrer » du tableau de la chaîne). Un convoi est rangé au jour de la demande ou de la livraison : servir aujourd'hui la demande
-                    d'hier le range hier, alors que le compteur « Envoyé aujourd'hui » de la boîte Convois le compte aujourd'hui. Vos convois sont en gras.
-                    · <button type="button" id="o_ch_actualiser" class="o_button">Actualiser</button></p></div>`);
-            $("#o_ch_actualiser").click(() => this.afficherChaine());
-            conteneur.find(".o_ch_periode").click((e) => this.afficherChaine(Number($(e.currentTarget).data("jours"))));
+            remplir(suivi);
         }).catch((erreur) => {
             if(jeton !== this._jetonChaine) return;
             console.warn("Allianzzz : onglet Chaîne non affiché", erreur);

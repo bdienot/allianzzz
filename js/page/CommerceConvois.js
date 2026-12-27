@@ -25,7 +25,7 @@ class CommerceConvois
     {
         this._convois = convois;
         this._horsCommerce = horsCommerce;
-        this._forum = forum || new ForumConvois();
+        this._forum = forum || new ForumConvois(null, {priorite : horsCommerce});
         this._demandes = [];
     }
     /* ------------------------------------------------------------------ */
@@ -220,8 +220,9 @@ class CommerceConvois
     afficher()
     {
         // la chaîne de l'alliance suffit à suivre convois et demandes de part (page Commerce et boîte Convois)
-        $("#o_convoisListes").html(this.blocChaine(Date.now()));
+        $("#o_convoisListes").html(this.blocChaine(Date.now()) + (this._horsCommerce ? "" : `<div id="o_convoisHistorique" class="o_chaineHistorique"></div>`));
         this._lier();
+        if(!this._horsCommerce) this.chargerHistorique();
         return this;
     }
     /**
@@ -233,6 +234,49 @@ class CommerceConvois
         $("#o_convoisListes .o_livrerPart").click((e) => this.livrerPart($(e.currentTarget).attr("data-pseudo"), Number($(e.currentTarget).attr("data-bois"))));
         $("#o_demanderPart").click((e) => this.demanderPart(Number($(e.currentTarget).attr("data-bois")), $(e.currentTarget)));
         $("#o_convoisListes .o_clore").click((e) => this.clore(this._trouver($(e.currentTarget).attr("data-sujet")), $(e.currentTarget)));
+        return this;
+    }
+    /**
+    * Historique détaillé des convois de la chaîne, affiché sous le tableau de la chaîne sur la page Commerce.
+    * Lecture asynchrone du forum (historiqueChaine) : le tableau de la chaîne s'affiche d'abord, l'historique
+    * charge ensuite. Un clic rapide sur une autre période annule la lecture précédente.
+    */
+    chargerHistorique(jours = this._joursHistorique || 7)
+    {
+        if(typeof ForumConvois === "undefined" || typeof VueChaine === "undefined") return this;
+        this._joursHistorique = jours;
+        const jeton = this._jetonHistorique = (this._jetonHistorique || 0) + 1, conteneur = $("#o_convoisHistorique"),
+            moi = typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "", maintenant = Date.now(),
+            periode = (n) => `<button type="button" class="o_button o_ar_filtre o_histo_periode${jours === n ? " o_ar_filtreActif" : ""}" data-jours="${n}">${n} jours</button>`;
+        conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_filtres">${periode(7)} ${periode(14)}</p>
+            <p class="o_ar_vide">Lecture de l'historique sur le forum…</p>`);
+        conteneur.find(".o_histo_periode").click((e) => this.chargerHistorique(Number($(e.currentTarget).data("jours"))));
+        // affichage immédiat des données en cache, puis rafraîchissement en arrière-plan
+        const cache = Donnees.lireStockage(ForumConvois.CLE_CACHE, {}),
+            afficherSuivi = (suivi) => {
+                conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_filtres">${periode(7)} ${periode(14)}
+                    <button type="button" id="o_histoActualiser" class="o_button">Actualiser</button></p>${VueChaine.historiqueDetaille(suivi, moi, maintenant)}
+                    <p class="o_chaineNote">D'après le forum de l'alliance : convois des demandes faites avec « Demander ma part » et livraisons directes (« Livrer » du tableau de la chaîne).
+                    Un convoi est rangé au jour de la demande ou de la livraison. Vos convois sont en gras. « Part » : convoi pour une demande de part ; « Direct » : livraison directe.</p>`);
+                conteneur.find(".o_histo_periode").click((e) => this.chargerHistorique(Number($(e.currentTarget).data("jours"))));
+                $("#o_histoActualiser").click(() => this.chargerHistorique());
+            };
+        if(Object.keys(cache).length) try{
+            const apercu = ForumConvois.extraireHistorique(cache, jours, maintenant);
+            if(apercu) afficherSuivi(apercu);
+        }catch(e){}
+        this._forum.historiqueChaine(jours, maintenant).then((suivi) => {
+            if(jeton !== this._jetonHistorique) return;
+            if(!suivi){
+                conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_vide">La section « ${ForumConvois.NOM_SECTION} » n'existe pas encore sur le forum.</p>`);
+                return;
+            }
+            afficherSuivi(suivi);
+        }).catch((erreur) => {
+            if(jeton !== this._jetonHistorique) return;
+            console.warn("Allianzzz : historique des convois non affiché", erreur);
+            conteneur.html(`<p class="o_chaineTitre">Historique détaillé des convois</p><p class="o_ar_vide">Le forum n'a pas pu être lu (erreur réseau ou session expirée).</p>`);
+        });
         return this;
     }
     /**

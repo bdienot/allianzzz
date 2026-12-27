@@ -55,7 +55,8 @@ class Jeu
     */
     static get comptePlus()
     {
-        return $("#menuComptePlus a.boutonStatJoueur").length && $("#menuComptePlus a.boutonStatJoueur").text() === "Stat" ? true : false;
+        const bouton = $("#menuComptePlus a.boutonStatJoueur");
+        return bouton.length > 0 && bouton.text() === "Stat";
     }
     /**
     * Renvoie le terrain du joueur en cm².

@@ -14,34 +14,24 @@ class Alliance
     /**
      * Récupère les membres de l'alliance depuis alliance.php
      */
-    static recupererMembres(forcer = false)
+    static async recupererMembres(forcer = false)
     {
-        const defer = $.Deferred();
-        // joueur sans alliance : rien à lire (aucune requête à chaque page vue)
         const tag = Alliance.tagActuel();
-        if (!tag) {
-            defer.resolve({});
-            return defer.promise();
-        }
-        // pas plus d'une mise à jour par heure (appelé à chaque chargement de page)
+        if (!tag) return {};
         if (!forcer) {
             try {
                 const cache = Donnees.lireStockage(STOCKAGE.ALLIANCE, {});
-                // liste lue sur la page avant que le lien d'attaque soit relevé : relue sans attendre l'heure
                 const sansLiens = cache.source !== "api" && Object.values(cache.membres || {}).some((m) => m && m.attaque && m.lienAttaque === undefined);
-                // liste d'une autre alliance (le joueur en a changé) : relue
                 const autreAlliance = cache.tag !== undefined && cache.tag !== tag;
-                if (cache.membres && cache.timestamp && !sansLiens && !autreAlliance && Date.now() - new Date(cache.timestamp).getTime() < 3600 * 1000) {
-                    defer.resolve(cache.membres);
-                    return defer.promise();
-                }
+                if (cache.membres && cache.timestamp && !sansLiens && !autreAlliance && Date.now() - new Date(cache.timestamp).getTime() < 3600 * 1000)
+                    return cache.membres;
             } catch (e) {}
         }
-        // la page alliance.php donne l'activité des membres ; si elle n'est pas accessible on se replie sur l'API
-        Alliance._recupererMembresPage().then((membres) => defer.resolve(membres), (erreur) => {
-            Alliance.recupererMembresApi().then((membres) => defer.resolve(membres), () => defer.reject(erreur));
-        });
-        return defer.promise();
+        try {
+            return await Alliance._recupererMembresPage();
+        } catch (erreur) {
+            return Alliance.recupererMembresApi();
+        }
     }
 
     /**
@@ -107,43 +97,23 @@ class Alliance
     /**
      * Récupère les membres de l'alliance depuis la page alliance.php
      */
-    static _recupererMembresPage()
+    static async _recupererMembresPage()
     {
-        const defer = $.Deferred();
-
-        RequeteJeu.fetch({
+        const data = await RequeteJeu.fetch({
             type: "post",
             url: `${location.origin}/alliance.php?Membres`,
             data: {xajax: "membre", xajaxr: new Date().getTime()}
-        }).then(function(data) {
-            try {
-                const page = $(data).find('cmd[t="alliance"]').html();
-
-                if (!page) {
-                    defer.reject("Aucune page trouvée");
-                    return;
-                }
-
-                const membres = Alliance.analyserMembres(page);
-
-                // Sauvegarder dans localStorage
-                Donnees.ecrireStockage(STOCKAGE.ALLIANCE, {
-                    membres: membres,
-                    timestamp: new Date().toISOString(),
-                    tag: Alliance.tagActuel()
-                });
-
-                defer.resolve(membres);
-            } catch (error) {
-                console.warn("Allianzzz : erreur lors de la récupération des membres d'alliance :", error);
-                defer.reject(error);
-            }
-        }, function(error) {
-            console.warn("Allianzzz : erreur AJAX :", error);
-            defer.reject(error);
         });
+        const page = $(data).find('cmd[t="alliance"]').html();
+        if (!page) throw new Error("Aucune page trouvée");
 
-        return defer.promise();
+        const membres = Alliance.analyserMembres(page);
+        Donnees.ecrireStockage(STOCKAGE.ALLIANCE, {
+            membres: membres,
+            timestamp: new Date().toISOString(),
+            tag: Alliance.tagActuel()
+        });
+        return membres;
     }
 
     /**

@@ -583,7 +583,7 @@ VueHistorique.CLASSES_TYPE = {
 /**
 * Nombre de lignes du tableau ajoutées à chaque page (« Afficher plus »).
 */
-VueHistorique.TAILLE_PAGE = 500;
+VueHistorique.TAILLE_PAGE = 100;
 /**
 * Dernière vue générée : celle que pilotent les filtres et le bouton « Afficher plus » (gestionnaires délégués).
 */

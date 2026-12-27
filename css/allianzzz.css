@@ -285,6 +285,14 @@
 /* boutons du jeu (min-height 30 px) réduits à la hauteur d'une ligne du tableau */
 .o_chaineAlliance table button {padding:0 7px !important;min-height:0 !important;height:auto !important;line-height:1.35 !important;font-size:11px !important;border-radius:3px !important;}
 .o_chaineAlliance tfoot td {font-weight:bold;border-top:1px solid var(--o-couleur3, #bd8d46);padding-top:4px;}
+/* historique détaillé des convois (page Commerce) */
+.o_chaineHistorique {margin-top:18px;padding-top:12px;border-top:1px solid var(--o-couleur3, #bd8d46);}
+.o_histoTitre {font-weight:bold;margin:14px 0 4px;font-size:0.95em;}
+.o_histoDetaille {margin-top:4px;font-size:0.92em;}
+.o_histoDetaille td, .o_histoDetaille th {padding:2px 6px;}
+.o_histoDetaille tr.o_mienne td {font-weight:bold;}
+.o_histoDetaille tfoot td {font-weight:bold;border-top:1px solid var(--o-couleur3, #bd8d46);padding-top:4px;}
+.o_histoJour td {font-weight:bold;background:var(--o-couleur2, #c9ad63);padding:4px 6px !important;font-size:0.95em;}
 
 /* préférences */
 .o_prefNote {font-size:0.88em;margin:4px 0 6px;opacity:0.9;}

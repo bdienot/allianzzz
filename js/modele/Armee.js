@@ -40,56 +40,31 @@ class Armee
     */
     parseArmee(texte)
     {
-        let RegExpToutSaufChiffre = new RegExp("[^0-9]", "g"); //Capture tout sauf les chiffres
-        let unite0 = new RegExp("(\\bgs\\b)|(Goules? Sauvages?)|(\\bjsn\\b)|(Jeunes? Soldates? Naines?)|(Young dwarf)|(Young dwarves)", "gi");
-        let unite1 = new RegExp("(\\bg\\b)|(Goules?)|(\\bsn\\b)|(Soldates? Naines?)|(Dwarf)|(Dwarves)", "gi");
-        let unite2 = new RegExp("(\\bcd?g\\b)|(Chefs? des Goules?)|(\\bne\\b)|(Naines? d')|(Naines? d’)|(Top dwarf)|(Top dwarves)", "gi");
-        let unite3 = new RegExp("(\\bmer?\\b)|(Mercenaires?)|(\\bjs\\b)|(Jeunes? Soldates?)|(Young soldiers?)", "gi");
-        let unite4 = new RegExp("(\\bpil?\\b)|(Pillards?)|(\\bs\\b)|(Soldates?)|(Soldiers?)", "gi");
-        let unite5 = new RegExp("(\\bpro?\\b)|(Protectrons?)|(\\bc\\b)|(Concierges?)|(doorkeepers?)", "gi");
-        let unite6 = new RegExp("(\\bce\\b)|(Concierges? d')|(Concierges? d’)|(Top doorkeepers?)", "gi");
-        let unite7 = new RegExp("(\\bmut?\\b)|(Mutants?)|(\\ba\\b)|(Artilleuses?)|(Fire ants?)", "gi");
-        let unite8 = new RegExp("(\\bsm\\b)|(\\bsmut?\\b)|(Supers? Mutants?)|(\\bae\\b)|(Artilleuses? d')|(Artilleuses? d’)|(Top fire ants?)", "gi");
-        let unite9 = new RegExp("(\\bcom?\\b)|(Commandos?)|(\\bse\\b)|(Soldates? d')|(Soldates? d’)|(Top soldiers?)", "gi");
-        let unite10 = new RegExp("(\\bnu?\\b)|(Nucleotrons?)|(\\bta\\b)|(\\btk\\b)|(Tanks?)", "gi");
-        let unite11 = new RegExp("(\\btae\\b)|(\\btke\\b)|(Tanks? d')|(Tanks? d’)|(Top tanks?)", "gi");
-        let unite12 = new RegExp("(\\bche?\\b)|(Chevaliers?)|(\\btu\\b)|(\\bt\\b)|(Tueuses?)|(Killers?)", "gi");
-        let unite13 = new RegExp("(\\bpa?\\b)|(Paladins?)|(\\btue\\b)|(\\bte\\b)|(Tueuses? d'?)|(Tueuses? d’?)|(Top killers?)", "gi");
-        let unite = new Array (unite0, unite1, unite2, unite3, unite4, unite5, unite6, unite7, unite8, unite9, unite10, unite11, unite12, unite13);
-        let interdit = new RegExp("(Vos raiders.*secondes?)|(Vos chasseuses.*secondes?)|(Vous allez attaquer.*secondes?)|(inflige.*\.)|(Arriv.*[0-9]{2}h[0-9]{2})|(\\(s\\))", "gi");
-        let kilo = new RegExp("([0-9]+)k\\b|(kilos?)", "gi");
-        let mega = new RegExp("([0-9]+)m\\b|(megas?)", "gi");
-        let giga = new RegExp("([0-9]+)g\\b|(gigas?)", "gi");
-        let tera = new RegExp("([0-9]+)t\\b|(teras?)", "gi");
-        // L'ordre est important car sans lui ça va remplacer Top soldiers par Top unite5 qui est le soldier.
-        let ordre = new Array (0, 2, 1, 3, 9, 4, 8, 7, 6, 5, 11, 10, 13, 12);
-        // initialistion du nombre d'unité
+        const {RE_CHIFFRES, UNITES, RE_INTERDIT, RE_KILO, RE_MEGA, RE_GIGA, RE_TERA, ORDRE} = Armee;
         this._unite = new Array(NB_UNITES).fill(0);
-        // on match le texte d'entrée
-        texte = texte.replace(interdit, "");
-        for(let i = 0 ; i < unite.length ; i++)
-            texte = texte.replace(unite[ordre[i]], "{separateur}unite" + ordre[i] + "{separateur}");
-        texte = texte.replace(kilo, "$1 000");
-        texte = texte.replace(mega, "$1 000 000");
-        texte = texte.replace(giga, "$1 000 000 000");
-        texte = texte.replace(tera, "$1 000 000 000 000");
+        texte = texte.replace(RE_INTERDIT, "");
+        for(let i = 0 ; i < UNITES.length ; i++)
+            texte = texte.replace(UNITES[ORDRE[i]], "{separateur}unite" + ORDRE[i] + "{separateur}");
+        texte = texte.replace(RE_KILO, "$1 000");
+        texte = texte.replace(RE_MEGA, "$1 000 000");
+        texte = texte.replace(RE_GIGA, "$1 000 000 000");
+        texte = texte.replace(RE_TERA, "$1 000 000 000 000");
 
         let texteSplit = texte.split("{separateur}");
-        // On regarde si il y a des chiffres dans le premier split
-        let decalage = texteSplit[0].replace(RegExpToutSaufChiffre, '').length > 0 ? -1 : 1;
+        let decalage = texteSplit[0].replace(RE_CHIFFRES, '').length > 0 ? -1 : 1;
 
         let temp = "";
         for(let i = 0 ; i < texteSplit.length ; i++){
-            for(let j = unite.length - 1 ; j >= 0 ; j--){
+            for(let j = UNITES.length - 1 ; j >= 0 ; j--){
                 if(texteSplit[i].indexOf("unite" + j) >= 0){
                     if(texteSplit[i + decalage].indexOf('\t') < 0){
-                        temp = parseInt(texteSplit[i + decalage].replace(RegExpToutSaufChiffre, ''));
+                        temp = parseInt(texteSplit[i + decalage].replace(RE_CHIFFRES, ''));
                         if(isNaN(temp)) temp = 0;
                         this._unite[j] += temp;
                     }else{
                         let splitQuantite = texteSplit[i + decalage].split('\t');
                         for(let k = 0 ; k < splitQuantite.length ; k++){
-                            temp = parseInt(splitQuantite[k].replace(RegExpToutSaufChiffre, ''), 10);
+                            temp = parseInt(splitQuantite[k].replace(RE_CHIFFRES, ''), 10);
                             if(isNaN(temp)) temp = 0;
                             this._unite[j] += temp;
                         }
@@ -201,3 +176,26 @@ class Armee
         return this;
     }
 }
+Armee.RE_CHIFFRES = /[^0-9]/g;
+Armee.UNITES = [
+    /(\bgs\b)|(Goules? Sauvages?)|(\bjsn\b)|(Jeunes? Soldates? Naines?)|(Young dwarf)|(Young dwarves)/gi,
+    /(\bg\b)|(Goules?)|(\bsn\b)|(Soldates? Naines?)|(Dwarf)|(Dwarves)/gi,
+    /(\bcd?g\b)|(Chefs? des Goules?)|(\bne\b)|(Naines? d')|(Naines? d')|(Top dwarf)|(Top dwarves)/gi,
+    /(\bmer?\b)|(Mercenaires?)|(\bjs\b)|(Jeunes? Soldates?)|(Young soldiers?)/gi,
+    /(\bpil?\b)|(Pillards?)|(\bs\b)|(Soldates?)|(Soldiers?)/gi,
+    /(\bpro?\b)|(Protectrons?)|(\bc\b)|(Concierges?)|(doorkeepers?)/gi,
+    /(\bce\b)|(Concierges? d')|(Concierges? d')|(Top doorkeepers?)/gi,
+    /(\bmut?\b)|(Mutants?)|(\ba\b)|(Artilleuses?)|(Fire ants?)/gi,
+    /(\bsm\b)|(\bsmut?\b)|(Supers? Mutants?)|(\bae\b)|(Artilleuses? d')|(Artilleuses? d')|(Top fire ants?)/gi,
+    /(\bcom?\b)|(Commandos?)|(\bse\b)|(Soldates? d')|(Soldates? d')|(Top soldiers?)/gi,
+    /(\bnu?\b)|(Nucleotrons?)|(\bta\b)|(\btk\b)|(Tanks?)/gi,
+    /(\btae\b)|(\btke\b)|(Tanks? d')|(Tanks? d')|(Top tanks?)/gi,
+    /(\bche?\b)|(Chevaliers?)|(\btu\b)|(\bt\b)|(Tueuses?)|(Killers?)/gi,
+    /(\bpa?\b)|(Paladins?)|(\btue\b)|(\bte\b)|(Tueuses? d'?)|(Tueuses? d'?)|(Top killers?)/gi
+];
+Armee.RE_INTERDIT = /(Vos raiders.*secondes?)|(Vos chasseuses.*secondes?)|(Vous allez attaquer.*secondes?)|(inflige.*\.)|(Arriv.*[0-9]{2}h[0-9]{2})|(\(s\))/gi;
+Armee.RE_KILO = /([0-9]+)k\b|(kilos?)/gi;
+Armee.RE_MEGA = /([0-9]+)m\b|(megas?)/gi;
+Armee.RE_GIGA = /([0-9]+)g\b|(gigas?)/gi;
+Armee.RE_TERA = /([0-9]+)t\b|(teras?)/gi;
+Armee.ORDRE = [0, 2, 1, 3, 9, 4, 8, 7, 6, 5, 11, 10, 13, 12];

@@ -19,9 +19,10 @@
 */
 class ForumConvois
 {
-    constructor(client = null)
+    constructor(client = null, {priorite = false} = {})
     {
-        this._client = client || window.forumGlobal || new ForumAlliance();
+        this._priorite = priorite;
+        this._client = client || (priorite ? new ForumAlliance({priorite : true}) : (window.forumGlobal || new ForumAlliance()));
     }
     /* ------------------------------------------------------------------ */
     /* ---- Lecture des réponses du forum (fonctions pures) -------------- */
@@ -170,7 +171,7 @@ class ForumConvois
         let verifiee = false;
         try{ verifiee = sessionStorage.getItem(ForumConvois.CLE_VERIFIEE) === "1"; }catch(e){}
         if(retenu && !chercher && verifiee) return retenu;
-        const page = await RequeteJeu.fetch({url : location.origin + "/alliance.php?forum_menu"});
+        const page = await RequeteJeu.fetch({url : location.origin + "/alliance.php?forum_menu", priorite : this._priorite});
         let sections = ForumConvois.lireSections(Dom.parseHtml(page));
         if(!sections.length){
             // liste des sections chargée par le forum après la page, comme le fait le jeu : callGetForum(), avec la
@@ -205,7 +206,7 @@ class ForumConvois
             if(!id) return null;
             liste = (await this._liste(id)) || [];
         }
-        const cache = Donnees.lireStockage(ForumConvois.CLE_SUJETS, {}), garde = {}, demandes = [], maintenant = Date.now(),
+        const cache = Donnees.lireStockage(ForumConvois.CLE_CACHE, {}), garde = {}, demandes = [], maintenant = Date.now(),
             aujourdhui = typeof Chaine !== "undefined" ? Chaine.jour(maintenant) : moment(maintenant).format("YYYY-MM-DD");
         // état de cette lecture, rangé dans this seulement à la fin : une lecture interrompue (erreur réseau) ne laisse pas
         // un état à moitié rempli (membres servis perdus, part livrée deux fois)
@@ -226,15 +227,12 @@ class ForumConvois
             const signature = sujet.reponses + "|" + sujet.dernier;
             // une modification de message ne change pas la signature : un sujet gardé plus d'une heure, ou lu un autre jour
             // (ses dates « aujourd'hui » sont devenues « hier »), est relu
-            const garde0 = cache[sujet.id], frais = garde0 && garde0.signature === signature && maintenant - (garde0.lu || 0) < ForumConvois.DUREE_CACHE
-                && (typeof Chaine === "undefined" || Chaine.jour(garde0.lu || 0) === aujourdhui);
+            const garde0 = cache[sujet.id], frais = ForumConvois.estFrais(garde0, sujet, maintenant);
             let lu = frais ? garde0.sujet : null, quand = frais ? garde0.lu : maintenant;
-            // sujet gardé par une version qui ne retenait pas la date des messages : relu
             if(lu && !(lu.messages && lu.messages[0] && typeof lu.messages[0].date === "string")) lu = null;
             if(!lu){
                 quand = maintenant;
                 lu = ForumConvois.lireSujet(ForumAlliance.contenuReponse(await this._client.consulterSujet(sujet.id)), sujet.id);
-                await new Promise((r) => setTimeout(r, ForumConvois.PAUSE));
             }
             // un sujet lu sans aucun message (réponse inattendue) n'est pas gardé : il sera relu la prochaine fois
             if(lu && lu.messages && lu.messages.length) garde[sujet.id] = {signature, sujet : lu, lu : quand};
@@ -269,7 +267,7 @@ class ForumConvois
         this.livraisonsAujourdhui = ForumConvois.livraisons(livraisons);
         this.directsAujourdhui = ForumConvois.lireLivraisons(livraisons);
         this.livraisonsHier = ForumConvois.livraisons(livraisonsHier);
-        try{ Donnees.ecrireStockage(ForumConvois.CLE_SUJETS, garde); }catch(e){}
+        ForumConvois.garderSujets(garde, cache, liste, maintenant);
         return demandes;
     }
     /* ------------------------------------------------------------------ */
@@ -345,6 +343,7 @@ class ForumConvois
     */
     async livraisonDirecte(convoi, pseudo)
     {
+        this._listeCache = null;
         let id = await this.section();
         if(!id) throw new Error("Section des convois introuvable : la livraison n'a pas été notée sur le forum.");
         let liste = await this._liste(id);
@@ -416,7 +415,7 @@ class ForumConvois
     }
     /**
     * Suivi de la chaîne sur les derniers jours, d'après le forum : convois des demandes de part du jour et livraisons
-    * directes, et demandes de part. Les sujets clos ne changent plus : ils sont gardés (CLE_HISTORIQUE) et relus
+    * directes, et demandes de part. Les sujets clos ne changent plus : ils sont gardés (CLE_CACHE) et relus
     * seulement s'ils ont changé.
     *
     * @param {Number} jours nombre de jours, aujourd'hui compris
@@ -435,9 +434,7 @@ class ForumConvois
         }
         const aujourdhui = typeof Chaine !== "undefined" ? Chaine.jour(maintenant) : moment(maintenant).format("YYYY-MM-DD"),
             debut = ForumConvois.jourAvant(aujourdhui, jours - 1), dansPeriode = (j) => !!j && j >= debut,
-            // sujets gardés sur la plus longue période proposée, quelle que soit celle affichée
-            garderDepuis = ForumConvois.jourAvant(aujourdhui, ForumConvois.JOURS_HISTORIQUE - 1),
-            cache = Donnees.lireStockage(ForumConvois.CLE_HISTORIQUE, {}), garde = {}, convois = [], demandes = [], parJour = new Map();
+            cache = Donnees.lireStockage(ForumConvois.CLE_CACHE, {}), garde = {}, convois = [], demandes = [], parJour = new Map();
         for(const sujet of liste){
             const jourLiv = ForumConvois.jourLivraisons(sujet.titre), ouverte = sujet.titre.startsWith(DemandeConvoi.OUVERTE),
                 estDemande = ouverte || sujet.titre.startsWith(DemandeConvoi.CLOSE), jourDernier = ForumConvois.jourForum(sujet.dernier, maintenant);
@@ -447,13 +444,10 @@ class ForumConvois
             // demande ouverte (toujours), demande close dont le dernier message est dans la période, livraisons d'un jour de la période
             if(jourLiv ? !dansPeriode(jourLiv) : !(estDemande && (ouverte || dansPeriode(jourDernier)))) continue;
             const signature = sujet.reponses + "|" + sujet.dernier, garde0 = cache[sujet.id],
-                // une modification de message ne change pas la signature : un sujet gardé plus d'une heure est relu
-                frais = garde0 && garde0.signature === signature && maintenant - (garde0.lu || 0) < ForumConvois.DUREE_CACHE
-                    && (typeof Chaine === "undefined" || Chaine.jour(garde0.lu || 0) === aujourdhui);
+                frais = ForumConvois.estFrais(garde0, sujet, maintenant);
             let lu = frais ? garde0.sujet : null, quand = frais ? garde0.lu : maintenant;
             if(!lu){
                 lu = ForumConvois.lireSujet(ForumAlliance.contenuReponse(await this._client.consulterSujet(sujet.id)), sujet.id);
-                await new Promise((r) => setTimeout(r, ForumConvois.PAUSE));
             }
             if(lu && lu.messages && lu.messages.length) garde[sujet.id] = {signature, sujet : lu, lu : quand};
             if(jourLiv){
@@ -473,13 +467,62 @@ class ForumConvois
         }
         for(const [jourLiv, sujets] of parJour)
             for(const l of ForumConvois.livraisons(sujets)) convois.push({jour : jourLiv, type : "direct", donneur : l.donneur, destinataire : l.pseudo, bois : l.bois, arrivee : l.arrivee});
-        // sujets gardés d'une période plus longue que celle affichée : conservés
-        for(const [cle, valeur] of Object.entries(cache)){
-            if(garde[cle] || !liste.some((x) => x.id === cle)) continue;
-            const x = liste.find((y) => y.id === cle), j = ForumConvois.jourLivraisons(x.titre) || ForumConvois.jourForum(x.dernier, maintenant);
-            if(j && j >= garderDepuis) garde[cle] = valeur;
+        ForumConvois.garderSujets(garde, cache, liste, maintenant);
+        const ordre = (a, b) => b.jour.localeCompare(a.jour) || (b.arrivee || 0) - (a.arrivee || 0);
+        return {debut, convois : convois.sort(ordre), demandes : demandes.sort(ordre)};
+    }
+    /**
+    * Un sujet gardé peut-il servir sans relecture ? Même signature, et : lu aujourd'hui depuis moins de DUREE_CACHE, ou clos
+    * (plus personne n'y écrit). Un sujet clos lu un autre jour est relu s'il porte des dates relatives (« aujourd'hui »).
+    */
+    static estFrais(entree, sujet, maintenant = Date.now())
+    {
+        if(!entree || !entree.sujet || entree.signature !== sujet.reponses + "|" + sujet.dernier) return false;
+        const memeJour = typeof Chaine === "undefined" || Chaine.jour(entree.lu || 0) === Chaine.jour(maintenant);
+        if(sujet.titre.startsWith(DemandeConvoi.CLOSE))
+            return memeJour || !(entree.sujet.messages || []).some((m) => /aujourd|\bhier\b/i.test(m.date));
+        return memeJour && maintenant - (entree.lu || 0) < ForumConvois.DUREE_CACHE;
+    }
+    /**
+    * Enregistre les sujets lus, avec ceux déjà gardés par l'autre lecture (demandes ou historique) tant qu'ils sont dans la
+    * section et dans la plus longue période de l'historique.
+    */
+    static garderSujets(lus, cache, liste, maintenant = Date.now())
+    {
+        const depuis = ForumConvois.jourAvant(typeof Chaine !== "undefined" ? Chaine.jour(maintenant) : moment(maintenant).format("YYYY-MM-DD"), ForumConvois.JOURS_HISTORIQUE - 1),
+            garde = {...lus};
+        for(const sujet of liste){
+            const jour = ForumConvois.jourLivraisons(sujet.titre) || ForumConvois.jourForum(sujet.dernier, maintenant);
+            if(!garde[sujet.id] && cache[sujet.id] && jour && jour >= depuis) garde[sujet.id] = cache[sujet.id];
         }
-        try{ Donnees.ecrireStockage(ForumConvois.CLE_HISTORIQUE, garde); }catch(e){}
+        try{ Donnees.ecrireStockage(ForumConvois.CLE_CACHE, garde); }catch(e){}
+    }
+    static extraireHistorique(cache, jours = 7, maintenant = Date.now())
+    {
+        const aujourdhui = typeof Chaine !== "undefined" ? Chaine.jour(maintenant) : moment(maintenant).format("YYYY-MM-DD"),
+            debut = ForumConvois.jourAvant(aujourdhui, jours - 1), dansPeriode = (j) => !!j && j >= debut,
+            convois = [], demandes = [], parJour = new Map();
+        for(const [id, entree] of Object.entries(cache)){
+            const lu = entree && entree.sujet;
+            if(!lu || !lu.messages || !lu.messages.length) continue;
+            const jourLiv = ForumConvois.jourLivraisons(lu.titre), ouverte = lu.titre && lu.titre.startsWith(DemandeConvoi.OUVERTE),
+                estDemande = ouverte || (lu.titre && lu.titre.startsWith(DemandeConvoi.CLOSE)),
+                // « aujourd'hui » et « hier » valent pour le jour de la lecture gardée
+                quand = entree.lu || maintenant, jourDernier = ForumConvois.jourForum(lu.messages[lu.messages.length - 1].date, quand);
+            if(estDemande && /pommes/.test(lu.titre.slice(lu.titre.lastIndexOf(" : ") + 3))) continue;
+            if(jourLiv ? !dansPeriode(jourLiv) : !(estDemande && (ouverte || dansPeriode(jourDernier)))) continue;
+            if(jourLiv){ parJour.set(jourLiv, [...(parJour.get(jourLiv) || []), lu]); continue; }
+            const demande = DemandeConvoi.depuisSujet(lu, maintenant);
+            if(!demande || !demande.part) continue;
+            const jourDemande = ForumConvois.jourForum(demande.date, quand) || jourDernier;
+            if(!demande.close ? !jourDemande : !dansPeriode(jourDemande)) continue;
+            const {livre, route, reste} = demande.bilan(maintenant);
+            demandes.push({jour : jourDemande, demandeur : demande.demandeur, demande : demande.materiaux, livre : livre.m, route : route.m, reste : reste.m, close : !!demande.close});
+            for(const c of demande.convois) if(c.materiaux > 0)
+                convois.push({jour : jourDemande, type : "demande", donneur : c.expediteur, destinataire : demande.demandeur, bois : c.materiaux, arrivee : c.arrivee});
+        }
+        for(const [jourLiv, sujets] of parJour)
+            for(const l of ForumConvois.livraisons(sujets)) convois.push({jour : jourLiv, type : "direct", donneur : l.donneur, destinataire : l.pseudo, bois : l.bois, arrivee : l.arrivee});
         const ordre = (a, b) => b.jour.localeCompare(a.jour) || (b.arrivee || 0) - (a.arrivee || 0);
         return {debut, convois : convois.sort(ordre), demandes : demandes.sort(ordre)};
     }
@@ -493,10 +536,14 @@ class ForumConvois
     */
     async _liste(id)
     {
+        if(this._listeCache && this._listeCache.id === id && Date.now() - this._listeCache.quand < ForumConvois.DUREE_CACHE_LISTE)
+            return this._listeCache.sujets;
         const racine = ForumAlliance.contenuReponse(await this._client.consulterSection(id)),
             active = racine.find(`span.forum${id}`).first().text().replace(/\s+/g, " ").trim();
         if(ForumAlliance.accesRefuse(racine) || !ForumConvois.estSection(active)) return null;
-        return ForumConvois.lireListe(racine);
+        const sujets = ForumConvois.lireListe(racine);
+        this._listeCache = {id, sujets, quand : Date.now()};
+        return sujets;
     }
     /* ------------------------------------------------------------------ */
     /* ---- Écriture ---------------------------------------------------- */
@@ -514,6 +561,7 @@ class ForumConvois
     */
     async creerDemande(demande, options = {})
     {
+        this._listeCache = null;
         let id = await this.section();
         if(!id) throw new Error("Section des convois introuvable : un administrateur du forum doit ouvrir le forum avec Allianzzz.");
         const titre = DemandeConvoi.titre(monProfil.pseudo, demande.nourriture, demande.materiaux),
@@ -546,6 +594,7 @@ class ForumConvois
     */
     async ajouter(demande, message)
     {
+        this._listeCache = null;
         await this._client.envoyerMessage(demande.sujet, message);
         // ligne « ALZ1;… » du message (motif de DemandeConvoi.lireLigne), à défaut le message entier
         const ligne = (String(message).match(/ALZ1;[a-z](?:;[a-z]=[0-9A-Za-z.\-]*)*/) || [String(message).trim()])[0], moi = String(monProfil.pseudo).toLowerCase(),
@@ -569,16 +618,24 @@ ForumConvois.ANCIENS_NOMS = ["Convois Alianzzz"];
 // sessionStorage : id retenu déjà revérifié pendant cette session
 ForumConvois.CLE_VERIFIEE = "allianzzz_convoisSectionVerifiee";
 ForumConvois.CLE_SECTION = "allianzzz_convoisSection";
-ForumConvois.CLE_SUJETS = "allianzzz_convoisSujets";
-// sujets lus pour le suivi de la chaîne (onglet Chaîne de la Synthèse)
-ForumConvois.CLE_HISTORIQUE = "allianzzz_chaineHistorique";
+ForumConvois.CLE_CACHE = "allianzzz_convoisSujets";
+// migration : ancien cache séparé fusionné dans le cache unifié
+try{
+    const ancien = localStorage.getItem("allianzzz_chaineHistorique");
+    if(ancien){
+        const a = JSON.parse(ancien), c = JSON.parse(localStorage.getItem(ForumConvois.CLE_CACHE) || "{}");
+        for(const [k, v] of Object.entries(a)) if(!c[k]) c[k] = v;
+        localStorage.setItem(ForumConvois.CLE_CACHE, JSON.stringify(c));
+        localStorage.removeItem("allianzzz_chaineHistorique");
+    }
+}catch(e){}
 // plus longue période de l'historique de la chaîne (jours)
 ForumConvois.JOURS_HISTORIQUE = 14;
 ForumConvois.CLE_CREATION = "allianzzz_convoisCreationTentee";
-// pause entre deux lectures de sujets (ms)
-ForumConvois.PAUSE = 2000;
+// (la pause entre requêtes est assurée par RequeteJeu)
 // début du titre du sujet des livraisons directes d'un jour
 ForumConvois.TITRE_LIVRAISONS = "Chaîne : livraisons directes du";
 // durée au-delà de laquelle un sujet gardé est relu même sans nouveau message (ms)
 ForumConvois.DUREE_CACHE = 3600 * 1000;
+ForumConvois.DUREE_CACHE_LISTE = 30000;
 ForumConvois._enCreation = false;

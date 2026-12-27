@@ -522,9 +522,7 @@ class AnalyseMessagerie
      */
     static _requete(options)
     {
-        return new Promise((resolve, reject) => {
-            RequeteJeu.fetch(options).then(resolve, reject);
-        });
+        return RequeteJeu.fetch(options);
     }
 
     /**

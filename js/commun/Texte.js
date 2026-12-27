@@ -70,34 +70,13 @@ class Texte
         if (typeof nombre === 'number') return nombre;
 
         nombre = String(nombre).replace(',', '.');
-        const RegExpToutSaufChiffre = new RegExp("[^0-9,/.]", "g");
 
-        const suffixe = new RegExp("[kmgt]", "gi");
-        if (suffixe.test(nombre)) {
-            const kilo = new RegExp("\\b([0-9]+)([.]*)([0-9]*)k\\b", "gi");
-            const mega = new RegExp("\\b([0-9]+)([.]*)([0-9]*)m\\b", "gi");
-            const giga = new RegExp("\\b([0-9]+)([.]*)([0-9]*)g\\b", "gi");
-            const tera = new RegExp("\\b([0-9]+)([.]*)([0-9]*)t\\b", "gi");
-
-            if (kilo.test(nombre)) {
-                nombre = nombre.replace(RegExpToutSaufChiffre, '');
-                return 1000 * parseFloat(nombre);
-            }
-            if (mega.test(nombre)) {
-                nombre = nombre.replace(RegExpToutSaufChiffre, '');
-                return 1000000 * parseFloat(nombre);
-            }
-            if (giga.test(nombre)) {
-                nombre = nombre.replace(RegExpToutSaufChiffre, '');
-                return 1000000000 * parseFloat(nombre);
-            }
-            if (tera.test(nombre)) {
-                nombre = nombre.replace(RegExpToutSaufChiffre, '');
-                return 1000000000000 * parseFloat(nombre);
-            }
+        if (/[kmgt]/i.test(nombre)) {
+            const multiplicateurs = {k : 1e3, m : 1e6, g : 1e9, t : 1e12};
+            const m = nombre.match(/\b([0-9]+\.?[0-9]*)\s*([kmgt])\b/i);
+            if (m) return parseFloat(m[1]) * multiplicateurs[m[2].toLowerCase()];
         }
 
-        nombre = nombre.replace(RegExpToutSaufChiffre, '');
-        return parseFloat(nombre) || 0;
+        return parseFloat(nombre.replace(/[^0-9.]/g, '')) || 0;
     }
 }

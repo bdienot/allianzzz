@@ -85,7 +85,7 @@ class BoiteComptePlus
         // omise par toJSON) ne doit pas être restaurée depuis l'ancienne sauvegarde, sinon elle est recomptée à chaque page
         for(const cle of BoiteComptePlus.CLES_SAUVEGARDE) delete dataExistantes[cle];
         // Fusionner les données (données existantes + nouvelles données de ComptePlus)
-        const dataFinale = JSON.stringify({...dataExistantes, ...JSON.parse(JSON.stringify(this))});
+        const dataFinale = JSON.stringify({...dataExistantes, ...this.toJSON()});
         if(dataFinale !== brut) localStorage.setItem(STOCKAGE.EVOLUTION, dataFinale);
         return this;
     }
@@ -94,8 +94,9 @@ class BoiteComptePlus
     */
     verifierDonnees()
     {
+        const maintenant = Date.now();
         // si la construction est fini
-        if(this._construction && moment(this._expConstruction).diff(moment()) < 0){
+        if(this._construction && moment(this._expConstruction).valueOf() < maintenant){
             // on met à jour le niveau de la construction
             let index = CONSTRUCTION.findIndex((elt) => {return this._construction.toLowerCase().includes(elt.toLowerCase());});
             if(index >= 0) monProfil.niveauConstruction[index]++;
@@ -108,7 +109,7 @@ class BoiteComptePlus
             this._construction = "";
         }
         // si la recherche est fini
-        if(this._recherche && moment(this._expRecherche).diff(moment()) < 0){
+        if(this._recherche && moment(this._expRecherche).valueOf() < maintenant){
             // on met à jour le niveau de la recherche
             let index = RECHERCHE.findIndex((elt) => {return this._recherche.toLowerCase().includes(elt.toLowerCase());});
             if(index >= 0) monProfil.niveauRecherche[index]++;
@@ -124,7 +125,7 @@ class BoiteComptePlus
         for(const cle of BoiteComptePlus.LISTES){
             const liste = this["_" + cle];
             for(let i = liste.length ; i-- ; )
-                if(moment(liste[i].exp).diff(moment()) < 0)
+                if(moment(liste[i].exp).valueOf() < maintenant)
                     liste.splice(i, 1);
             if(!liste.length) this["_start" + cle.charAt(0).toUpperCase() + cle.slice(1)] = 0;
         }

@@ -13,6 +13,10 @@
  */
 class ForumAlliance
 {
+    constructor({priorite = false} = {})
+    {
+        this._priorite = priorite;
+    }
     // ========================================
     // LECTURE DES RÉPONSES XAJAX
     // ========================================
@@ -137,7 +141,8 @@ class ForumAlliance
         return RequeteJeu.fetch({
             type: "post",
             url: `${location.origin}/alliance.php?forum_menu`,
-            data: data
+            data: data,
+            priorite: this._priorite
         });
     }
 

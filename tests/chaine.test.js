@@ -28,7 +28,7 @@ for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/T
     src += "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/gm)].map((m) => `globalThis.${m[1]} = ${m[1]};`).join("");
     vm.runInContext(src, ctx, {filename : f});
 }
-const {Chaine, CommerceConvois : CC, DemandeConvoi : D} = w;
+const {Chaine, CommerceConvois : CC, DemandeConvoi : D, VueChaine} = w;
 
 // terrains de la feuille de l'alliance (jour 1) : base convoi 9 605 480
 const terrains = {Gaulinx06 : 31433, Hexogen : 327730, "Bel-O-Kan" : 708575, Yoyosantos : 462757, Dragonox : 898006, Sproozy : 64450, Poupette : 560,
@@ -238,10 +238,9 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
         <div class="auteurForum"><a href="Membre.php?Pseudo=${qui}">${qui}</a><br/><span> ${auj}</span></div>
         <div class="messageForum"><div id="editMessage${id}1">Demande close.<br/>ALZ1;f</div></div></div>`;
     const pages = {31 : sujetHtml(31, "Lycaon", auj), 32 : sujetHtml(32, "Poupette", hier)};
-    const contenuReponse = w.ForumAlliance.contenuReponse, pause = w.ForumConvois.PAUSE;
+    const contenuReponse = w.ForumAlliance.contenuReponse;
     w.ForumAlliance.contenuReponse = (id) => w.$(pages[id]);
-    w.ForumConvois.PAUSE = 0;
-    w.localStorage.removeItem(w.ForumConvois.CLE_SUJETS);
+    w.localStorage.removeItem(w.ForumConvois.CLE_CACHE);
     // onglet Chaîne de la Synthèse : historique lu du forum (demandes de part et livraisons directes de la période)
     {
         const FC = w.ForumConvois, jourAuj = Chaine.jour(), [aa, mm, jj] = jourAuj.split("-");
@@ -266,8 +265,7 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
                 <div class="messageForum"><div id="editTopic43">${w.DemandeConvoi.messageLivraison({id : "q", materiaux : 1000, arrivee : Date.now() - 60000}, "Lycaon").replace(/\n/g, "<br/>")}</div></div></div>`};
         const lus = [];
         w.ForumAlliance.contenuReponse = (id) => w.$(pagesH[id]);
-        w.ForumConvois.PAUSE = 0;
-        w.localStorage.removeItem(FC.CLE_HISTORIQUE);
+        w.localStorage.removeItem(FC.CLE_CACHE);
         const fh = new FC({consulterSujet : async (id) => { lus.push(id); return id; }});
         fh.section = async () => "1";
         fh._liste = async () => [{id : "41", titre : "[Ouverte] Zorgzebu : 900 bois", reponses : 2, dernier : "Walk " + auj},
@@ -290,7 +288,7 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
             enCours.text() + " | " + hist.find("tbody tr").first().text());
         // deux sujets du même jour lus ensemble (doublon compté une fois, annulation écrite dans l'autre sujet), demande de
         // part ouverte ancienne gardée, demande de pommes pas lue
-        w.localStorage.removeItem(FC.CLE_HISTORIQUE);
+        w.localStorage.removeItem(FC.CLE_CACHE);
         const L2 = (id, auteur, texte) => `<div class="auteurForum"><a href="Membre.php?Pseudo=${auteur}">${auteur}</a><br/><span> ${auj}</span></div>
             <div class="messageForum"><div id="editMessage${id}">${texte.replace(/\n/g, "<br/>")}</div></div>`;
         pagesH[45] = `<div>${L2("451", "Dragonox", w.DemandeConvoi.messageLivraison({id : "q", materiaux : 1000, arrivee : Date.now() - 60000}, "Lycaon"))}
@@ -308,14 +306,14 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
             && !lus.includes("48") && html(V.historique(suivi2, "Zorgzebu")).find("details").length === 0, JSON.stringify({suivi2, lus}));
         // demande ouverte illisible (sujet lu sans message) : lecture marquée incomplète, rien n'est gardé
         pagesH[49] = "<div></div>";
-        w.localStorage.removeItem(FC.CLE_SUJETS);
+        w.localStorage.removeItem(FC.CLE_CACHE);
         const fi = new FC({consulterSujet : async (id) => id});
         fi.section = async () => "1";
         fi._liste = async () => [{id : "49", titre : "[Ouverte] Lycaon : 9 bois", reponses : 0, dernier : auj}];
         const lues = await fi.demandes();
         verifier("demande ouverte illisible : lecture incomplète signalée (boutons de la chaîne masqués)", fi.incomplet === true && lues.length === 0);
-        w.localStorage.removeItem(FC.CLE_SUJETS);
-        w.localStorage.removeItem(FC.CLE_HISTORIQUE);
+        w.localStorage.removeItem(FC.CLE_CACHE);
+        w.localStorage.removeItem(FC.CLE_CACHE);
     }
     w.ForumAlliance.contenuReponse = (id) => w.$(pages[id]);
     const fc = new w.ForumConvois({consulterSujet : async (id) => id});
@@ -324,8 +322,7 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
         {id : "32", titre : "[Close] Poupette : 500 bois", reponses : 1, dernier : "Poupette " + auj}];
     const ouvertes = await fc.demandes();
     w.ForumAlliance.contenuReponse = contenuReponse;
-    w.ForumConvois.PAUSE = pause;
-    w.localStorage.removeItem(w.ForumConvois.CLE_SUJETS);
+    w.localStorage.removeItem(w.ForumConvois.CLE_CACHE);
     verifier("demande de part faite aujourd'hui et close : reçue aujourd'hui ; faite hier, close aujourd'hui : pas reçue aujourd'hui",
         ouvertes.length === 0 && fc.servisAujourdhui.has("lycaon") && !fc.servisAujourdhui.has("poupette"), JSON.stringify([...fc.servisAujourdhui]));
     // joueur absent de la liste enregistrée (arrivée récente) : il a quand même sa part
@@ -569,6 +566,39 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
     await vueRecus.confirmerRecus([dC]);
     verifier("reçu en partie : noté (le reste baisse pour les donneurs), demande laissée ouverte", postes.length === 1 && D.lireLigne(postes[0]).type === "r", JSON.stringify(postes));
     w.localStorage.removeItem(CR.CLE);
+    // verrou du navigateur (non réentrant, absent de jsdom) : la messagerie est lue sous le verrou sans le redemander
+    {
+        const files = {}, tick = () => new Promise((r) => setTimeout(r, 0));
+        Object.defineProperty(w.navigator, "locks", {configurable : true, value : {request : (nom, action) => {
+            const tour = (files[nom] || Promise.resolve()).then(() => action());
+            files[nom] = tour.catch(() => {});
+            return tour;
+        }}});
+        const requeteAvant = w.RequeteJeu;
+        w.RequeteJeu = {fetch : async () => { await tick(); return "<table></table>"; }};
+        vm.runInContext("RequeteJeu = globalThis.RequeteJeu", ctx);
+        const dV = D.depuisSujet(sujetRecu([ligneDemande]), t0 + 8000000);
+        dV.date = "aujourd'hui à 00h05";
+        const fini = await Promise.race([vueRecus.confirmerRecus([dV]).then(() => true), new Promise((r) => setTimeout(() => r(false), 1500))]);
+        verifier("convois reçus relevés sous le verrou du navigateur : pas d'interblocage", fini && JSON.parse(w.localStorage.getItem(CR.CLE)).lu > 0);
+        delete w.navigator.locks;
+        w.RequeteJeu = requeteAvant;
+        w.localStorage.removeItem(CR.CLE);
+    }
+    // cache commun des sujets : la lecture des demandes n'efface pas l'historique ; sujet clos et dates relatives
+    {
+        const FC = w.ForumConvois, m = Date.now(), hier = m - 86400000,
+            clos = {id : "71", titre : "[Close] Walk : 5 bois", reponses : 1, dernier : "20 déc. à 10h00"},
+            entree = (date, lu) => ({signature : "1|20 déc. à 10h00", lu, sujet : {titre : clos.titre, messages : [{date}]}});
+        verifier("sujet clos gardé d'un jour à l'autre, sauf avec des dates relatives",
+            FC.estFrais(entree("20 déc. à 10h00", hier), clos, m) && !FC.estFrais(entree("aujourd'hui à 10h00", hier), clos, m)
+            && !FC.estFrais(entree("20 déc. à 10h00", hier), {...clos, titre : "[Ouverte] Walk : 5 bois"}, m));
+        const recent = {...clos, dernier : "hier à 10h00"};
+        FC.garderSujets({"72" : {lu : m}}, {"71" : {lu : hier}, "73" : {lu : hier}}, [recent, {id : "72", titre : "x", dernier : ""}], m);
+        verifier("cache commun : sujets de l'autre lecture gardés, sujet disparu de la section oublié",
+            Object.keys(JSON.parse(w.localStorage.getItem(FC.CLE_CACHE))).sort().join() === "71,72");
+        w.localStorage.removeItem(FC.CLE_CACHE);
+    }
     // ---- Révision : répartition des convois reçus, relecture du forum, état servi ----
     {
         const t1 = Chaine.instantParis(Chaine.jour(), 0, 10), plus = t1 + 9e6;
@@ -620,7 +650,7 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
         const contenuAvant = w.ForumAlliance.contenuReponse, pauseAvant = FC.PAUSE;
         w.ForumAlliance.contenuReponse = (id) => w.$(pagesR[id]);
         FC.PAUSE = 0;
-        w.localStorage.removeItem(FC.CLE_SUJETS);
+        w.localStorage.removeItem(FC.CLE_CACHE);
         const fd = new FC({consulterSujet : async (id) => { if(id === "93") throw new Error("réseau"); return id; }});
         fd.section = async () => "1";
         fd._liste = async () => [{id : "91", titre : "[Close] Lycaon : 700 bois", reponses : 2, dernier : "Lycaon " + auj}];
@@ -638,7 +668,7 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
             incompletClos === true && leve && fd.incomplet === true && fd.servisAujourdhui.get("lycaon") === 700);
         w.ForumAlliance.contenuReponse = contenuAvant;
         FC.PAUSE = pauseAvant;
-        w.localStorage.removeItem(FC.CLE_SUJETS);
+        w.localStorage.removeItem(FC.CLE_CACHE);
         // colonne « Reçu » d'un membre servi par une demande close ; heures de Paris ; compteur du donneur d'après le forum
         const vueS = new CC([], {}, {horsCommerce : true});
         vueS._demandes = [];
@@ -706,6 +736,38 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
         verifier("demande de part d'hier d'un autre membre : plus de « Livrer » sur elle, « Livrer » direct de sa part du jour ; pas comptée dans le rappel",
             !ligneW.find(".o_livrer").length && ligneW.find(".o_livrerPart").length === 1 && vueFin.partDirecte("Walk") > 0
             && CC.resume([partHier("Walk")]).autres === 0, ligneW.text().replace(/\s+/g, " "));
+    }
+    // VueChaine.historiqueDetaille
+    {
+        const suivi = {
+            debut : "2026-12-20",
+            convois : [
+                {jour : "2026-12-26", type : "demande", donneur : "Alpha", destinataire : "Beta", bois : 100000, arrivee : Date.now() - 3600000},
+                {jour : "2026-12-26", type : "direct", donneur : "Gamma", destinataire : "Alpha", bois : 50000, arrivee : Date.now() - 1800000},
+                {jour : "2026-12-25", type : "demande", donneur : "Beta", destinataire : "Gamma", bois : 200000, arrivee : Date.now() - 86400000},
+                {jour : "2026-12-26", type : "direct", donneur : "Alpha", destinataire : "Delta", bois : 75000, arrivee : Date.now() + 3600000}
+            ],
+            demandes : [
+                {jour : "2026-12-26", demandeur : "Beta", demande : 100000, livre : 100000, route : 0, reste : 0, close : true},
+                {jour : "2026-12-26", demandeur : "Gamma", demande : 80000, livre : 30000, route : 50000, reste : 0, close : false}
+            ]
+        };
+        const html = VueChaine.historiqueDetaille(suivi, "Alpha");
+        const div = w.$("<div>").html(html);
+        verifier("historiqueDetaille : convois en route affichés", div.find(".o_histoTitre").first().text().includes("En route") && div.find("table").first().find("tbody tr").not(".o_histoJour").length === 1,
+            div.find("table").first().html());
+        verifier("historiqueDetaille : convois arrivés groupés par jour", div.find(".o_histoJour").length >= 2,
+            div.find(".o_histoJour").length);
+        verifier("historiqueDetaille : lignes de convois individuels", div.find("table").eq(1).find("tbody tr").not(".o_histoJour").length === 3,
+            div.find("table").eq(1).find("tbody tr").not(".o_histoJour").length);
+        verifier("historiqueDetaille : mes convois en gras (o_mienne)", div.find("tr.o_mienne").length >= 2,
+            div.find("tr.o_mienne").length);
+        verifier("historiqueDetaille : demandes ouvertes et closes séparées", div.text().includes("Ouvertes") && div.text().includes("Closes"),
+            div.text().slice(div.text().indexOf("Demandes"), div.text().indexOf("Demandes") + 200));
+        verifier("historiqueDetaille : totaux en pied de tableau", div.find("tfoot").length >= 2
+            && div.find("tfoot").eq(0).text().includes("Total en route") && div.find("tfoot").eq(1).text().includes("convois"),
+            div.find("tfoot").eq(0).text() + " | " + div.find("tfoot").eq(1).text());
+        verifier("historiqueDetaille : vide sans convois", VueChaine.historiqueDetaille({debut : "2026-12-20", convois : [], demandes : []}, "Alpha").includes("Aucun convoi"));
     }
     console.log(`\n${ok} OK, ${ko} KO`);
     process.exit(ko ? 1 : 0);

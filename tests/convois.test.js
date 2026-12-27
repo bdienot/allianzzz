@@ -181,6 +181,7 @@ const decoder = (o) => {
     };
     w.$.ajax = (o) => { appels.push("GET"); return Promise.resolve(pageForum); };
     w.localStorage.clear();
+    F.DUREE_CACHE_LISTE = 0;
     const fc = new F(faux);
     let demandes = await fc.demandes();
     verifier("section trouvée dans la page du forum puis retenue", w.localStorage.getItem(F.CLE_SECTION) === "950" && appels[0] === "GET", appels.join());
@@ -192,9 +193,9 @@ const decoder = (o) => {
     await fc.demandes();
     verifier("sujet changé (nouvelle réponse) : relu", appels.join() === "S950,T500", appels.join());
     // sujet gardé depuis plus d'une heure (message modifié sans nouvelle réponse) : relu
-    const vieux = JSON.parse(w.localStorage.getItem(F.CLE_SUJETS));
+    const vieux = JSON.parse(w.localStorage.getItem(F.CLE_CACHE));
     for(const id in vieux) vieux[id].lu -= F.DUREE_CACHE + 1000;
-    w.localStorage.setItem(F.CLE_SUJETS, JSON.stringify(vieux)); appels = [];
+    w.localStorage.setItem(F.CLE_CACHE, JSON.stringify(vieux)); appels = [];
     await fc.demandes();
     verifier("sujet gardé depuis plus d'une heure : relu même sans nouvelle réponse", appels.join() === "S950,T500", appels.join());
     appels = [];

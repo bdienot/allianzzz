@@ -149,21 +149,17 @@ class Joueur
     }
     getProfilCourant()
     {
-        // si on est le joueur courant on a peut etre les infos dans le storage
         if(monProfil.pseudo === this._pseudo){
-            // si on est le joueur courant on regarde dans le localstorage
             let data = Joueur.lireStockage();
-            // Si des données sont deja presente et à jour on les charges
             if(data.hasOwnProperty("id") && data.hasOwnProperty("x") && data.hasOwnProperty("y")){
                 this._id = data.id;
                 this._x = data.x;
                 this._y = data.y;
             }
         }
-        // sinon
         if(Number(this._x) === -1 || Number(this._y) === -1 || Number(this._id) === -1)
             return this.getProfil();
-        return null;
+        return Promise.resolve(null);
     }
     /**
     * Charge le résultat de getProfil() : joueur de l'export de l'API, {introuvable : true} ou null (API indisponible).

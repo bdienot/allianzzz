@@ -32,18 +32,18 @@ class ConvoisRecus
     }
     /**
     * Convois reçus depuis un instant, d'après la messagerie (première page de la liste, la plus récente).
+    * À appeler sous le verrou ConvoisRecus.CLE, sans le reprendre ici : un verrou repris par son détenteur l'attend sans fin.
     *
     * @param {Number} depuis ms : les convois arrivés avant sont ignorés
     * @return {Promise<Object>} {recus : [{id, date, de, nourriture, materiaux}] triés par date, incomplet (une conversation illisible)}
     */
     static async lire(depuis = 0, maintenant = Date.now())
     {
-        const requete = (options) => RequeteJeu.fetch(options);
         const garde = Donnees.lireStockage(ConvoisRecus.CLE, {}), conversations = garde.conversations || {}, recus = garde.recus || {};
         const resultat = (r, incomplet) => ({recus : Object.entries(r).map(([id, c]) => ({id, ...c})).filter((c) => c.date >= depuis).sort((a, b) => a.date - b.date), incomplet});
         // messagerie lue il y a moins de PAUSE_LISTE : les convois gardés suffisent (la vue est relue après chaque action)
         if(garde.lu && maintenant - garde.lu >= 0 && maintenant - garde.lu < ConvoisRecus.PAUSE_LISTE) return resultat(recus, false);
-        const liste = Dom.parseHtml(await requete({url : `${location.origin}/messagerie.php`, type : "GET", dataType : "html"}));
+        const liste = Dom.parseHtml(await RequeteJeu.fetch({url : `${location.origin}/messagerie.php`, type : "GET", dataType : "html"}));
         let incomplet = false;
         const lignes = liste.find("tr[id^='conversation_']").toArray().filter((tr) => /Convoi reçu de/.test($(tr).text()));
         for(const tr of lignes){
@@ -51,7 +51,7 @@ class ConvoisRecus
             if(conversations[id] === signature) continue;
             let page;
             try{
-                page = Dom.parseHtml(await requete({url : `${location.origin}/messagerie.php`, type : "POST", data : {traitement : "afficher", conversation : id}, dataType : "html"}));
+                page = Dom.parseHtml(await RequeteJeu.fetch({url : `${location.origin}/messagerie.php`, type : "POST", data : {traitement : "afficher", conversation : id}, dataType : "html"}));
             }catch(erreur){
                 incomplet = true;
                 continue;
@@ -68,13 +68,11 @@ class ConvoisRecus
                 if(recu) recus[m.id.replace(/\D/g, "")] = recu;
             });
             conversations[id] = signature;
-            await new Promise((r) => setTimeout(r, ConvoisRecus.PAUSE));
         }
         // convois de plus de DUREE jours oubliés ; conversations disparues de la liste aussi
         const gardes = Object.fromEntries(Object.entries(recus).filter(([, r]) => maintenant - r.date < ConvoisRecus.DUREE));
         const presentes = new Set(lignes.map((tr) => tr.id.replace(/\D/g, "")));
         try{
-            // relu juste avant l'écriture : les convois notés sur le forum (postes, closes) par un autre onglet sont gardés
             const actuel = Donnees.lireStockage(ConvoisRecus.CLE, {});
             Donnees.ecrireStockage(ConvoisRecus.CLE, {...actuel, conversations : Object.fromEntries(Object.entries(conversations).filter(([id]) => presentes.has(id))),
                 recus : gardes, lu : incomplet ? 0 : maintenant});
@@ -153,5 +151,4 @@ ConvoisRecus.CLE = "allianzzz_convoisRecus";
 ConvoisRecus.DUREE = 15 * 24 * 3600 * 1000;
 // délai minimal entre deux lectures de la liste des messages (ms)
 ConvoisRecus.PAUSE_LISTE = 2 * 60 * 1000;
-// pause entre deux lectures de conversation (ms)
-ConvoisRecus.PAUSE = 2000;
+// (la pause entre requêtes est assurée par RequeteJeu)
