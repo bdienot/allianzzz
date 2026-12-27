@@ -65,7 +65,8 @@ L'extension n'envoie des données qu'aux serveurs du jeu :
   montre un convoi en route vers vous que son expéditeur n'a pas annoncé (l'expéditeur, la quantité et l'heure d'arrivée
   sont notés dans son sujet, puis retirés si le convoi est annulé), quand vous livrez un convoi demandé, ou quand vous livrez
   directement la part du jour d'un membre (le pseudo du destinataire et la quantité de bois sont notés dans un sujet
-  « Chaîne : livraisons directes » du jour) : un message est écrit sur le forum de votre alliance ;
+  « Chaîne : livraisons directes » du jour) : un message est écrit sur le forum de votre alliance. Vos demandes sont
+  rangées dans un sujet à votre nom, un par mois, dont l'extension tient le titre à jour (demande ouverte, reste, en route) ;
 - une seule fois, automatiquement : si vous êtes administrateur du forum de votre alliance et qu'il n'a pas encore de
   section « Convois Allianzzz », l'extension la crée quand vous ouvrez le forum.
 

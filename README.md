@@ -52,8 +52,10 @@ données → Exporter**, puis **Importer…** dans la nouvelle installation.
 
 ### Demandes de convois ###
 Les membres de l'alliance qui ont Allianzzz demandent leur part de bois du jour (chaîne de l'alliance), et suivent
-les convois envoyés pour eux. Tout est rangé sur le forum de l'alliance, dans la section visible « Convois Allianzzz » : chaque demande est un
-sujet, et chaque événement (convoi envoyé, annulé, demande close) un message lisible par tous.
+les convois envoyés pour eux. Tout est rangé sur le forum de l'alliance, dans la section visible « Convois Allianzzz » : chaque joueur y a
+un sujet par mois, « Convois de Pseudo (12/2026) : ouverte, reste 3M, en route 12,1M », et chaque événement (demande, convoi envoyé, reçu ou annulé, clôture) y est un message ajouté
+à la suite, lisible par tous. Les messages ne sont jamais modifiés ; seul le titre l'est, par l'extension du joueur. Les sujets des
+versions précédentes (un par demande, « [Ouverte] » ou « [Close] ») restent lus et complétés, sans conversion.
 - **Création de la section** : automatique, par l'extension du premier administrateur du forum qui ouvre le forum.
 - **Page Commerce et boîte Convois** (bandeau) : votre part du jour et la chaîne de l'alliance, toujours affichée. Pour chaque membre : sa part,
   sa demande de part (reste), ses convois en route (bois, heure d'arrivée, expéditeur) et un bouton : « Livrer » sert sa demande ou lui envoie sa part
@@ -69,7 +71,7 @@ sujet, et chaque événement (convoi envoyé, annulé, demande close) un message
   l'extension de son demandeur la clôt au premier passage (« journée terminée », le reste est abandonné), et la part du
   jour peut être demandée ou livrée directement.
 - **Convois en route relevés sur la page Commerce** (« Vous allez recevoir … ») : un convoi que son expéditeur n'a pas
-  annoncé (membre sans l'extension) est noté dans votre demande de part ouverte, et retiré s'il est annulé. Annoncé des
+  annoncé (membre sans l'extension) est noté dans votre demande de part ouverte, même si elle est déjà couverte (ou dans celle du jour déjà close), et retiré s'il est annulé. Annoncé des
   deux côtés, il ne compte qu'une fois.
 - **Clôture automatique** dès que les messages du jeu montrent toute la demande reçue. Un convoi seulement annoncé sur
   le forum ne la clôt jamais (n'importe quel membre peut y écrire) : « Clore » reste là pour clore à la main. Les

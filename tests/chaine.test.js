@@ -610,6 +610,26 @@ verifier("liste des membres inconnue : invitation à ouvrir la page des membres"
         await vueE([]).annoncerEntrants([sujetE({auteur : "Zorgzebu", texte : postesE[0]})]);
         verifier("convoi annulé dans le jeu : annonce retirée", postesE.length === 2 && D.lireLigne(postesE[1]).type === "x"
             && sujetE({auteur : "Zorgzebu", texte : postesE[0]}, {auteur : "Zorgzebu", texte : postesE[1]}).convois.length === 0);
+        // deux convois en route, le premier couvre déjà toute la demande
+        w.localStorage.removeItem(CC.CLE_ANNONCES);
+        postesE.length = 0;
+        const paire = [convoi("Walk", 12088532), convoi("Mocte", 9160073)];
+        await vueE(paire).annoncerEntrants([sujetE()]);
+        const couverte = sujetE(...postesE.map((texte) => ({auteur : "Zorgzebu", texte})));
+        verifier("deux convois en route, demande couverte par le premier : les deux sont notés", postesE.length === 2
+            && couverte.convois.map((c) => c.expediteur + D.reel(c).m).join() === "Walk12088532,Mocte9160073" && couverte.bilanReel(m).route.m === 21248605, postesE.join());
+        w.localStorage.removeItem(CC.CLE_ANNONCES);
+        await vueE(paire).annoncerEntrants([couverte]);
+        verifier("les deux relus sur le forum : rien n'est reposté ni retiré", postesE.length === 2, postesE.join());
+        // demande d'aujourd'hui déjà close : le second convoi y est noté quand même
+        w.localStorage.removeItem(CC.CLE_ANNONCES);
+        postesE.length = 0;
+        const closeE = sujetE({auteur : "Zorgzebu", texte : D.messageCloture(0, 3000000, true)}), vueClose = vueE([convoi("Mocte", 9160073)]);
+        vueClose._forum = {...forumE, closesAujourdhui : [closeE]};
+        await vueClose.annoncerEntrants([]);
+        verifier("demande du jour déjà close : le convoi encore en route y est noté", postesE.length === 1 && D.lireLigne(postesE[0]).type === "e", postesE.join());
+        verifier("une fois noté dans la demande close : plus compté comme non annoncé", vueClose.entrantsNonAnnonces().length === 0);
+        postesE.length = 2;
         const boite = vueE([convoi("Mocte", 5)]);
         boite._horsCommerce = true;
         verifier("boîte Convois ou aucune demande ouverte : rien n'est posté", !(await boite.annoncerEntrants([sujetE()])) && !(await vueE([convoi("Mocte", 5)]).annoncerEntrants([])) && postesE.length === 2);

@@ -4,8 +4,8 @@
  **********************************************************************/
 
 /**
-* Une demande de convoi est un sujet de la section des convois du forum d'alliance (ForumConvois). Chaque événement y
-* est un message ajouté par celui qui agit, jamais une réécriture du message d'un autre : la demande elle-même (premier
+* Une demande de convoi est une suite de messages du sujet mensuel de son demandeur (ForumConvois.demandesDuSujet), ou un
+* sujet entier pour celles des versions précédentes. Chaque événement y est un message ajouté par celui qui agit, jamais une réécriture du message d'un autre : la demande elle-même (premier
 * message, par le demandeur), sa clôture (par le demandeur), les convois envoyés et leurs
 * annulations (par l'expéditeur), les convois reçus d'après les messages du jeu (type r, par le demandeur : i id du
 * message du jeu, j expéditeur, c convoi annoncé rapproché), les convois en route vers lui que leur expéditeur n'a pas
@@ -98,13 +98,21 @@ class DemandeConvoi
     /**
     * Premier message du sujet : la demande.
     */
-    static messageDemande({nourriture, materiaux, echeance = "", commentaire = "", part = false})
+    static messageDemande({nourriture, materiaux, echeance = "", commentaire = "", part = false, id = ""})
     {
         const pour = echeance ? `, pour le ${moment(echeance, "YYYY-MM-DD").format("DD/MM/YYYY")}` : "";
         const note = DemandeConvoi.nettoyer(commentaire);
         return `Demande de convoi : ${DemandeConvoi.quantites(nourriture, materiaux)}${pour}.\n${note ? note + "\n" : ""}`
             + `Envoyez avec Allianzzz (page Commerce) pour que le convoi soit compté.\n`
-            + DemandeConvoi.ligne("d", {n : nourriture, m : materiaux, e : echeance, p : part ? 1 : ""});
+            + DemandeConvoi.ligne("d", {n : nourriture, m : materiaux, e : echeance, p : part ? 1 : "", i : id});
+    }
+    /**
+    * Premier message du sujet mensuel d'un joueur. Sans ligne pour l'extension : il est renvoyé à chaque changement de titre.
+    */
+    static messageSujet(pseudo, mois)
+    {
+        return `Suivi des convois de ${DemandeConvoi.nettoyer(pseudo)} (${mois}), tenu par l'extension Allianzzz : ses demandes, les convois en route et les convois reçus sont ajoutés à la suite.\n`
+            + "Envoyez avec Allianzzz (page Commerce) pour que le convoi soit compté. Merci de ne pas modifier ces messages.";
     }
     /**
     * Message du demandeur qui clôt sa demande, avec ce qu'il a reçu.

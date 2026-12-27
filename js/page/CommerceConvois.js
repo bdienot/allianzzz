@@ -233,6 +233,8 @@ class CommerceConvois
         // l'historique, lu ensuite, a son propre texte d'attente
         this._forum.progression = null;
         this.afficher();
+        // après l'affichage : un titre en retard n'empêche rien
+        if(this._lu && this._forum.actualiserTitres) this._forum.actualiserTitres().catch((erreur) => console.warn("Allianzzz : titre du sujet non mis à jour", erreur));
         return this;
     }
     afficher()
@@ -304,7 +306,7 @@ class CommerceConvois
     *
     * @return {Array} [{de, bois, arrivee (ms)}]
     */
-    entrantsNonAnnonces(maintenant = Date.now(), demandes = this._demandes || [])
+    entrantsNonAnnonces(maintenant = Date.now(), demandes = [...(this._demandes || []), ...this.closesDuJour()])
     {
         const moi = String(monProfil.pseudo).toLowerCase(),
             annonces = [
@@ -319,6 +321,13 @@ class CommerceConvois
             if(i >= 0) annonces.splice(i, 1);
             return i < 0;
         });
+    }
+    /**
+    * Demandes de part d'aujourd'hui déjà closes : un convoi peut encore être en route pour elles.
+    */
+    closesDuJour()
+    {
+        return (this._forum && this._forum.closesAujourdhui) || [];
     }
     /**
     * Tous les convois à recevoir de la page ont-ils été lus ? Sinon (ligne écrite autrement par le jeu), un convoi absent de
@@ -340,7 +349,9 @@ class CommerceConvois
     async annoncerEntrants(demandes, maintenant = Date.now())
     {
         const moi = String(monProfil.pseudo).toLowerCase(),
-            miennes = demandes.filter((d) => d.part && !d.close && d.demandeur.toLowerCase() === moi && !d.estExpiree(maintenant));
+            // demandes ouvertes, puis celles d'aujourd'hui déjà closes : un second convoi arrive parfois après la clôture
+            suivies = [...demandes.filter((d) => !d.close), ...demandes.filter((d) => d.close), ...this.closesDuJour().filter((d) => !demandes.some((x) => x.sujet === d.sujet))],
+            miennes = suivies.filter((d) => d.part && d.demandeur.toLowerCase() === moi && !d.estExpiree(maintenant));
         if(this._horsCommerce || !miennes.length) return false;
         const enCours = this._convois.filter((c) => !c.envoi).map((c) => ({expediteur : c.joueur, annonce : {n : c.nourriture, m : c.materiaux}, arrivee : c.fin.valueOf()}));
         let poste = false;
@@ -356,10 +367,11 @@ class CommerceConvois
                     demande.convois = demande.convois.filter((x) => x !== c);
                     poste = true;
                 }
-                for(const entrant of this.entrantsNonAnnonces(maintenant, demandes)){
-                    const demande = miennes.find((d) => d.bilan(maintenant).reste.m > 0),
+                for(const entrant of this.entrantsNonAnnonces(maintenant, suivies)){
+                    // demande déjà couverte par un autre convoi : noté quand même, l'alliance voit tout ce qui est en route
+                    const demande = miennes.find((d) => !d.close && d.bilan(maintenant).reste.m > 0) || miennes[0],
                         vu = enCours.find((e) => e.expediteur === entrant.de && e.annonce.m === entrant.bois && e.arrivee === entrant.arrivee);
-                    if(!demande || !vu) continue;
+                    if(!vu) continue;
                     const convoi = {id : "e" + Math.round(vu.arrivee / 1000).toString(36) + Math.random().toString(36).slice(2, 6), expediteur : vu.expediteur, nourriture : vu.annonce.n, materiaux : vu.annonce.m,
                         annonce : vu.annonce, arrivee : vu.arrivee, entrant : true};
                     if(notes.some((a) => a.annonce && !notes.some((r) => r.retire === a.id) && DemandeConvoi.memeConvoi(a, convoi))) continue;
@@ -462,8 +474,9 @@ class CommerceConvois
                 direct = this.partDirecte(m.pseudo) > 0, mienne = cleM === String(moi).toLowerCase(),
                 demande = this._demandes.find((d) => d.part && d.materiaux > 0 && d.demandeur.toLowerCase() === cleM && !d.estExpiree(maintenant)),
                 enRoute = [
-                    // convois de ses demandes de part, y compris celle d'hier encore ouverte (convoi parti avant minuit)
-                    ...this._demandes.filter((d) => d.part && d.demandeur.toLowerCase() === cleM)
+                    // convois de ses demandes de part, y compris celle d'hier encore ouverte (convoi parti avant minuit) et
+                    // celles d'aujourd'hui déjà closes
+                    ...[...this._demandes, ...this.closesDuJour()].filter((d) => d.part && d.demandeur.toLowerCase() === cleM)
                         .flatMap((d) => d.convois.map((c) => ({de : c.expediteur, bois : DemandeConvoi.reel(c).m, arrivee : c.arrivee})).filter((c) => c.arrivee > maintenant && c.bois > 0)),
                     ...livraisons.filter((l) => l.pseudo.toLowerCase() === cleM && l.arrivee > maintenant).map((l) => ({de : l.donneur, bois : l.bois, arrivee : l.arrivee})),
                     ...(mienne ? entrants : [])
@@ -475,7 +488,7 @@ class CommerceConvois
                 directsEnRoute = livraisons.filter((l) => l.pseudo.toLowerCase() === cleM && l.arrivee > maintenant).reduce((t, l) => t + l.bois, 0),
                 aujourdhui = Chaine.jour(maintenant),
                 recuTotal = (demande ? demande.convois.filter((c) => c.arrivee <= maintenant && Chaine.jour(c.arrivee) === aujourdhui).reduce((t, c) => t + DemandeConvoi.reel(c).m, 0) : 0)
-                    + Math.max(0, recu - directsEnRoute) + (servis.get ? servis.get(cleM) || 0 : 0),
+                    + Math.max(0, recu - directsEnRoute) + Math.max(0, (servis.get ? servis.get(cleM) || 0 : 0) - this.closesDuJour().filter((d) => d.demandeur.toLowerCase() === cleM).reduce((t, d) => t + d.bilanReel(maintenant).route.m, 0)),
                 pourcent = m.part > 0 && recuTotal > 0 ? Math.round(recuTotal / m.part * 100) : null;
             totaux.route += enRoute.reduce((t, c) => t + c.bois, 0);
             totaux.recu += recuTotal;
