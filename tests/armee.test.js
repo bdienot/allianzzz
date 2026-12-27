@@ -28,7 +28,8 @@ function contexte(html, url)
             vm.runInContext(src, ctx, {filename : f});
         }
     };
-    charger(["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/modele/Armee.js", "js/service/TroupesDehors.js", "js/service/StockageArmee.js", "js/vue/VueArmee.js"]);
+    charger(["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/modele/Armee.js", "js/service/RequeteJeu.js", "js/service/TroupesDehors.js", "js/service/StockageArmee.js", "js/vue/VueArmee.js"]);
+    w.RequeteJeu.DELAI_MINIMAL = 0;
     w.monProfil = {niveauConstruction : new Array(13).fill(0), niveauRecherche : [0, 20, 20, 0, 0, 25, 30, 0, 0, 0], parametre : {}};
     return {w, ctx, charger};
 }

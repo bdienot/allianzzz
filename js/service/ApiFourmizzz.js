@@ -555,7 +555,7 @@ class ApiFourmizzz
 // v2 : index des joueurs (une base déjà en v3, créée par une version de test, est ouverte telle quelle)
 ApiFourmizzz.VERSION_BASE = 2;
 ApiFourmizzz.ATTENTE_BLOCAGE = 10000;
-ApiFourmizzz.DELAI_VERIFICATION = 15 * 60 * 1000;
+ApiFourmizzz.DELAI_VERIFICATION = 60 * 60 * 1000;
 ApiFourmizzz._memo = {};
 ApiFourmizzz._memoVerif = {};
 // paquets de l'index des joueurs (~160 joueurs, ~35 Ko par paquet pour 40 000 joueurs)

@@ -198,7 +198,7 @@ class Joueur
         if(data.hasOwnProperty(cle))
             this[cle] = data[cle];
         if(this[cle].every((elt) => {return Number(elt) === -1}))
-            return $.ajax({url : location.origin + "/" + page});
+            return RequeteJeu.fetch({url : location.origin + "/" + page});
         return null;
     }
     /**

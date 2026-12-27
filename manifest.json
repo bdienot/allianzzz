@@ -38,6 +38,7 @@
             "js/modele/Alliance.js",
             "js/modele/Armee.js",
             "js/modele/Combat.js",
+            "js/service/RequeteJeu.js",
             "js/service/ForumAlliance.js",
             "js/modele/DemandeConvoi.js",
             "js/service/ForumConvois.js",

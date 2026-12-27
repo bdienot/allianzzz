@@ -170,7 +170,7 @@ class ForumConvois
         let verifiee = false;
         try{ verifiee = sessionStorage.getItem(ForumConvois.CLE_VERIFIEE) === "1"; }catch(e){}
         if(retenu && !chercher && verifiee) return retenu;
-        const page = await $.ajax({url : location.origin + "/alliance.php?forum_menu"});
+        const page = await RequeteJeu.fetch({url : location.origin + "/alliance.php?forum_menu"});
         let sections = ForumConvois.lireSections(Dom.parseHtml(page));
         if(!sections.length){
             // liste des sections chargée par le forum après la page, comme le fait le jeu : callGetForum(), avec la
@@ -576,7 +576,7 @@ ForumConvois.CLE_HISTORIQUE = "allianzzz_chaineHistorique";
 ForumConvois.JOURS_HISTORIQUE = 14;
 ForumConvois.CLE_CREATION = "allianzzz_convoisCreationTentee";
 // pause entre deux lectures de sujets (ms)
-ForumConvois.PAUSE = 300;
+ForumConvois.PAUSE = 2000;
 // début du titre du sujet des livraisons directes d'un jour
 ForumConvois.TITRE_LIVRAISONS = "Chaîne : livraisons directes du";
 // durée au-delà de laquelle un sujet gardé est relu même sans nouveau message (ms)

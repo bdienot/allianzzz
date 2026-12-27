@@ -8,6 +8,7 @@ const lire = (f) => fs.readFileSync(path.join(repo, f), "utf8");
 
 const w = new JSDOM(`<!DOCTYPE html><body></body>`, {runScripts : "outside-only", url : "https://s4.fourmizzz.fr/alliance.php"}).window;
 w.eval(lire("js/lib/jquery.min.js"));
+w.eval("var RequeteJeu = {fetch : function(o){ return new Promise(function(ok, ko){ $.ajax(Object.assign({}, o, {success : ok, error : function(x, s, e){ ko(e || s); }})); }); }};");
 w.eval("var Jeu = {comptePlus : true}; var EFFET = [\"Fade\"]; var NB_UNITES = 14;" + lire("js/modele/Parametre.js") + lire("js/modele/Joueur.js") + lire("js/modele/Alliance.js") + "\nwindow.Alliance = Alliance;");
 
 /* ---------- icônes attaque / défense : terrain du joueur pris dans l'entête du jeu ---------- */
@@ -36,7 +37,7 @@ verifier("lien d'attaque du jeu relevé ; aucun lien sans icône", colo.Dragonox
 
 /* ---------- liste enregistrée sans lien d'attaque (version précédente) : relue sans attendre l'heure ---------- */
 w.eval("Jeu.alliance = 'GDD'; var STOCKAGE = {ALLIANCE : 'a'}; var cacheAlliance; var Donnees = {lireStockage : () => cacheAlliance, ecrireStockage(){}}; var appelsPage = 0;"
-    + "$.post = function(){ appelsPage++; return {fail(){ return this; }}; };");
+    + "RequeteJeu.fetch = function(){ appelsPage++; return Promise.reject('mock'); };");
 const relue = (membres, source, tag) => { w.eval("appelsPage = 0"); w.cacheAlliance = {membres, timestamp : new Date().toISOString(), source, tag}; w.Alliance.recupererMembres(); return w.appelsPage === 1; };
 verifier("cache récent sans lien d'attaque : relu ; avec liens, ou venu de l'API : gardé",
     relue({A : {attaque : true}}) && !relue({A : {attaque : true, lienAttaque : "ennemie.php?Attaquer=1&lieu=1"}}) && !relue({A : {attaque : false}}) && !relue({A : {attaque : true}}, "api"));

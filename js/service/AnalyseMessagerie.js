@@ -523,7 +523,7 @@ class AnalyseMessagerie
     static _requete(options)
     {
         return new Promise((resolve, reject) => {
-            $.ajax({...options, success: resolve, error: (xhr, statut, erreur) => reject(erreur)});
+            RequeteJeu.fetch(options).then(resolve, reject);
         });
     }
 

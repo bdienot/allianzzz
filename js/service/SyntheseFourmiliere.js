@@ -61,7 +61,7 @@ class SyntheseFourmiliere
     {
         const entree = SyntheseFourmiliere.lireCache()[page];
         if(entree && Date.now() - entree.t < SyntheseFourmiliere.DUREE_CACHE) return Promise.resolve(entree.d);
-        return Promise.resolve($.ajax({url : `${location.origin}/${page}`, dataType : "html", timeout : 15000})).then((html) => {
+        return Promise.resolve(RequeteJeu.fetch({url : `${location.origin}/${page}`, dataType : "html", timeout : 15000})).then((html) => {
             const donnees = extraire(Dom.parseHtml(html)), maj = SyntheseFourmiliere.lireCache();
             maj[page] = {t : Date.now(), d : donnees};
             try{ sessionStorage.setItem(SyntheseFourmiliere.CLE_CACHE, JSON.stringify(maj)); }catch(e){ /* stockage plein : sans cache */ }

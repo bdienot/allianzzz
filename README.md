@@ -115,9 +115,12 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
 - **Effacer vos données** : désinstaller l'extension efface son propre stockage ; le reste (membres, sorties,
   préférences, copie de l'API) est rangé dans le stockage du site fourmizzz.fr et s'efface avec les données du site.
 - **Données publiques** : les profils et les alliances viennent de l'[API officielle de Fourmizzz](https://www.fourmizzz.fr/developer.php),
-  avec une copie locale téléchargée une fois par publication.
+  consultée au plus une fois par heure, avec une copie locale téléchargée une fois par publication.
 - **Aucune action de jeu automatique** : « Livrer » remplit le formulaire de convoi du jeu, et le convoi ne part
   qu'à votre clic. Les seuls envois de l'extension sont les messages du forum des convois.
+- **Respect du serveur** : toutes les requêtes vers les pages du jeu passent par une file d'attente unique
+  (`RequeteJeu`) qui impose au moins 2 secondes entre deux appels consécutifs. L'API publique, consultée
+  indépendamment, est appelée au plus une fois par heure conformément aux recommandations officielles.
 
 ## Organisation du code ##
 
@@ -129,7 +132,7 @@ Pas de bundler : les scripts sont chargés dans l'ordre du `manifest.json` et pa
 | `js/donnees/` | constantes du jeu (`constantes.js`), effets des constructions par niveau (`couts.js`) |
 | `js/commun/` | outils partagés : `Donnees` (stockage), `Texte`, `Temps`, `Dom`, `Interface` (notifications, infobulles, autocomplétion, onglets, déplacement et effets des boîtes), `Jeu` (lecture de la page du jeu) |
 | `js/modele/` | objets du jeu : joueur, alliance, armée, combat, préférence, demande de convoi |
-| `js/service/` | lecture et enregistrement : API du jeu, forum d'alliance, messagerie, historiques, troupes dehors, synthèse |
+| `js/service/` | lecture et enregistrement : file d'attente des requêtes (`RequeteJeu`), API du jeu, forum d'alliance, messagerie, historiques, troupes dehors, synthèse |
 | `js/vue/` | affichages partagés par plusieurs pages : armée, historique TDC, graphiques (`Graphique`, seul fichier qui appelle Chart.js), entrée de menu « Synthèse » |
 | `js/boite/` | fenêtres ouvertes depuis le bandeau, et boîte Compte+ |
 | `js/page/` | enrichissement de chaque page du jeu (une classe par page) |

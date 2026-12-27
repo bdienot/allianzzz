@@ -134,7 +134,7 @@ class ForumAlliance
             data["xajaxargs[]"] = args;
         }
         data["xajaxr"] = moment().valueOf();
-        return $.ajax({
+        return RequeteJeu.fetch({
             type: "post",
             url: `${location.origin}/alliance.php?forum_menu`,
             data: data

@@ -17,7 +17,7 @@ w.numeral.locale("fr"); w.moment.locale("fr");
 w.chrome = {runtime : {getURL : (p) => "chrome-extension://x/" + p, getManifest : () => ({version : "0"})}};
 require("./outils/faux_chrome_storage")(w);
 w.Toast = {afficher : (o) => (w.toasts = w.toasts || []).push(o.text)};
-for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/service/ForumAlliance.js", "js/modele/DemandeConvoi.js", "js/service/ForumConvois.js"]){
+for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/service/RequeteJeu.js", "js/service/ForumAlliance.js", "js/modele/DemandeConvoi.js", "js/service/ForumConvois.js"]){
     let src = fs.readFileSync(path.join(repo, f), "utf8");
     src += "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/gm)].map((m) => `globalThis.${m[1]} = ${m[1]};`).join("");
     vm.runInContext(src, ctx, {filename : f});

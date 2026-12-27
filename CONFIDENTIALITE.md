@@ -1,6 +1,6 @@
 # Politique de confidentialité d'Allianzzz
 
-Dernière mise à jour : 22 décembre 2026
+Dernière mise à jour : 27 décembre 2026
 
 Allianzzz est une extension Chrome et Firefox pour le jeu Fourmizzz. Cette page décrit les données qu'elle utilise
 et ce qu'elle en fait.
@@ -66,6 +66,10 @@ L'extension n'envoie des données qu'aux serveurs du jeu :
 Ces messages sont visibles par les membres de votre alliance, comme tout message du forum. Les autres requêtes de
 l'extension au jeu ne font que lire des pages (armée, ressources, reine, constructions, laboratoire, membres,
 messagerie, forum) et l'API publique du jeu.
+
+Toutes les requêtes vers les pages du jeu passent par une file d'attente unique qui impose au moins 2 secondes
+entre deux appels consécutifs, afin de ne pas surcharger les serveurs du jeu. L'API publique est consultée au plus
+une fois par heure, conformément aux recommandations officielles.
 
 Aucune donnée n'est vendue, transmise ou partagée avec qui que ce soit d'autre, ni utilisée à d'autres fins que les
 fonctions de l'extension.

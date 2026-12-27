@@ -111,10 +111,11 @@ class Alliance
     {
         const defer = $.Deferred();
 
-        $.post(`${location.origin}/alliance.php?Membres`, {
-            xajax: "membre",
-            xajaxr: new Date().getTime()
-        }, function(data) {
+        RequeteJeu.fetch({
+            type: "post",
+            url: `${location.origin}/alliance.php?Membres`,
+            data: {xajax: "membre", xajaxr: new Date().getTime()}
+        }).then(function(data) {
             try {
                 const page = $(data).find('cmd[t="alliance"]').html();
 
@@ -137,8 +138,8 @@ class Alliance
                 console.warn("Allianzzz : erreur lors de la récupération des membres d'alliance :", error);
                 defer.reject(error);
             }
-        }).fail(function(xhr, status, error) {
-            console.warn("Allianzzz : erreur AJAX :", status, error);
+        }, function(error) {
+            console.warn("Allianzzz : erreur AJAX :", error);
             defer.reject(error);
         });
 

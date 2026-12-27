@@ -55,11 +55,12 @@ const page = (url) => {
     require("./outils/faux_chrome_storage")(w);
     w.chrome.storage.onChanged = {addListener : (f) => auditeurs.push(f)};
     w.localStorage.setItem("chrome:allianzzz_envois", JSON.stringify(notes));
-    for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/modele/Armee.js", "js/service/TroupesDehors.js"]){
+    for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/modele/Armee.js", "js/service/RequeteJeu.js", "js/service/TroupesDehors.js"]){
         let src = fs.readFileSync(path.join(repo, f), "utf8");
         src += "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/gm)].map((m) => `globalThis.${m[1]} = ${m[1]};`).join("");
         vm.runInContext(src, ctx, {filename : f});
     }
+    w.RequeteJeu.DELAI_MINIMAL = 0;
     return {w, TD : w.TroupesDehors, auditeurs};
 };
 const P4 = page("https://s4.fourmizzz.fr/Ressources.php");

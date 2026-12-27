@@ -3,7 +3,7 @@ const R=(process.argv[2] || require("path").join(__dirname, ".."));
 const dom=new JSDOM('<!DOCTYPE html><body></body>',{runScripts:'outside-only',url:'https://s1.fourmizzz.fr/fourmiliere.php'});const w=dom.window;
 w.eval(fs.readFileSync(require.resolve('jquery'),'utf8'));
 // lot L5 : la lecture des pages est passée de PageFourmiliere à SyntheseFourmiliere (service/SyntheseFourmiliere.js)
-w.eval(['Texte','Temps','Dom','Jeu'].map(c=>fs.readFileSync(R+'/js/commun/'+c+'.js','utf8')+';window.'+c+'='+c+';').join('\n')+'\n'+fs.readFileSync(R+'/js/service/SyntheseFourmiliere.js','utf8')+'\n'+fs.readFileSync(R+'/js/page/Fourmiliere.js','utf8')+'\n;window.PageFourmiliere=PageFourmiliere;window.SyntheseFourmiliere=SyntheseFourmiliere;');
+w.eval(['Texte','Temps','Dom','Jeu'].map(c=>fs.readFileSync(R+'/js/commun/'+c+'.js','utf8')+';window.'+c+'='+c+';').join('\n')+'\n'+fs.readFileSync(R+'/js/service/RequeteJeu.js','utf8')+'\n'+fs.readFileSync(R+'/js/service/SyntheseFourmiliere.js','utf8')+'\n'+fs.readFileSync(R+'/js/page/Fourmiliere.js','utf8')+'\n;window.PageFourmiliere=PageFourmiliere;window.SyntheseFourmiliere=SyntheseFourmiliere;');
 let ok=0,ko=0;const chk=(n,c)=>{c?ok++:ko++;console.log((c?'OK ':'KO ')+n)};
 const $=w.jQuery, pages={
  'Ressources.php':'<html><body><img src="https://externe.example/x.png"><input id="RecolteNourriture" value="120"><input id="RecolteMateriaux" value="80"></body></html>',

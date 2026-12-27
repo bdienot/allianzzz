@@ -540,7 +540,7 @@ class TroupesDehors
             lire = async (cle, url, extraire) => {
                 if(frais(cle)) return;
                 try{
-                    const html = await $.ajax({url : location.origin + url}), t = Date.now();
+                    const html = await RequeteJeu.fetch({url : location.origin + url}), t = Date.now();
                     cache[cle] = {t, ...extraire(Dom.parseHtml(html), t)};
                 }catch(e){
                     delete cache[cle];
@@ -669,7 +669,7 @@ class TroupesDehors
                 e.preventDefault();
                 etat = "lecture";
                 const bouton = e.originalEvent && e.originalEvent.submitter;
-                Promise.resolve($.ajax({url : location.origin + "/Armee.php", timeout : 4000}))
+                Promise.resolve(RequeteJeu.fetch({url : location.origin + "/Armee.php", timeout : 4000}))
                     .then((html) => TroupesDehors.enregistrerChasse(TroupesDehors.lireArmee(Dom.parseHtml(html), 1), terrain))
                     .catch(() => {})
                     .finally(() => {

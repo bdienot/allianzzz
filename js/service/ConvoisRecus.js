@@ -38,7 +38,7 @@ class ConvoisRecus
     */
     static async lire(depuis = 0, maintenant = Date.now())
     {
-        const requete = (options) => new Promise((resolve, reject) => $.ajax({...options, success : resolve, error : (x, s, e) => reject(e || s)}));
+        const requete = (options) => RequeteJeu.fetch(options);
         const garde = Donnees.lireStockage(ConvoisRecus.CLE, {}), conversations = garde.conversations || {}, recus = garde.recus || {};
         const resultat = (r, incomplet) => ({recus : Object.entries(r).map(([id, c]) => ({id, ...c})).filter((c) => c.date >= depuis).sort((a, b) => a.date - b.date), incomplet});
         // messagerie lue il y a moins de PAUSE_LISTE : les convois gardés suffisent (la vue est relue après chaque action)
@@ -154,4 +154,4 @@ ConvoisRecus.DUREE = 15 * 24 * 3600 * 1000;
 // délai minimal entre deux lectures de la liste des messages (ms)
 ConvoisRecus.PAUSE_LISTE = 2 * 60 * 1000;
 // pause entre deux lectures de conversation (ms)
-ConvoisRecus.PAUSE = 300;
+ConvoisRecus.PAUSE = 2000;
