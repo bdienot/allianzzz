@@ -1,6 +1,7 @@
-# Fiche de la Chrome Web Store
+# Fiches des boutiques
 
-Textes à copier dans le tableau de bord développeur de la Chrome Web Store. Ce dossier n'entre pas dans le paquet.
+Textes à copier dans le tableau de bord développeur de la Chrome Web Store ; la description sert aussi à la fiche Firefox
+(addons.mozilla.org, voir la fin). Ce dossier n'entre pas dans le paquet.
 
 ## Fiche
 
@@ -23,16 +24,17 @@ Allianzzz ajoute au jeu Fourmizzz des outils pour jouer en alliance.
   les icônes de portée (attaquable, peut vous attaquer). Un clic sur l'icône « Attaquable » ouvre l'attaque.
   Les joueurs sans Compte+ ont une boîte équivalente : pontes, constructions, recherches, chasses, attaques et convois
   en cours.
-• Demandes de convois : publiez vos besoins en ressources sur le forum de l'alliance, suivez ce qui est livré, en
-  route et restant, et clôturez la demande quand elle est remplie.
-• Armée : sur la page Armée, les troupes en chasse et en attaque, le total par unité et les sorties en cours avec
-  leur composition, leur cible et leur lieu.
+• Convois de l'alliance : la part de bois de chaque membre, les demandes, les livraisons en route et l'historique jour
+  par jour. Le suivi est partagé sur le forum de votre alliance : l'extension y note d'elle-même les convois en route
+  vers vous, ceux que vous avez reçus et la clôture de vos demandes.
+• Armée : sur la page Armée, les troupes en chasse, en attaque et en colonie, le total par unité et les sorties en
+  cours avec leur composition, leur cible et leur lieu.
 • Historique du terrain de chasse : vos gains et pertes de terrain relevés dans vos rapports, en tableau et en
   graphique.
 • Synthèse de la fourmilière : l'essentiel de votre compte sur une seule page.
 
-Vos données restent dans votre navigateur : l'extension ne communique qu'avec les serveurs du jeu et n'envoie rien
-à des tiers. Vous pouvez les exporter et les importer depuis les Préférences.
+En dehors de ce suivi des convois sur le forum de l'alliance, vos données restent dans votre navigateur : l'extension
+ne communique qu'avec les serveurs du jeu et n'envoie rien à des tiers. Vous pouvez les exporter et les importer depuis les Préférences.
 
 Allianzzz est une extension indépendante, sans lien avec l'éditeur de Fourmizzz.
 Code source (licence GPL v3) : https://github.com/bdienot/allianzzz
@@ -63,14 +65,14 @@ Code source (licence GPL v3) : https://github.com/bdienot/allianzzz
 | `storage` | Conserver dans le stockage de l'extension l'historique du terrain de chasse, l'historique de l'armée et les envois de la dernière heure (les troupes en sortie et les préférences sont rangées dans le stockage du site du jeu). |
 | `unlimitedStorage` | L'historique du terrain de chasse et celui de l'armée grandissent avec le temps (plusieurs serveurs, plusieurs mois) et dépassent la limite de 10 Mo du stockage de l'extension. |
 | `webRequest` | Observer, sans les bloquer ni les modifier, les envois de chasses et d'attaques vers AcquerirTerrain.php et ennemie.php sur *.fourmizzz.fr, pour retenir la composition des troupes envoyées : le jeu ne l'affiche jamais pour les chasses. |
-| Accès à `https://*.fourmizzz.fr/*` | L'extension ajoute ses outils aux pages du jeu, lit les pages du jeu (armée, membres, messagerie, forum de l'alliance) et l'API publique du jeu. Elle n'agit sur aucun autre site. |
+| Accès à `https://*.fourmizzz.fr/*` | L'extension ajoute ses outils aux pages du jeu. Elle lit les pages du jeu (armée, colonies, ressources, commerce, membres, messagerie dont les messages « Convoi reçu », forum de l'alliance) et l'API publique du jeu. Elle écrit sur le forum de l'alliance du joueur : ses demandes et livraisons de convois et, automatiquement, les convois en route vers lui, les convois reçus et la clôture de ses demandes. Elle n'agit sur aucun autre site. |
 
 **Code distant** : Non, je n'utilise pas de code distant. Toutes les bibliothèques (jQuery, Chart.js, moment,
 numeral) sont incluses dans le paquet.
 
 **Données utilisées** : cocher seulement **Contenu du site Web** (les pages du jeu lues pour fonctionner : armée,
-rapports, membres, forum de l'alliance). Ces données restent dans le navigateur et ne sont envoyées ni à l'auteur ni à
-un tiers.
+rapports, membres, forum de l'alliance). Ces données restent dans le navigateur, sauf le suivi des convois écrit sur le
+forum de l'alliance du joueur, dans le jeu. Rien n'est envoyé à l'auteur ni à un tiers.
 
 **Engagements** : cocher les trois.
 
@@ -80,3 +82,23 @@ un tiers.
 - Je n'utilise ni ne transfère les données des utilisateurs pour déterminer leur solvabilité ou à des fins de prêt.
 
 **Règles de confidentialité (URL)** : https://github.com/bdienot/allianzzz/blob/main/CONFIDENTIALITE.md
+
+## Firefox (addons.mozilla.org)
+
+**Code source à fournir** : Non. Le code n'est ni compilé ni minifié ; seules les bibliothèques incluses le sont.
+
+**Notes pour les relecteurs** :
+
+> The innerHTML warnings in js/commun/Interface.js concern toasts and tooltips. Player names and error messages shown there
+> are escaped with Texte.echapper(). The other two warnings come from the bundled, unmodified jQuery library. The extension
+> only runs on *.fourmizzz.fr and requires a game account. It reads game pages and posts convoy tracking messages on the
+> player's own alliance forum; nothing is sent to third parties.
+
+**Notes de la version 1.0.0.4** :
+
+> - Convois de l'alliance : part de bois du jour de chaque membre, livraisons en route avec heure d'arrivée, historique jour
+>   par jour sur 7, 14 ou 30 jours.
+> - Les convois en route vers vous, les convois reçus et la clôture de vos demandes sont notés automatiquement sur le forum
+>   de votre alliance.
+> - Armée : les troupes en colonie et les renforts en route sont comptés.
+> - Requêtes au jeu espacées d'au moins 2 secondes.
