@@ -230,9 +230,11 @@ class ForumConvois
     *
     * @param {Object} bois {libre, capacite}
     * @param {Object|null} nourriture {libre, capacite}, null si inconnue
+    * @param {Object} [options] releve (ms : moment où ces quantités ont été lues ; elles n'écrasent jamais un relevé plus
+    *   récent), rapide (sans rien lire sur le forum si rien n'a changé depuis la dernière écriture de ce navigateur)
     * @return {Promise<Boolean>} vrai si le message a été écrit
     */
-    async publierFiche(bois, nourriture = null, maintenant = Date.now())
+    async publierFiche(bois, nourriture = null, maintenant = Date.now(), {releve = maintenant, rapide = false} = {})
     {
         const valide = (e) => !!e && e.capacite > 0 && e.libre >= 0;
         if(!valide(bois)) return false;
@@ -241,13 +243,23 @@ class ForumConvois
         await Donnees.avecVerrou([ForumConvois.CLE_FICHE], async () => {
             const moi = String(monProfil.pseudo).toLowerCase(), derniere = Donnees.lireStockage(ForumConvois.CLE_FICHE, {}), publie = derniere.pseudo === moi ? derniere : {},
                 change = (e, avant) => !!e !== !!avant || (!!e && (Math.floor(e.capacite) !== Math.floor(avant.capacite) || Math.abs(avant.libre - e.libre) >= e.capacite * ForumConvois.SEUIL_FICHE)),
-                ajour = (f) => maintenant - f.date < ForumConvois.DUREE_FICHE && !change(bois, f) && !change(nourriture, f.nourriture);
-            // rien n'a changé depuis la dernière écriture : aucune requête
-            if(maintenant - (publie.date || 0) < ForumConvois.PAUSE_FICHE || (publie.capacite && ajour(publie))) return;
-            const id = await this.section(), liste = id && await this._liste(id);
-            if(!liste) return;
+                // date trop en avance (horloge d'un autre appareil) : pas prise pour un relevé plus récent
+                ajour = (f) => (f.date >= releve && f.date < maintenant + ForumConvois.ECART_MEME) || (maintenant - f.date < ForumConvois.DUREE_FICHE && !change(bois, f) && !change(nourriture, f.nourriture));
+            if(maintenant - (publie.date || 0) < ForumConvois.PAUSE_FICHE) return;
+            if(rapide && (maintenant - (publie.echec || 0) < ForumConvois.PAUSE_ECHEC || (publie.capacite && publie.section === localStorage.getItem(ForumConvois.CLE_SECTION) && ajour({...publie, date : publie.releve})))) return;
+            // forum illisible : les pages suivantes n'essaient pas chacune à leur tour
+            const echec = () => Donnees.ecrireStockage(ForumConvois.CLE_FICHE, {...publie, pseudo : moi, echec : maintenant});
+            let id, liste;
+            try{
+                id = await this.section();
+                liste = id && await this._liste(id);
+            }catch(erreur){
+                echec();
+                throw erreur;
+            }
+            if(!liste) return echec();
             const sujet = ForumConvois.sujetStockage(liste), epingle = {important : true, modifiable : false},
-                retenir = (f) => Donnees.ecrireStockage(ForumConvois.CLE_FICHE, {pseudo : moi, ...f});
+                retenir = (f) => Donnees.ecrireStockage(ForumConvois.CLE_FICHE, {pseudo : moi, section : id, ...f});
             let lu = await this._stockage(liste, maintenant), fiche = ForumConvois.lireFiches(lu).get(moi);
             // pas de message du joueur dans la copie gardée : relu avant d'en ajouter un
             if(sujet && !fiche){
@@ -255,14 +267,14 @@ class ForumConvois
                 fiche = ForumConvois.lireFiches(lu).get(moi);
             }
             // sujet illisible ou fermé par un administrateur
-            if(sujet && (!lu.messages.length || lu.ferme)) return;
+            if(sujet && (!lu.messages.length || lu.ferme)) return echec();
             if(fiche && ajour(fiche)){
-                retenir({date : fiche.date, libre : fiche.libre, capacite : fiche.capacite, nourriture : fiche.nourriture});
+                retenir({date : publie.date, releve : fiche.date, libre : fiche.libre, capacite : fiche.capacite, nourriture : fiche.nourriture});
                 return;
             }
             // date posée avant l'envoi : un message refusé par le forum n'est pas renvoyé à chaque affichage
             retenir({date : maintenant});
-            const message = DemandeConvoi.messageStockage(bois, nourriture, maintenant), ancien = !sujet && liste.find((s) => ForumConvois.ancienneFiche(s.titre) && ForumConvois.egal(s.auteur, monProfil.pseudo)),
+            const message = DemandeConvoi.messageStockage(bois, nourriture, releve), ancien = !sujet && liste.find((s) => ForumConvois.ancienneFiche(s.titre) && ForumConvois.egal(s.auteur, monProfil.pseudo)),
                 titre = ForumConvois.TITRE_STOCKAGE;
             await this._suivre("Votre stockage", () => ancien ? this._client.modifierSujet(titre, message, ancien.id, epingle)
                 : !sujet ? this._client.creerSujet(titre, message, id, "important", false)
@@ -271,7 +283,7 @@ class ForumConvois
             this._listeCache = null;
             this._relire = true;
             localStorage.removeItem(ForumConvois.CLE_STOCKAGE);
-            retenir({date : maintenant, ...bois, nourriture});
+            retenir({date : maintenant, releve, ...bois, nourriture});
             ecrite = true;
         });
         return ecrite;
@@ -283,7 +295,7 @@ class ForumConvois
     static async suivreStockage()
     {
         if(location.pathname === "/commerce.php" || !localStorage.getItem(ForumConvois.CLE_SECTION)) return false;
-        return new ForumConvois().publierFiche(Chaine.entrepot(CONSTR.ENTREPOT_MATERIAUX), Chaine.entrepot(CONSTR.ENTREPOT_NOURRITURE));
+        return new ForumConvois().publierFiche(Chaine.entrepot(CONSTR.ENTREPOT_MATERIAUX), Chaine.entrepot(CONSTR.ENTREPOT_NOURRITURE), Date.now(), {releve : Chaine.RELEVE, rapide : true});
     }
     /**
     * Sujet « Entrepôt de Pseudo : … » d'une version de développement, remplacé par le sujet du stockage.
@@ -838,7 +850,8 @@ ForumConvois.CLE_SECTION = "allianzzz_convoisSection";
 ForumConvois.CLE_CACHE = "allianzzz_convoisSujets";
 // convois des mois terminés, gardés pour de bon : AAAA-MM → [[expéditeur, destinataire, bois, nourriture, arrivée]]
 ForumConvois.CLE_MOIS = "allianzzz_convoisMois";
-// dernière écriture du stockage du joueur : {pseudo, date, libre, capacite, nourriture} (sans les quantités : envoi non abouti)
+// dernière écriture du stockage du joueur : {pseudo, section, date (envoi), releve (lecture des quantités), libre,
+// capacite, nourriture, echec (forum illisible)} (sans les quantités : envoi non abouti)
 ForumConvois.CLE_FICHE = "allianzzz_convoisFiche";
 // titre du sujet du stockage, copie gardée dans le navigateur ({sujet, signature, lu}) et durée avant de le relire
 ForumConvois.TITRE_STOCKAGE = "*** STOCKAGE ***";
@@ -848,6 +861,8 @@ ForumConvois.DUREE_STOCKAGE = 5 * 60 * 1000;
 ForumConvois.SEUIL_FICHE = 0.01;
 ForumConvois.DUREE_FICHE = 6 * 3600 * 1000;
 ForumConvois.PAUSE_FICHE = 2 * 60 * 1000;
+// forum illisible depuis une page ordinaire : nouvel essai après 10 minutes
+ForumConvois.PAUSE_ECHEC = 10 * 60 * 1000;
 // durée de conservation des sujets lus (jours) : la plus longue période affichée est de 30 jours, un mois entier de 31
 ForumConvois.JOURS_HISTORIQUE = 33;
 // un convoi noté au jour de son envoi (version précédente) est arrivé au plus tard ce nombre de jours après

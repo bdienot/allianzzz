@@ -230,7 +230,7 @@ class CommerceConvois
     }
     etats(maintenant = Date.now())
     {
-        return Chaine.etats({parts : Chaine.partsAlliance(), convois : this.convois(this._notes, maintenant), fiches : this._forum.fiches, moi : CommerceConvois.moi(), placeLibre : Chaine.placeLibre()}, maintenant);
+        return Chaine.etats({parts : Chaine.partsAlliance(), convois : this.convois(this._notes, maintenant), fiches : this._forum.fiches, moi : CommerceConvois.moi(), placeLibre : Chaine.placeLibre(), releve : Chaine.RELEVE}, maintenant);
     }
     afficher()
     {
@@ -460,7 +460,7 @@ class CommerceConvois
         try{
             const poste = await Donnees.avecVerrou([CommerceConvois.CLE_ANNONCES], async () => [
                 !this._horsCommerce && await this.annulations(), !this._horsCommerce && await this.retirerAnnules(), await this.noterReleves(), await this._forum.cloreAnciennes()].some(Boolean));
-            await this._forum.publierFiche(Chaine.entrepot(CONSTR.ENTREPOT_MATERIAUX), Chaine.entrepot(CONSTR.ENTREPOT_NOURRITURE));
+            await this._forum.publierFiche(Chaine.entrepot(CONSTR.ENTREPOT_MATERIAUX), Chaine.entrepot(CONSTR.ENTREPOT_NOURRITURE), Date.now(), {releve : Chaine.RELEVE});
             if(poste && await this._lire()) this.afficher();
         }catch(erreur){
             console.warn("Allianzzz : suivi des convois non mis à jour sur le forum", erreur);

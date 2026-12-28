@@ -67,6 +67,7 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
         for(const k of cles) if(mien[k]) w.localStorage.setItem(k, mien[k]); else w.localStorage.removeItem(k);
         w.monProfil.pseudo = pseudo;
         w.$("#o_convois").remove();
+        w.Chaine.RELEVE = Date.now();
         const vue = new CC(lignes, new F(forum.client), options);
         if(options.horsCommerce) await vue.charger(); else await vue.executer();
         await vue.enregistrement;

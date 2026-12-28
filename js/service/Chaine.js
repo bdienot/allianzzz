@@ -78,18 +78,21 @@ class Chaine
     * À livrer : le plus petit de « part − reçu − en route » et « place libre − en route ». Tout ce qui est en route est
     * déduit, même ce qui arrive demain : le soir, plusieurs livreurs enverraient sinon la même part.
     *
-    * @param {Object} donnees {parts (Chaine.parts), convois (ForumConvois), fiches (Map), moi, placeLibre (celle du joueur, null si inconnue)}
+    * @param {Object} donnees {parts (Chaine.parts), convois (ForumConvois), fiches (Map), moi, placeLibre (celle du joueur, null si inconnue),
+    *   releve (ms, lecture de placeLibre)}
     * @return {Array} [{pseudo, part, production, mien, libre (null : inconnue), equipe (a une fiche), recu, enRoute : [convois], route, envoye, aLivrer}]
     */
-    static etats({parts, convois = [], fiches = new Map(), moi = "", placeLibre = null}, maintenant = Date.now())
+    static etats({parts, convois = [], fiches = new Map(), moi = "", placeLibre = null, releve = null}, maintenant = Date.now())
     {
         if(!parts) return [];
         const jour = Chaine.jour(maintenant), somme = (liste) => liste.reduce((t, c) => t + c.bois, 0), enRoute = (c) => c.arrivee > maintenant;
         return parts.membres.map((m) => {
-            const cle = m.pseudo.toLowerCase(), mien = cle === String(moi).toLowerCase(), fiche = fiches.get(cle) || null,
+            const cle = m.pseudo.toLowerCase(), mien = cle === String(moi).toLowerCase(),
+                // le joueur : son stock affiché, qui date du chargement de la page
+                fiche = mien && placeLibre !== null ? {libre : placeLibre, date : releve ?? maintenant} : fiches.get(cle) || null,
                 siens = convois.filter((c) => String(c.destinataire).toLowerCase() === cle), route = siens.filter(enRoute).sort((a, b) => a.arrivee - b.arrivee),
                 recu = somme(siens.filter((c) => !enRoute(c) && c.jour === jour)), bois = somme(route),
-                libre = mien && placeLibre !== null ? placeLibre : Chaine.placeEstimee(fiche, m.production, fiche ? somme(siens.filter((c) => !enRoute(c) && c.arrivee > fiche.date)) : 0, maintenant),
+                libre = Chaine.placeEstimee(fiche, m.production, fiche ? somme(siens.filter((c) => !enRoute(c) && c.arrivee > fiche.date)) : 0, maintenant),
                 aLivrer = Math.max(0, Math.floor(Math.min(m.part - recu - bois, libre === null ? Infinity : libre - bois)));
             return {pseudo : m.pseudo, part : m.part, production : m.production, mien, libre, equipe : !!fiche || mien, recu, enRoute : route, route : bois,
                 envoye : somme(convois.filter((c) => String(c.donneur).toLowerCase() === cle && (enRoute(c) || c.jour === jour))), aLivrer};
@@ -175,5 +178,7 @@ class Chaine
 }
 // bois produit par cm² de terrain de chasse et par jour (règle de la feuille de l'alliance)
 Chaine.BOIS_PAR_CM2 = 48;
+// lecture du stock affiché par le jeu : au chargement de la page, il ne change plus ensuite (ms)
+Chaine.RELEVE = Date.now();
 // place libre publiée depuis plus longtemps : trop ancienne pour compter dessus (ms)
 Chaine.DUREE_FICHE = 24 * 3600 * 1000;

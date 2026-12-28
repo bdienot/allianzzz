@@ -75,6 +75,10 @@ e = etatsDe([cv("Gros", "Deux", 300, T - H), cv("Gros", "Deux", 50, T - 3 * H)],
 verifier("convoi arrivé depuis la fiche : pris sur la place, pas celui d'avant", e.Deux.libre === Math.floor(5000 - 100 * 48 * 2 / 24 - 300), e.Deux.libre);
 e = etatsDe([], {fiches : fiche(1000, 30 * H)});
 verifier("fiche trop ancienne : part entière, joueur toujours reconnu équipé", e.Deux.libre === null && e.Deux.equipe && e.Deux.aLivrer === partDeux);
+verifier("page ouverte depuis une heure : ma place diminue de ma production et des convois arrivés", (() => {
+    const moi = etatsDe([{donneur : "Bob", destinataire : "Moi", bois : 1000, nourriture : 0, arrivee : T - 60000, jour : Chaine.jour(T)}], {placeLibre : 1e6, releve : T - 3600000}).Moi;
+    return moi.libre === Math.floor(1e6 - moi.production / 24 - 1000);
+})());
 verifier("ma place : celle du navigateur, pas ma fiche", etatsDe([], {placeLibre : 42}).Moi.libre === 42 && etatsDe([], {placeLibre : 42}).Moi.aLivrer === 42);
 verifier("sans liste des membres : rien", Chaine.etats({parts : null}).length === 0);
 
@@ -84,6 +88,8 @@ const vueDe = (convois = [], fiches = new Map()) => { const v = new CC([], {fich
 const bloc = (v) => v.blocChaine(v.etats());
 w.Alliance = {membresActuels : () => membres, monTerrain : () => 0};
 w.monProfil = {pseudo : "Zorgzebu", niveauConstruction : {[w.CONSTR.ENTREPOT_MATERIAUX] : 11}, niveauRecherche : {}};
+// lecture du stock posée plus tard : aucune production à déduire pendant le test
+Chaine.RELEVE = Date.now() + 3600000;
 const capacite = 500 + 1200 * Math.pow(2, 11);
 verifier("capacité et place libre de mon entrepôt", Chaine.capacite() === capacite && Chaine.placeLibre() === capacite - 1000000);
 const maintenant = Date.now(), dans = (h) => maintenant + h * H, ligne = (html, pseudo) => w.$("<div>").html(html).find(".o_chaineAlliance tbody tr").filter((i, tr) => w.$(tr).find("td").first().text() === pseudo).find("td").toArray().map((td) => texte(w.$(td).html()));

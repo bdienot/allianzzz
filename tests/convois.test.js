@@ -291,7 +291,7 @@ const decoder = (o) => {
     const st = D.messageStockage({libre : 7964123.7, capacite : 20e6}, {libre : 5, capacite : 1000}, T);
     verifier("message du stockage écrit et relu", st.startsWith(` { wood}: [b][color=#000099]20 000 000[/color][/b] [[b][color=#09750c]7 964 123[/color][/b] libre]\n { food} : [b][color=#000099]1 000[/color][/b] [[b][color=#09750c]5[/color][/b] libre]\n${"_".repeat(76)}\nMis à jour le [b]18/12[/b] à [b]12h00[/b]\nALZ1;s;`) && JSON.stringify(D.lireStockage(st)) === JSON.stringify({libre : 7964123, capacite : 20e6, nourriture : {libre : 5, capacite : 1000}, date : T}), st);
     verifier("pommes inconnues ; ligne incomplète ou d'un autre type refusée", D.lireStockage(D.messageStockage({libre : 0, capacite : 9}, null, T)).nourriture === null && !D.lireStockage("ALZ1;s;m=5") && !D.lireStockage(D.messageCloture()) && !D.lireStockage("bonjour"));
-    const publier = (libre, t, capacite = 20e6, pommes = {libre : 100, capacite : 1000}) => nouveau().publierFiche({libre, capacite}, pommes, t), fichesDe = async (t) => { const f = nouveau(); await f.convois("2026-12-18", "", t); return f.fiches; };
+    const publier = (libre, t, capacite = 20e6, pommes = {libre : 100, capacite : 1000}, options = {}) => nouveau().publierFiche({libre, capacite}, pommes, t, options), fichesDe = async (t) => { const f = nouveau(); await f.convois("2026-12-18", "", t); return f.fiches; };
     forum.sujets.length = 0; forum.ecritures.length = 0; w.localStorage.removeItem(F.CLE_FICHE);
     await publier(8e6, T);
     const sto = forum.sujets[0];
@@ -308,9 +308,9 @@ const decoder = (o) => {
     verifier("inchangé depuis 6 heures : date rafraîchie", D.lireStockage(sto.messages[0].texte).date === T + 9 * H);
     // suivi depuis les autres pages du jeu
     const avantSuivi = [forum.listes, forum.lus.length, forum.ecritures.length].join();
-    await publier(5.1e6, T + 9.5 * H, 20e6, {libre : 505, capacite : 1000});
+    await publier(5.1e6, T + 9.5 * H, 20e6, {libre : 505, capacite : 1000}, {rapide : true});
     verifier("changement de moins de 1 % : aucune requête", [forum.listes, forum.lus.length, forum.ecritures.length].join() === avantSuivi);
-    await publier(4.7e6, T + 9.5 * H, 20e6, {libre : 505, capacite : 1000});
+    await publier(4.7e6, T + 9.5 * H, 20e6, {libre : 505, capacite : 1000}, {rapide : true});
     verifier("changement de plus de 1 % : publié", D.lireStockage(sto.messages[0].texte).libre === 4.7e6);
     await publier(5e6, T + 9.6 * H, 20e6, {libre : 500, capacite : 1000});
     const anciens = {profil : w.monProfil.niveauConstruction, entrepot : C.entrepot, global : w.forumGlobal, id : w.localStorage.getItem(F.CLE_SECTION)};
@@ -318,9 +318,33 @@ const decoder = (o) => {
     w.localStorage.removeItem(F.CLE_SECTION);
     verifier("section inconnue : rien n'est cherché", (await F.suivreStockage()) === false && D.lireStockage(sto.messages[0].texte).libre === 5e6);
     w.localStorage.setItem(F.CLE_SECTION, anciens.id);
+    w.Chaine.RELEVE = Date.now();
     const suivi = await F.suivreStockage();
     verifier("autre page du jeu : stockage affiché publié", suivi === true && D.lireStockage(sto.messages[0].texte).libre === 9e6, String(suivi));
     C.entrepot = anciens.entrepot; w.forumGlobal = anciens.global;
+    // relevés anciens, forum illisible, message supprimé
+    const J = Date.now() + 3600000, S = () => D.lireStockage(sto.messages[0].texte);
+    await publier(12e6, J, 20e6, null, {releve : J - 1000});
+    await publier(3e6, J + 600000, 20e6, null, {releve : J - 1800000});
+    verifier("page restée ouverte : son vieux stock n'écrase pas le nouveau", S().libre === 12e6, String(S().libre));
+    await publier(3e6, J + 700000, 20e6, null, {releve : J + 60000});
+    verifier("le message porte l'heure de lecture du stock", S().libre === 3e6 && S().date === J + 60000, JSON.stringify(S()));
+    const lireSection = forum.client.consulterSection;
+    let essais = 0;
+    forum.client.consulterSection = () => { essais++; return Promise.reject(new Error("coupure")); };
+    const tenter = (t) => publier(9e6, t, 20e6, null, {rapide : true}).catch(() => "erreur");
+    const premier = await tenter(J + 1000000), nb = essais;
+    await tenter(J + 1060000); await tenter(J + 1300000);
+    verifier("forum illisible : pas de nouvel essai à chaque page", premier === "erreur" && nb > 0 && essais === nb, [premier, nb, essais].join());
+    await tenter(J + 1000000 + F.PAUSE_ECHEC);
+    verifier("puis nouvel essai après la pause", essais > nb);
+    forum.client.consulterSection = lireSection;
+    await publier(9e6, J + 1000000, 20e6, null);
+    // sujet supprimé du forum : republié depuis la page Commerce, même sans changement
+    const gardes = forum.sujets.splice(0, forum.sujets.length);
+    await publier(9e6, J + 1200000, 20e6, null);
+    verifier("stockage supprimé du forum : republié à la page Commerce", forum.sujets.length === 1 && D.lireStockage(forum.sujets[0].messages[0].texte).libre === 9e6, JSON.stringify(forum.sujets));
+    forum.sujets.splice(0, forum.sujets.length, ...gardes); w.localStorage.removeItem(F.CLE_STOCKAGE);
     w.localStorage.removeItem(F.CLE_FICHE); await publier(5e6, T + 9.7 * H, 20e6, {libre : 500, capacite : 1000});
     verifier("bois inconnu : rien", !(await publier(NaN, T + 20 * H)) && !(await nouveau().publierFiche(null, null, T + 20 * H)));
     // autres joueurs : un message chacun, modifié ensuite
