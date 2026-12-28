@@ -239,11 +239,15 @@ class ForumConvois
         if(!valide(nourriture)) nourriture = null;
         let ecrite = false;
         await Donnees.avecVerrou([ForumConvois.CLE_FICHE], async () => {
-            if(maintenant - (Donnees.lireStockage(ForumConvois.CLE_FICHE, {}).date || 0) < ForumConvois.PAUSE_FICHE) return;
-            const id = await this.section(), liste = id && await this._liste(id), moi = String(monProfil.pseudo).toLowerCase();
+            const moi = String(monProfil.pseudo).toLowerCase(), derniere = Donnees.lireStockage(ForumConvois.CLE_FICHE, {}), publie = derniere.pseudo === moi ? derniere : {},
+                change = (e, avant) => !!e !== !!avant || (!!e && (Math.floor(e.capacite) !== Math.floor(avant.capacite) || Math.abs(avant.libre - e.libre) >= e.capacite * ForumConvois.SEUIL_FICHE)),
+                ajour = (f) => maintenant - f.date < ForumConvois.DUREE_FICHE && !change(bois, f) && !change(nourriture, f.nourriture);
+            // rien n'a changé depuis la dernière écriture : aucune requête
+            if(maintenant - (publie.date || 0) < ForumConvois.PAUSE_FICHE || (publie.capacite && ajour(publie))) return;
+            const id = await this.section(), liste = id && await this._liste(id);
             if(!liste) return;
             const sujet = ForumConvois.sujetStockage(liste), epingle = {important : true, modifiable : false},
-                change = (e, avant) => !!e !== !!avant || (!!e && (Math.floor(e.capacite) !== avant.capacite || Math.abs(avant.libre - e.libre) >= e.capacite * ForumConvois.SEUIL_FICHE));
+                retenir = (f) => Donnees.ecrireStockage(ForumConvois.CLE_FICHE, {pseudo : moi, ...f});
             let lu = await this._stockage(liste, maintenant), fiche = ForumConvois.lireFiches(lu).get(moi);
             // pas de message du joueur dans la copie gardée : relu avant d'en ajouter un
             if(sujet && !fiche){
@@ -252,9 +256,12 @@ class ForumConvois
             }
             // sujet illisible ou fermé par un administrateur
             if(sujet && (!lu.messages.length || lu.ferme)) return;
-            if(fiche && maintenant - fiche.date < ForumConvois.DUREE_FICHE && !change(bois, fiche) && !change(nourriture, fiche.nourriture)) return;
+            if(fiche && ajour(fiche)){
+                retenir({date : fiche.date, libre : fiche.libre, capacite : fiche.capacite, nourriture : fiche.nourriture});
+                return;
+            }
             // date posée avant l'envoi : un message refusé par le forum n'est pas renvoyé à chaque affichage
-            Donnees.ecrireStockage(ForumConvois.CLE_FICHE, {date : maintenant});
+            retenir({date : maintenant});
             const message = DemandeConvoi.messageStockage(bois, nourriture, maintenant), ancien = !sujet && liste.find((s) => ForumConvois.ancienneFiche(s.titre) && ForumConvois.egal(s.auteur, monProfil.pseudo)),
                 titre = ForumConvois.TITRE_STOCKAGE;
             await this._suivre("Votre stockage", () => ancien ? this._client.modifierSujet(titre, message, ancien.id, epingle)
@@ -264,9 +271,19 @@ class ForumConvois
             this._listeCache = null;
             this._relire = true;
             localStorage.removeItem(ForumConvois.CLE_STOCKAGE);
+            retenir({date : maintenant, ...bois, nourriture});
             ecrite = true;
         });
         return ecrite;
+    }
+    /**
+    * À chaque page du jeu, en arrière-plan : publie le stockage affiché s'il a changé. Seulement si la section des convois est
+    * déjà connue (page Commerce, fenêtre Convois ou forum ouverts une fois). La page Commerce publie elle-même, après les convois.
+    */
+    static async suivreStockage()
+    {
+        if(location.pathname === "/commerce.php" || !localStorage.getItem(ForumConvois.CLE_SECTION)) return false;
+        return new ForumConvois().publierFiche(Chaine.entrepot(CONSTR.ENTREPOT_MATERIAUX), Chaine.entrepot(CONSTR.ENTREPOT_NOURRITURE));
     }
     /**
     * Sujet « Entrepôt de Pseudo : … » d'une version de développement, remplacé par le sujet du stockage.
@@ -821,16 +838,16 @@ ForumConvois.CLE_SECTION = "allianzzz_convoisSection";
 ForumConvois.CLE_CACHE = "allianzzz_convoisSujets";
 // convois des mois terminés, gardés pour de bon : AAAA-MM → [[expéditeur, destinataire, bois, nourriture, arrivée]]
 ForumConvois.CLE_MOIS = "allianzzz_convoisMois";
-// dernière écriture de la fiche du joueur : {date}
+// dernière écriture du stockage du joueur : {pseudo, date, libre, capacite, nourriture} (sans les quantités : envoi non abouti)
 ForumConvois.CLE_FICHE = "allianzzz_convoisFiche";
 // titre du sujet du stockage, copie gardée dans le navigateur ({sujet, signature, lu}) et durée avant de le relire
 ForumConvois.TITRE_STOCKAGE = "*** STOCKAGE ***";
 ForumConvois.CLE_STOCKAGE = "allianzzz_convoisStockage";
 ForumConvois.DUREE_STOCKAGE = 5 * 60 * 1000;
-// fiche réécrite si la place libre a changé de 2 % de la capacité, ou après 6 heures ; jamais deux fois en 10 minutes
-ForumConvois.SEUIL_FICHE = 0.02;
+// stockage réécrit si une place libre a changé de 1 % de la capacité, ou après 6 heures ; jamais deux fois en 2 minutes
+ForumConvois.SEUIL_FICHE = 0.01;
 ForumConvois.DUREE_FICHE = 6 * 3600 * 1000;
-ForumConvois.PAUSE_FICHE = 10 * 60 * 1000;
+ForumConvois.PAUSE_FICHE = 2 * 60 * 1000;
 // durée de conservation des sujets lus (jours) : la plus longue période affichée est de 30 jours, un mois entier de 31
 ForumConvois.JOURS_HISTORIQUE = 33;
 // un convoi noté au jour de son envoi (version précédente) est arrivé au plus tard ce nombre de jours après

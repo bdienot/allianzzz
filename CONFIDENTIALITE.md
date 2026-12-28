@@ -60,10 +60,10 @@ Pour les effacer entièrement :
 
 L'extension n'envoie des données qu'aux serveurs du jeu :
 
-- automatiquement, quand vous ouvrez la page Commerce ou la fenêtre Convois, elle écrit sur le forum de votre alliance :
+- automatiquement, elle écrit sur le forum de votre alliance :
   - **la place libre et la capacité de vos entrepôts de bois et de pommes**, avec l'heure, dans votre message du sujet
-    « *** STOCKAGE *** », modifié quand elles changent ;
-  - **les convois entre vous et les membres de votre alliance** : ceux que vous avez envoyés, et ceux qui sont en route vers
+    « *** STOCKAGE *** », modifié quand elles changent, depuis n'importe quelle page du jeu ;
+  - **les convois entre vous et les membres de votre alliance**, quand vous ouvrez la page Commerce ou la fenêtre Convois : ceux que vous avez envoyés, et ceux qui sont en route vers
     vous ou reçus et que leur expéditeur n'a pas notés. L'expéditeur, le destinataire, les quantités et l'heure d'arrivée
     sont écrits dans le journal de la semaine, qui peut être un de vos anciens sujets de cette section, renommé. Un convoi
     annulé, ou reçu avec une autre quantité, est retiré par un message ;

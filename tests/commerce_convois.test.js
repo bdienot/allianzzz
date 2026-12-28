@@ -79,7 +79,7 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     // ---- 3. Affichage et fiche ----
     let vue = await page("Fourmilion", []);
     verifier("page Commerce : tableau et historique, sans « Demander ma part » ni « Clore »", w.$("#o_convois .o_chaineAlliance tbody tr").length === 4 && w.$("#o_convoisHistorique").length === 1 && !/Demander ma part|Clore/.test(w.$("#o_convois").text()));
-    verifier("mon stockage publié de lui-même", forum.sujets.length === 1 && forum.sujets[0].titre === "*** STOCKAGE ***" && /^ \{ wood\}: [\d ]+ \[[\d ]+ libre\]/.test(forum.sujets[0].messages[0].texte), forum.sujets.map((x) => x.titre).join());
+    verifier("mon stockage publié de lui-même", forum.sujets.length === 1 && forum.sujets[0].titre === "*** STOCKAGE ***" && /^ \{ wood\}: \[b\]\[color=#000099\][\d ]+\[\/color\]\[\/b\] \[\[b\]\[color=#09750c\][\d ]+\[\/color\]\[\/b\] libre\]/.test(forum.sujets[0].messages[0].texte), forum.sujets.map((x) => x.titre).join());
     vue = await page("Bob", []);
     verifier("vue par un autre membre : ma place libre est connue", etat(vue, "Fourmilion").libre > 0 && etat(vue, "Alice").libre === null);
     w.$("#o_convoisListes").remove();

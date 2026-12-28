@@ -289,7 +289,7 @@ const decoder = (o) => {
 
     // ---- stockage ----
     const st = D.messageStockage({libre : 7964123.7, capacite : 20e6}, {libre : 5, capacite : 1000}, T);
-    verifier("message du stockage écrit et relu", st.startsWith(` { wood}: 20 000 000 [7 964 123 libre]\n { food} : 1 000 [5 libre]\n${"_".repeat(76)}\nMis à jour le 18/12 à 12h00\nALZ1;s;`) && JSON.stringify(D.lireStockage(st)) === JSON.stringify({libre : 7964123, capacite : 20e6, nourriture : {libre : 5, capacite : 1000}, date : T}), st);
+    verifier("message du stockage écrit et relu", st.startsWith(` { wood}: [b][color=#000099]20 000 000[/color][/b] [[b][color=#09750c]7 964 123[/color][/b] libre]\n { food} : [b][color=#000099]1 000[/color][/b] [[b][color=#09750c]5[/color][/b] libre]\n${"_".repeat(76)}\nMis à jour le [b]18/12[/b] à [b]12h00[/b]\nALZ1;s;`) && JSON.stringify(D.lireStockage(st)) === JSON.stringify({libre : 7964123, capacite : 20e6, nourriture : {libre : 5, capacite : 1000}, date : T}), st);
     verifier("pommes inconnues ; ligne incomplète ou d'un autre type refusée", D.lireStockage(D.messageStockage({libre : 0, capacite : 9}, null, T)).nourriture === null && !D.lireStockage("ALZ1;s;m=5") && !D.lireStockage(D.messageCloture()) && !D.lireStockage("bonjour"));
     const publier = (libre, t, capacite = 20e6, pommes = {libre : 100, capacite : 1000}) => nouveau().publierFiche({libre, capacite}, pommes, t), fichesDe = async (t) => { const f = nouveau(); await f.convois("2026-12-18", "", t); return f.fiches; };
     forum.sujets.length = 0; forum.ecritures.length = 0; w.localStorage.removeItem(F.CLE_FICHE);
@@ -297,7 +297,7 @@ const decoder = (o) => {
     const sto = forum.sujets[0];
     verifier("premier stockage : sujet créé, important, premier message modifiable par son auteur seul", forum.sujets.length === 1 && sto.titre === "*** STOCKAGE ***" && sto.important === true && sto.modifiable === false, JSON.stringify(sto));
     await publier(2e6, T + 60000);
-    verifier("moins de 10 minutes après : pas réécrit", forum.ecritures.length === 1);
+    verifier("moins de 2 minutes après : pas réécrit", forum.ecritures.length === 1);
     await publier(7.9e6, T + H);
     verifier("place presque inchangée : pas réécrit", forum.ecritures.length === 1);
     await publier(5e6, T + H);
@@ -306,6 +306,22 @@ const decoder = (o) => {
     verifier("pommes changées : réécrit", D.lireStockage(sto.messages[0].texte).nourriture.libre === 500);
     await publier(5e6, T + 9 * H, 20e6, {libre : 500, capacite : 1000});
     verifier("inchangé depuis 6 heures : date rafraîchie", D.lireStockage(sto.messages[0].texte).date === T + 9 * H);
+    // suivi depuis les autres pages du jeu
+    const avantSuivi = [forum.listes, forum.lus.length, forum.ecritures.length].join();
+    await publier(5.1e6, T + 9.5 * H, 20e6, {libre : 505, capacite : 1000});
+    verifier("changement de moins de 1 % : aucune requête", [forum.listes, forum.lus.length, forum.ecritures.length].join() === avantSuivi);
+    await publier(4.7e6, T + 9.5 * H, 20e6, {libre : 505, capacite : 1000});
+    verifier("changement de plus de 1 % : publié", D.lireStockage(sto.messages[0].texte).libre === 4.7e6);
+    await publier(5e6, T + 9.6 * H, 20e6, {libre : 500, capacite : 1000});
+    const anciens = {profil : w.monProfil.niveauConstruction, entrepot : C.entrepot, global : w.forumGlobal, id : w.localStorage.getItem(F.CLE_SECTION)};
+    C.entrepot = (e) => e === w.CONSTR.ENTREPOT_NOURRITURE ? {libre : 500, capacite : 1000} : {libre : 9e6, capacite : 20e6}; w.forumGlobal = forum.client;
+    w.localStorage.removeItem(F.CLE_SECTION);
+    verifier("section inconnue : rien n'est cherché", (await F.suivreStockage()) === false && D.lireStockage(sto.messages[0].texte).libre === 5e6);
+    w.localStorage.setItem(F.CLE_SECTION, anciens.id);
+    const suivi = await F.suivreStockage();
+    verifier("autre page du jeu : stockage affiché publié", suivi === true && D.lireStockage(sto.messages[0].texte).libre === 9e6, String(suivi));
+    C.entrepot = anciens.entrepot; w.forumGlobal = anciens.global;
+    w.localStorage.removeItem(F.CLE_FICHE); await publier(5e6, T + 9.7 * H, 20e6, {libre : 500, capacite : 1000});
     verifier("bois inconnu : rien", !(await publier(NaN, T + 20 * H)) && !(await nouveau().publierFiche(null, null, T + 20 * H)));
     // autres joueurs : un message chacun, modifié ensuite
     const deBob = (libre, t) => { w.localStorage.removeItem(F.CLE_FICHE); return comme("Bob", () => publier(libre, t)); };

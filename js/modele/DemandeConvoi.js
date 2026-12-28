@@ -131,16 +131,17 @@ class DemandeConvoi
     }
     /**
     * Message d'un joueur dans le sujet « STOCKAGE » : capacité et place libre de ses deux entrepôts, avec les icônes du jeu
-    * (codes « { wood} » et « { food} » de l'éditeur du forum).
+    * (codes « { wood} » et « { food} » de l'éditeur du forum) : capacité en bleu, place libre en vert, date et heure en gras.
     *
     * @param {Object} bois {libre, capacite}
     * @param {Object|null} nourriture {libre, capacite}, null si inconnue
     */
     static messageStockage(bois, nourriture, instant = Date.now())
     {
-        const nb = (n) => numeral(Math.floor(n)).format(), detail = (e) => e ? `${nb(e.capacite)} [${nb(e.libre)} libre]` : "inconnu", entier = (e, cle) => e ? Math.floor(e[cle]) : "";
+        const gras = (n, couleur) => `[b][color=${couleur}]${numeral(Math.floor(n)).format()}[/color][/b]`,
+            detail = (e) => e ? `${gras(e.capacite, "#000099")} [${gras(e.libre, "#09750c")} libre]` : "inconnu", entier = (e, cle) => e ? Math.floor(e[cle]) : "";
         // l'espace après la pomme, moins large que le bois, aligne les deux lignes
-        return ` { wood}: ${detail(bois)}\n { food} : ${detail(nourriture)}\n${"_".repeat(76)}\nMis à jour le ${Chaine.dateHeureParis(instant)}\n`
+        return ` { wood}: ${detail(bois)}\n { food} : ${detail(nourriture)}\n${"_".repeat(76)}\nMis à jour le ${Chaine.dateHeureParis(instant).split(" à ").map((t) => `[b]${t}[/b]`).join(" à ")}\n`
             + DemandeConvoi.ligne("s", {m : entier(bois, "libre"), c : entier(bois, "capacite"), n : entier(nourriture, "libre"), k : entier(nourriture, "capacite"), a : instant});
     }
     /**

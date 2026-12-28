@@ -4,7 +4,8 @@
 const fs = require("fs"), path = require("path"), racine = path.join(__dirname, "..");
 const echapper = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const texte = (t) => t.split(/(`[^`]+`|<https:[^>]+>)/).map((m) => m[0] === "`" ? `<code>${echapper(m.slice(1, -1))}</code>`
-    : m.startsWith("<https:") ? `<a href="${m.slice(1, -1)}">${m.slice(9, -1)}</a>` : echapper(m)).join("");
+    : m.startsWith("<https:") ? `<a href="${m.slice(1, -1)}">${m.slice(9, -1)}</a>`
+    : echapper(m).replace(/(?<!\*)\*\*([^*]+)\*\*(?!\*)/g, "<strong>$1</strong>")).join("");
 // paragraphes et éléments de liste : une ligne qui n'ouvre rien prolonge la précédente
 const blocs = [];
 for(const ligne of fs.readFileSync(path.join(racine, "CONFIDENTIALITE.md"), "utf8").split(/\r?\n/)){

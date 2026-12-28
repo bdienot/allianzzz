@@ -117,6 +117,7 @@ function enrichirPage(boites)
     const route = ROUTES.find((r) => r.test(uri));
     if(route) securiser("page " + uri, () => route.creer(boites).executer());
     securiser("troupes dehors", () => TroupesDehors.surveiller());
+    sansErreur(ForumConvois.suivreStockage(), "stockage sur le forum");
 }
 
 /**

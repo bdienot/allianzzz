@@ -72,7 +72,8 @@ part du jour à recevoir ou à envoyer. Il n'y a pas de demande : seules les liv
 
 Tout est rangé sur le forum de l'alliance, dans la section visible « Convois Allianzzz » :
 - **Un sujet épinglé, « \*\*\* STOCKAGE \*\*\* »** : un message par joueur, avec la place libre et la capacité de ses entrepôts de
-  bois et de pommes. Son extension modifie ce message quand il ouvre la page Commerce ou la boîte Convois ; la production et
+  bois et de pommes. Son extension modifie ce message, depuis n'importe quelle page du jeu, dès qu'une place libre change d'au moins 1 % (deux
+  minutes au moins entre deux modifications) ; la production et
   les convois arrivés depuis sont déduits par les autres, et la place n'est plus utilisée après 24 heures.
 - **Un journal par semaine**, « Livraisons du 28/12/2026 au 03/01/2027 » : un message par convoi, jamais modifié. Avant d'en
   créer un, l'extension renomme un de vos anciens sujets clos ; son contenu est gardé et le titre commence à son plus ancien convoi.
