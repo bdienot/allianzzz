@@ -1,6 +1,6 @@
 /*
  * service/ForumConvois.js
- * Section des convois du forum d'alliance : création par un administrateur, fiches d'entrepôt des joueurs et journaux
+ * Section des convois du forum d'alliance : création par un administrateur, stockage des joueurs et journaux
  * des livraisons (lignes écrites et relues par DemandeConvoi).
  **********************************************************************/
 
@@ -9,13 +9,15 @@
 * administrateur du forum qui ouvre le forum (les autres membres ne tentent jamais de la créer). Chaque membre retrouve la
 * section par son nom. Elle contient deux sortes de sujets :
 *
-* - la fiche d'un joueur, un seul sujet permanent : « Entrepôt de Pseudo : libre 7,96M sur 20M (28/12 19h33) ». Tout est
-*   dans le titre, tenu à jour par l'extension du joueur (publierFiche) : la liste des sujets suffit à lire toutes les fiches ;
-* - le journal des livraisons d'un jour, « Chaîne : livraisons directes du 28/12/2026 » : un message par convoi qui arrive ce
-*   jour-là, écrit par son expéditeur ou, s'il ne l'a pas fait, par son destinataire. Les messages ne sont jamais modifiés :
-*   un convoi annulé est retiré par un message de plus. Le titre et le format sont ceux des versions précédentes, qui
-*   continuent de les lire (elles rangeaient une livraison au jour de l'envoi : la date d'arrivée fait foi).
+* - « *** STOCKAGE *** », un seul sujet, marqué important (il reste en haut de la liste) : un message par joueur, avec la
+*   place libre et la capacité de ses deux entrepôts. L'extension du joueur modifie son message (publierFiche) ;
+* - le journal des livraisons d'une semaine, « Livraisons du 28/12/2026 au 03/01/2027 » : un message par convoi qui arrive ces
+*   jours-là, écrit par son expéditeur ou, s'il ne l'a pas fait, par son destinataire. Les messages ne sont jamais modifiés :
+*   un convoi annulé est retiré par un message de plus. Un joueur ne peut pas supprimer un sujet : avant d'en créer un,
+*   l'extension renomme un ancien sujet du joueur devenu inutile (reutiliser). Ses convois restent lus : le titre commence
+*   alors à la date du plus ancien.
 *
+* Les journaux d'un jour (« Chaîne : livraisons directes du 28/12/2026 ») des versions précédentes sont encore lus.
 * Les demandes de convoi des versions précédentes (un sujet par demande, ou un par joueur et par mois) ne sont plus écrites :
 * leurs convois sont encore lus, comme des livraisons.
 *
@@ -175,84 +177,103 @@ class ForumConvois
         return typeof Chaine !== "undefined" ? Chaine.jour(instant) : moment(instant).format("YYYY-MM-DD");
     }
     /* ------------------------------------------------------------------ */
-    /* ---- Fiche d'un joueur ------------------------------------------ */
+    /* ---- Stockage des joueurs --------------------------------------- */
     /* ------------------------------------------------------------------ */
     /**
-    * Nombre court du titre d'une fiche, arrondi vers le bas (une place libre n'est jamais annoncée trop grande) :
-    * « 7,96M », « 451,8k ».
+    * Sujet du stockage, le plus ancien s'il y en a plusieurs. Le titre est reconnu même si le jeu en change la ponctuation.
     */
-    static court(n)
+    static sujetStockage(liste)
     {
-        const [diviseur, unite] = n >= 1e9 ? [1e9, "G"] : n >= 1e6 ? [1e6, "M"] : n >= 1e3 ? [1e3, "k"] : [1, ""];
-        return String(Math.floor(Math.max(0, n) / diviseur * 100 + 1e-9) / 100).replace(".", ",") + unite;
+        return liste.filter((s) => ForumConvois.estStockage(s.titre)).sort((a, b) => Number(a.id) - Number(b.id))[0] || null;
     }
-    static nombreCourt(texte)
+    static estStockage(titre)
     {
-        const m = String(texte).match(/^(\d+(?:,\d+)?)([kMG]?)$/);
-        return m ? Math.round(parseFloat(m[1].replace(",", ".")) * {"" : 1, k : 1e3, M : 1e6, G : 1e9}[m[2]]) : null;
-    }
-    static titreFiche(pseudo, libre, capacite, instant = Date.now())
-    {
-        const d = Chaine.dateParis(instant);
-        return `Entrepôt de ${pseudo} : libre ${ForumConvois.court(libre)} sur ${ForumConvois.court(capacite)} (${d.jj}/${d.mm} ${d.hh}h${d.mi})`.replace(/\s+/g, " ").trim();
+        return /^[^\p{L}\d]*stockage[^\p{L}\d]*$/iu.test(String(titre || ""));
     }
     /**
-    * Fiche écrite dans un titre, null pour un autre sujet.
+    * Stockage de chaque joueur, d'après son propre message ; le plus récent s'il en a plusieurs.
     *
-    * @return {Object|null} {pseudo, libre, capacite, date (ms)}
+    * @param {Object|null} lu sujet du stockage (lireSujet)
+    * @return {Map} pseudo en minuscules → {pseudo, libre, capacite (bois), nourriture, date, message (id), premier}
     */
-    static lireFiche(titre, maintenant = Date.now())
-    {
-        const m = String(titre || "").replace(/\s+/g, " ").trim().match(/^Entrepôt de (.+) : libre (\S+) sur (\S+) \((\d{2})\/(\d{2}) (\d{2})h(\d{2})\)$/);
-        if(!m) return null;
-        const libre = ForumConvois.nombreCourt(m[2]), capacite = ForumConvois.nombreCourt(m[3]), annee = Number(ForumConvois.jour(maintenant).slice(0, 4)),
-            instant = (a) => Chaine.instantParis(`${a}-${m[5]}-${m[4]}`, m[6], m[7]);
-        // le titre n'a pas d'année : la plus récente qui ne soit pas dans le futur (une heure de marge)
-        let date = instant(annee);
-        if(date > maintenant + 3600000) date = instant(annee - 1);
-        return libre === null || capacite === null || !date ? null : {pseudo : m[1], libre, capacite, date};
-    }
-    /**
-    * Fiches de la section : seule celle qu'un joueur a écrite pour lui-même compte, la plus récente s'il en a deux.
-    *
-    * @param {Array} liste sujets (lireListe)
-    * @return {Map} pseudo en minuscules → {pseudo, libre, capacite, date, sujet}
-    */
-    static lireFiches(liste, maintenant = Date.now())
+    static lireFiches(lu)
     {
         const fiches = new Map();
-        for(const sujet of liste){
-            const fiche = ForumConvois.lireFiche(sujet.titre, maintenant), cle = fiche && fiche.pseudo.toLowerCase();
-            if(!fiche || String(sujet.auteur).toLowerCase() !== cle || (fiches.has(cle) && fiches.get(cle).date >= fiche.date)) continue;
-            fiches.set(cle, {...fiche, sujet : sujet.id});
+        for(const m of lu ? lu.messages : []){
+            const fiche = DemandeConvoi.lireStockage(m.texte), cle = String(m.auteur).toLowerCase();
+            if(!fiche || (fiches.has(cle) && fiches.get(cle).date >= fiche.date)) continue;
+            fiches.set(cle, {pseudo : m.auteur, ...fiche, message : m.id, premier : m.id === String(lu.id)});
         }
         return fiches;
     }
     /**
-    * Met à jour la fiche du joueur, créée la première fois. Rien n'est écrit si la place libre n'a pas changé d'au moins
-    * SEUIL_FICHE de la capacité depuis moins de DUREE_FICHE, ni moins de PAUSE_FICHE après l'écriture précédente.
+    * Lit le sujet du stockage. Rien dans la liste ne dit qu'un message a été modifié : il est relu après DUREE_STOCKAGE, ou
+    * dès que la liste est redemandée (oublierListe).
     *
-    * @return {Promise<Boolean>} vrai si la fiche a été écrite
+    * @return {Promise<Object|null>} sujet (lireSujet), null s'il n'existe pas
     */
-    async publierFiche(libre, capacite, maintenant = Date.now())
+    async _stockage(liste, maintenant = Date.now(), forcer = false)
     {
-        if(!(capacite > 0) || !(libre >= 0)) return false;
+        const sujet = ForumConvois.sujetStockage(liste), garde = Donnees.lireStockage(ForumConvois.CLE_STOCKAGE, {});
+        if(!sujet) return null;
+        if(!forcer && !this._relire && garde.sujet && garde.sujet.id === sujet.id && Math.abs(maintenant - garde.lu) < ForumConvois.DUREE_STOCKAGE && ForumConvois.estFrais(garde, sujet, maintenant)) return garde.sujet;
+        const lu = await this._suivre("Stockage des joueurs", () => this._lire(sujet.id));
+        if(!lu.messages.length) return lu;
+        this._relire = false;
+        try{ Donnees.ecrireStockage(ForumConvois.CLE_STOCKAGE, {sujet : lu, signature : ForumConvois.signature(sujet, maintenant), lu : maintenant}); }catch(e){}
+        return lu;
+    }
+    /**
+    * Met à jour le message du joueur dans le sujet du stockage, ajouté la première fois. Rien n'est écrit si la place libre
+    * n'a pas changé d'au moins SEUIL_FICHE de la capacité depuis moins de DUREE_FICHE, ni moins de PAUSE_FICHE après
+    * l'écriture précédente. Sans sujet, l'ancien sujet « Entrepôt de… » du joueur est renommé, sinon le sujet est créé.
+    *
+    * @param {Object} bois {libre, capacite}
+    * @param {Object|null} nourriture {libre, capacite}, null si inconnue
+    * @return {Promise<Boolean>} vrai si le message a été écrit
+    */
+    async publierFiche(bois, nourriture = null, maintenant = Date.now())
+    {
+        const valide = (e) => !!e && e.capacite > 0 && e.libre >= 0;
+        if(!valide(bois)) return false;
+        if(!valide(nourriture)) nourriture = null;
         let ecrite = false;
         await Donnees.avecVerrou([ForumConvois.CLE_FICHE], async () => {
             if(maintenant - (Donnees.lireStockage(ForumConvois.CLE_FICHE, {}).date || 0) < ForumConvois.PAUSE_FICHE) return;
-            const id = await this.section(), liste = id && await this._liste(id), pseudo = monProfil.pseudo;
+            const id = await this.section(), liste = id && await this._liste(id), moi = String(monProfil.pseudo).toLowerCase();
             if(!liste) return;
-            const fiche = ForumConvois.lireFiches(liste, maintenant).get(String(pseudo).toLowerCase());
-            if(fiche && ForumConvois.nombreCourt(ForumConvois.court(capacite)) === fiche.capacite && maintenant - fiche.date < ForumConvois.DUREE_FICHE
-                && Math.abs(fiche.libre - libre) < capacite * ForumConvois.SEUIL_FICHE) return;
-            // date posée avant l'envoi : un titre refusé par le forum n'est pas renvoyé à chaque affichage
+            const sujet = ForumConvois.sujetStockage(liste), epingle = {important : true, modifiable : false},
+                change = (e, avant) => !!e !== !!avant || (!!e && (Math.floor(e.capacite) !== avant.capacite || Math.abs(avant.libre - e.libre) >= e.capacite * ForumConvois.SEUIL_FICHE));
+            let lu = await this._stockage(liste, maintenant), fiche = ForumConvois.lireFiches(lu).get(moi);
+            // pas de message du joueur dans la copie gardée : relu avant d'en ajouter un
+            if(sujet && !fiche){
+                lu = await this._stockage(liste, maintenant, true);
+                fiche = ForumConvois.lireFiches(lu).get(moi);
+            }
+            // sujet illisible ou fermé par un administrateur
+            if(sujet && (!lu.messages.length || lu.ferme)) return;
+            if(fiche && maintenant - fiche.date < ForumConvois.DUREE_FICHE && !change(bois, fiche) && !change(nourriture, fiche.nourriture)) return;
+            // date posée avant l'envoi : un message refusé par le forum n'est pas renvoyé à chaque affichage
             Donnees.ecrireStockage(ForumConvois.CLE_FICHE, {date : maintenant});
-            const titre = ForumConvois.titreFiche(pseudo, libre, capacite, maintenant), message = DemandeConvoi.messageFiche(pseudo);
-            await this._suivre("Fiche de votre entrepôt", () => fiche ? this._client.modifierSujet(titre, message, fiche.sujet) : this._client.creerSujet(titre, message, id));
+            const message = DemandeConvoi.messageStockage(bois, nourriture, maintenant), ancien = !sujet && liste.find((s) => ForumConvois.ancienneFiche(s.titre) && ForumConvois.egal(s.auteur, monProfil.pseudo)),
+                titre = ForumConvois.TITRE_STOCKAGE;
+            await this._suivre("Votre stockage", () => ancien ? this._client.modifierSujet(titre, message, ancien.id, epingle)
+                : !sujet ? this._client.creerSujet(titre, message, id, "important", false)
+                : !fiche ? this._client.envoyerMessage(sujet.id, message)
+                : fiche.premier ? this._client.modifierSujet(titre, message, sujet.id, epingle) : this._client.modifierMessage(fiche.message, message));
             this._listeCache = null;
+            this._relire = true;
+            localStorage.removeItem(ForumConvois.CLE_STOCKAGE);
             ecrite = true;
         });
         return ecrite;
+    }
+    /**
+    * Sujet « Entrepôt de Pseudo : … » d'une version de développement, remplacé par le sujet du stockage.
+    */
+    static ancienneFiche(titre)
+    {
+        return /^Entrepôt de .+ : libre /.test(String(titre || ""));
     }
     /* ------------------------------------------------------------------ */
     /* ---- Section ---------------------------------------------------- */
@@ -362,6 +383,7 @@ class ForumConvois
     oublierListe()
     {
         this._listeCache = null;
+        this._relire = true;
     }
     /**
     * Liste des sujets, la section étant cherchée à nouveau si celle retenue a été supprimée ou renommée.
@@ -402,17 +424,28 @@ class ForumConvois
         return sujet.reponses + "|" + (ForumConvois.instantForum(sujet.dernier, maintenant) || sujet.dernier);
     }
     /**
-    * Jour (YYYY-MM-DD) d'un journal des livraisons, d'après son titre ; null pour un autre sujet.
+    * Jours couverts par un journal des livraisons, d'après son titre ; null pour un autre sujet.
+    *
+    * @return {Object|null} {debut, fin (YYYY-MM-DD), semaine (faux : journal d'un jour, version précédente)}
     */
-    static jourLivraisons(titre)
+    static periode(titre)
     {
-        const m = String(titre || "").match(/^Chaîne : livraisons directes du (\d{2})\/(\d{2})\/(\d{4})$/);
-        return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+        const t = String(titre || "").replace(/\s+/g, " ").trim(), iso = (d) => d.split("/").reverse().join("-"),
+            s = t.match(/^Livraisons du (\d{2}\/\d{2}\/\d{4}) au (\d{2}\/\d{2}\/\d{4})$/), j = t.match(/^Chaîne : livraisons directes du (\d{2}\/\d{2}\/\d{4})$/);
+        return s ? {debut : iso(s[1]), fin : iso(s[2]), semaine : true} : j ? {debut : iso(j[1]), fin : iso(j[1]), semaine : false} : null;
     }
-    static titreLivraisons(instant = Date.now())
+    /**
+    * Semaine d'un instant, du lundi au dimanche (heure de Paris) : {debut, fin}.
+    */
+    static semaine(instant = Date.now())
     {
-        const [annee, mois, j] = ForumConvois.jour(instant).split("-");
-        return `${ForumConvois.TITRE_LIVRAISONS} ${j}/${mois}/${annee}`;
+        const jour = ForumConvois.jour(instant), rang = (new Date(jour + "T12:00:00Z").getUTCDay() + 6) % 7;
+        return {debut : ForumConvois.jourAvant(jour, rang), fin : ForumConvois.jourAvant(jour, rang - 6)};
+    }
+    static titreLivraisons({debut, fin})
+    {
+        const jma = (j) => j.split("-").reverse().join("/");
+        return `Livraisons du ${jma(debut)} au ${jma(fin)}`;
     }
     /**
     * Sujet de demandes d'une version précédente : « [Ouverte] … », « [Close] … » ou « Convois de Pseudo (12/2026) : … ».
@@ -437,8 +470,9 @@ class ForumConvois
     static demandesDuSujet(lu)
     {
         if(!lu || !lu.messages || !lu.messages.length) return [];
-        if(!ForumConvois.sujetJoueur(lu.titre)) return [lu];
-        const messages = [...lu.messages].sort((a, b) => Number(a.id) - Number(b.id)), demandes = [];
+        const messages = [...lu.messages].sort((a, b) => Number(a.id) - Number(b.id)), demandes = [], premiere = DemandeConvoi.lireLigne(messages[0].texte);
+        // d'après le contenu : le sujet a pu être renommé en journal
+        if(premiere && premiere.type === "d") return [lu];
         for(const message of messages){
             const ligne = DemandeConvoi.lireLigne(message.texte);
             if(!ligne) continue;
@@ -469,11 +503,13 @@ class ForumConvois
         // une version précédente rangeait une livraison au jour de l'envoi : les journaux d'un peu avant sont lus aussi
         const depuis = ForumConvois.jourAvant(debut, ForumConvois.JOURS_TRAJET), cache = Donnees.lireStockage(ForumConvois.CLE_CACHE, {}), garde = {}, lus = [],
             sujets = liste.filter((s) => {
-                const jour = ForumConvois.jourLivraisons(s.titre), dernier = ForumConvois.jourForum(s.dernier, maintenant);
-                return jour ? jour >= depuis && (!fin || jour <= fin) : ForumConvois.estAncien(s.titre) && (!dernier || dernier >= depuis);
+                const periode = ForumConvois.periode(s.titre), dernier = ForumConvois.jourForum(s.dernier, maintenant);
+                return periode ? periode.fin >= depuis && (!fin || periode.debut <= fin) : ForumConvois.estAncien(s.titre) && (!dernier || dernier >= depuis);
             }),
             connu = (s) => ForumConvois.estFrais(cache[s.id], s, maintenant);
-        let incomplet = false;
+        const stockage = await this._stockage(liste, maintenant);
+        // sujet du stockage illisible : les places libres manqueraient sans que rien ne le dise
+        let incomplet = !!stockage && !stockage.messages.length;
         this.progression?.prevoir(sujets.filter((s) => !connu(s)).length, "Sujets du forum");
         for(const sujet of sujets){
             const signature = ForumConvois.signature(sujet, maintenant);
@@ -492,7 +528,7 @@ class ForumConvois
             else incomplet = true;
         }
         const moi = typeof monProfil !== "undefined" && monProfil ? String(monProfil.pseudo).toLowerCase() : "";
-        this.fiches = ForumConvois.lireFiches(liste, maintenant);
+        this.fiches = ForumConvois.lireFiches(stockage);
         this.incomplet = incomplet;
         this.anciennes = lus.filter((lu) => String(lu.auteur).toLowerCase() === moi && ForumConvois.estAncien(lu.titre))
             .flatMap((lu) => ForumConvois.demandesDuSujet(lu).map((s) => DemandeConvoi.depuisSujet(s, maintenant)).filter((d) => d && !d.close).map((demande) => ({demande, titre : lu.titre, texte : lu.messages[0].texte})));
@@ -514,8 +550,9 @@ class ForumConvois
     */
     static assembler(lus, debut, fin = "", maintenant = Date.now())
     {
-        const journaux = lus.filter((lu) => ForumConvois.jourLivraisons(lu.titre)), notes = ForumConvois.livraisons(journaux),
-            anciens = lus.filter((lu) => ForumConvois.estAncien(lu.titre)).flatMap((lu) => ForumConvois.convoisAnciens(lu, maintenant)),
+        const journaux = lus.filter((lu) => ForumConvois.periode(lu.titre)), notes = ForumConvois.livraisons(journaux),
+            // un journal peut être un ancien sujet de demandes renommé : les convois de ces demandes y sont toujours
+            anciens = lus.flatMap((lu) => ForumConvois.convoisAnciens(lu, maintenant)),
             parDonneur = (c) => ForumConvois.egal(c.auteur, c.donneur);
         return ForumConvois.fusionner([notes.filter(parDonneur), notes.filter((c) => !parDonneur(c)), anciens])
             .filter((c) => c.jour >= debut && (!fin || c.jour <= fin)).sort((a, b) => b.jour.localeCompare(a.jour) || b.arrivee - a.arrivee);
@@ -543,10 +580,11 @@ class ForumConvois
             }
             if(ligne.type !== "l" || vues.has(cle(message.auteur, i))) continue;
             const destinataire = DemandeConvoi.decoderPseudo(j), bois = entier(m), nourriture = entier(n), lue = ForumConvois.arriveeLivraison(ligne, message.texte),
-                // arrivée loin du jour du journal (ligne écrite à la main) : ignorée, le convoi resterait « en route » sans fin
-                arrivee = Math.abs(lue - Chaine.instantParis(ForumConvois.jourLivraisons(message.titre), 12, 0)) <= DemandeConvoi.DUREE_MAX_CONVOI ? lue : 0;
+                {debut, fin} = ForumConvois.periode(message.titre), midi = (jour) => Chaine.instantParis(jour, 12, 0),
+                // arrivée loin des jours du journal (ligne écrite à la main) : ignorée, le convoi resterait « en route » sans fin
+                arrivee = lue >= midi(debut) - DemandeConvoi.DUREE_MAX_CONVOI && lue <= midi(fin) + DemandeConvoi.DUREE_MAX_CONVOI ? lue : 0;
             if(!destinataire || !(bois || nourriture)) continue;
-            vues.set(cle(message.auteur, i), {jour : arrivee ? ForumConvois.jour(arrivee) : ForumConvois.jourLivraisons(message.titre),
+            vues.set(cle(message.auteur, i), {jour : arrivee ? ForumConvois.jour(arrivee) : debut === fin ? debut : ForumConvois.jourForum(message.date) || debut,
                 donneur : (ForumConvois.egal(message.auteur, destinataire) && DemandeConvoi.decoderPseudo(d)) || message.auteur, destinataire, bois, nourriture, arrivee, id : i, sujet : message.sujet, auteur : message.auteur});
         }
         return [...vues.values()];
@@ -625,7 +663,7 @@ class ForumConvois
         const depuis = ForumConvois.jourAvant(typeof Chaine !== "undefined" ? Chaine.jour(maintenant) : moment(maintenant).format("YYYY-MM-DD"), ForumConvois.JOURS_HISTORIQUE - 1),
             garde = {...lus};
         for(const sujet of liste){
-            const jour = ForumConvois.jourLivraisons(sujet.titre) || ForumConvois.jourForum(sujet.dernier, maintenant);
+            const jour = ForumConvois.periode(sujet.titre)?.fin || ForumConvois.jourForum(sujet.dernier, maintenant);
             if(!garde[sujet.id] && cache[sujet.id] && jour && jour >= depuis) garde[sujet.id] = cache[sujet.id];
         }
         try{ Donnees.ecrireStockage(ForumConvois.CLE_CACHE, garde); }catch(e){}
@@ -641,8 +679,13 @@ class ForumConvois
     {
         const liste = await this._sujets();
         if(!liste) return null;
-        const mois = [...new Set([ForumConvois.jour(maintenant).slice(0, 7), ...liste.map((s) => ForumConvois.jourLivraisons(s.titre)
-                || (ForumConvois.estAncien(s.titre) && ForumConvois.jourForum(s.dernier, maintenant))).filter(Boolean).map((j) => j.slice(0, 7))])].sort().reverse(),
+        const moisDe = (s) => {
+                const p = ForumConvois.periode(s.titre), dernier = !p && ForumConvois.estAncien(s.titre) ? ForumConvois.jourForum(s.dernier, maintenant) : null, liste = [];
+                if(!p) return dernier ? [dernier.slice(0, 7)] : [];
+                for(let m = p.debut.slice(0, 7); m <= p.fin.slice(0, 7); m = ForumConvois.jourAvant(m + "-01", -31).slice(0, 7)) liste.push(m);
+                return liste;
+            },
+            mois = [...new Set([ForumConvois.jour(maintenant).slice(0, 7), ...liste.flatMap(moisDe)])].sort().reverse(),
             fini = ForumConvois.jourAvant(ForumConvois.jour(maintenant), ForumConvois.JOURS_RELEVE + 1), resultat = [];
         for(const m of mois){
             const garde = Donnees.lireStockage(ForumConvois.CLE_MOIS, {});
@@ -662,7 +705,8 @@ class ForumConvois
     /* ---- Écriture --------------------------------------------------- */
     /* ------------------------------------------------------------------ */
     /**
-    * Note un convoi dans le journal de son jour d'arrivée, créé s'il n'existe pas encore.
+    * Note un convoi dans le journal de la semaine de son arrivée. S'il n'existe pas encore, un ancien sujet du joueur est
+    * renommé, sinon le journal est créé.
     *
     * @param {Number} arrivee ms
     * @param {String} message (DemandeConvoi.messageLivraison ou messageReleve)
@@ -673,8 +717,9 @@ class ForumConvois
         this._listeCache = null;
         const liste = await this._sujets(), id = localStorage.getItem(ForumConvois.CLE_SECTION);
         if(!liste || !id) throw new Error("Section des convois introuvable sur le forum : le convoi n'a pas été noté.");
-        const titre = ForumConvois.titreLivraisons(arrivee), premier = (l) => (l || []).filter((s) => s.titre === titre).map((s) => s.id).sort((a, b) => Number(a) - Number(b))[0];
-        const sujet = premier(liste);
+        const semaine = ForumConvois.semaine(arrivee), titre = ForumConvois.titreLivraisons(semaine), duMoment = (s) => { const p = ForumConvois.periode(s.titre); return !!p && p.semaine && p.fin === semaine.fin; },
+            premier = (l) => (l || []).filter(duMoment).map((s) => s.id).sort((a, b) => Number(a) - Number(b))[0];
+        const sujet = premier(liste) || await this.reutiliser(liste, semaine);
         if(sujet){
             await this.ajouter({sujet}, message);
             return sujet;
@@ -682,10 +727,39 @@ class ForumConvois
         await this._suivre("Convoi noté sur le forum", () => this._client.creerSujet(titre, message, id));
         // le sujet créé : le plus récent de ce titre ouvert par le joueur (un autre membre a pu créer le sien en même temps)
         this._listeCache = null;
-        const apres = (await this._liste(id)) || [], cree = apres.filter((s) => s.titre === titre && ForumConvois.egal(s.auteur, monProfil.pseudo)).map((s) => s.id).sort((a, b) => Number(b) - Number(a))[0] || premier(apres);
-        if(!cree) throw new Error("Le journal du jour n'apparaît pas sur le forum : le convoi n'a pas été noté.");
+        const apres = (await this._liste(id)) || [], cree = apres.filter((s) => duMoment(s) && ForumConvois.egal(s.auteur, monProfil.pseudo)).map((s) => s.id).sort((a, b) => Number(b) - Number(a))[0] || premier(apres);
+        if(!cree) throw new Error("Le journal de la semaine n'apparaît pas sur le forum : le convoi n'a pas été noté.");
         this._listeCache = null;
         return cree;
+    }
+    /**
+    * Renomme en journal d'une semaine un ancien sujet du joueur : journal d'un jour ou demandes closes d'une version précédente.
+    * Un sujet de stockage en double sert aussi. Un journal de la même semaine d'abord, sinon le plus ancien sujet. Son contenu est gardé, et le titre commence au jour de
+    * son plus ancien convoi.
+    *
+    * @return {Promise<String|null>} id du sujet renommé, null s'il n'y en a pas
+    */
+    async reutiliser(liste, semaine)
+    {
+        const stockage = ForumConvois.sujetStockage(liste), libre = (s) => {
+                const p = ForumConvois.periode(s.titre), joueur = ForumConvois.sujetJoueur(s.titre);
+                return ForumConvois.egal(s.auteur, monProfil.pseudo) && (ForumConvois.ancienneFiche(s.titre) || ForumConvois.estStockage(s.titre) ? !!stockage && s.id !== stockage.id : p ? !p.semaine : joueur ? !joueur.ouverte : s.titre.startsWith(DemandeConvoi.CLOSE));
+            },
+            loin = (s) => { const p = ForumConvois.periode(s.titre); return p && p.debut >= semaine.debut && p.fin <= semaine.fin ? 0 : 1; };
+        for(const s of liste.filter(libre).sort((a, b) => loin(a) - loin(b) || Number(a.id) - Number(b.id))){
+            const lu = await this._suivre("Ancien sujet à réutiliser", () => this._lire(s.id));
+            // illisible, fermé, ou avec une demande encore ouverte : laissé tel quel
+            if(!lu.messages.length || lu.ferme || ForumConvois.demandesDuSujet(lu).map((d) => DemandeConvoi.depuisSujet(d)).some((d) => d && !d.close)) continue;
+            const debut = ForumConvois.assembler([{...lu, titre : s.titre}], "").map((c) => c.jour).concat(semaine.debut).sort()[0];
+            // premier message renvoyé tel quel ; le forum double ses retours à la ligne à chaque modification
+            await this._suivre("Ancien sujet à réutiliser", () => this._client.modifierSujet(ForumConvois.titreLivraisons({debut, fin : semaine.fin}), lu.messages[0].texte.replace(/\n{2,}/g, "\n"), s.id));
+            this._listeCache = null;
+            const relu = ((await this._liste(localStorage.getItem(ForumConvois.CLE_SECTION))) || []).find((x) => x.id === s.id), p = relu && ForumConvois.periode(relu.titre);
+            this._listeCache = null;
+            // titre refusé par le forum : un journal est créé
+            return p && p.semaine && p.fin === semaine.fin ? s.id : null;
+        }
+        return null;
     }
     /**
     * Retire un convoi du journal : annulé dans le jeu, ou noté avec une autre quantité que celle reçue.
@@ -749,6 +823,10 @@ ForumConvois.CLE_CACHE = "allianzzz_convoisSujets";
 ForumConvois.CLE_MOIS = "allianzzz_convoisMois";
 // dernière écriture de la fiche du joueur : {date}
 ForumConvois.CLE_FICHE = "allianzzz_convoisFiche";
+// titre du sujet du stockage, copie gardée dans le navigateur ({sujet, signature, lu}) et durée avant de le relire
+ForumConvois.TITRE_STOCKAGE = "*** STOCKAGE ***";
+ForumConvois.CLE_STOCKAGE = "allianzzz_convoisStockage";
+ForumConvois.DUREE_STOCKAGE = 5 * 60 * 1000;
 // fiche réécrite si la place libre a changé de 2 % de la capacité, ou après 6 heures ; jamais deux fois en 10 minutes
 ForumConvois.SEUIL_FICHE = 0.02;
 ForumConvois.DUREE_FICHE = 6 * 3600 * 1000;
@@ -763,8 +841,6 @@ ForumConvois.ECART_MEME = 10 * 60 * 1000;
 ForumConvois.JOURS_RELEVE = 6;
 ForumConvois.CLE_CREATION = "allianzzz_convoisCreationTentee";
 // (la pause entre requêtes est assurée par RequeteJeu)
-// début du titre du journal des livraisons d'un jour
-ForumConvois.TITRE_LIVRAISONS = "Chaîne : livraisons directes du";
 ForumConvois.DUREE_CACHE_LISTE = 30000;
 ForumConvois._enCreation = false;
 // données des versions précédentes (demandes de part), plus utilisées

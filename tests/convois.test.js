@@ -65,12 +65,12 @@ verifier("écriture : réponse avec un message contenant la phrase acceptée", (
 const secondes = (t) => Math.round(t / 1000),
     mDemande = ({nourriture = 0, materiaux = 0, echeance = "", part = false}, texte = "") => "Demande de convoi : x.\n" + texte + "\n" + D.ligne("d", {n : nourriture, m : materiaux, e : echeance, p : part ? 1 : ""}),
     mConvoi = ({id, nourriture = 0, materiaux = 0, arrivee}) => "Convoi envoyé : x.\n" + D.ligne("c", {i : id, n : nourriture, m : materiaux, a : secondes(arrivee)});
-const quand = Date.UTC(2026, 11, 28, 18, 27), mLiv = D.messageLivraison({id : "k1", materiaux : 12088532, nourriture : 500, arrivee : quand}, "Élodie ALZ1;f");
-verifier("message de l'expéditeur : lisible, une seule ligne pour l'extension", /^Convoi pour Élodie f : 500 pommes et 12 088 532 bois, arrivée le 28\/12 à 19h27\.\n/.test(mLiv.replace(/\s/g, (c) => c === "\n" ? c : " ")) && (mLiv.match(/ALZ1;/g) || []).length === 1, JSON.stringify(mLiv));
+const quand = Date.UTC(2026, 11, 28, 18, 27), mLiv = D.messageLivraison({id : "k1", materiaux : 12088532, nourriture : 500, arrivee : quand}, "Élodie ALZ1;f", "Zorg");
+verifier("message de l'expéditeur : lisible, une seule ligne pour l'extension", mLiv.replace(/\s/g, (c) => c === "\n" ? c : " ").startsWith("[b][color=#c5130f]Zorg > Élodie f[/color][/b] : [b][color=#09750c]500[/color][/b]  { food} et [b][color=#09750c]12 088 532[/color][/b]  { wood} , arrivée le [b]28/12[/b] à [b]19h27[/b].\n") && (mLiv.match(/ALZ1;/g) || []).length === 1, JSON.stringify(mLiv));
 const champs = D.lireLigne(mLiv).champs;
 verifier("ligne relue : id, bois, pommes, arrivée", champs.i === "k1" && champs.m === "12088532" && champs.n === "500" && Number(champs.a) === quand && !champs.d, JSON.stringify(champs));
 const mRel = D.messageReleve({id : "r7", donneur : "Yoyo", destinataire : "Zorg", bois : 451847, arrivee : quand, recu : true});
-verifier("message du destinataire : nomme l'expéditeur", /^Convoi reçu de Yoyo pour Zorg/.test(mRel) && D.decoderPseudo(D.lireLigne(mRel).champs.d) === "Yoyo", mRel);
+verifier("message du destinataire : nomme l'expéditeur", /Yoyo > Zorg\[.*451.847\[.* \{ wood\} , arrivé le \[b\]28\/12\[\/b\] à \[b\]19h27\[\/b\]\.\n/.test(mRel) && D.decoderPseudo(D.lireLigne(mRel).champs.d) === "Yoyo", mRel);
 verifier("sans ligne : null", D.lireLigne("Merci !") === null);
 
 // ---- 3. Relecture d'un sujet simulé (rendu du forum) ----
@@ -157,7 +157,7 @@ const decoder = (o) => {
     const listeHtml = (reponses, dernier) => sectionsHtml.replace("forum950 categorie_forum", "forum950 ligne_paire") + `<form id="form_cat"><table>
         <tr><td rowspan=2></td><td><a class="topic_forum" href="#" onclick="xajax_callGetTopic(500); return false;">Chaîne : livraisons directes du 18/12/2026</a></td><td rowspan=2><div align="right"><a href="Membre.php?Pseudo=x">x</a> <br>${dernier}</div></td></tr>
         <tr><td><div>par <a href="Membre.php?Pseudo=Fourmilion">Fourmilion</a> | <strong>${reponses}</strong> réponses</div></td></tr>
-        <tr><td rowspan=2></td><td><a class="topic_forum" href="#" onclick="xajax_callGetTopic(501); return false;">Entrepôt de brindille : libre 8M sur 20M (18/12 10h00)</a></td><td rowspan=2><div align="right">18 déc.</div></td></tr>
+        <tr><td rowspan=2></td><td><a class="topic_forum" href="#" onclick="xajax_callGetTopic(501); return false;">Vieux sujet</a></td><td rowspan=2><div align="right">18 déc.</div></td></tr>
         <tr><td><div>par <a href="Membre.php?Pseudo=brindille">brindille</a> | <strong>3</strong> réponses</div></td></tr>
         <tr><td rowspan=2></td><td><a class="topic_forum" href="#" onclick="xajax_callGetTopic(502); return false;">Question sur les convois</a></td><td rowspan=2><div align="right">18 déc.</div></td></tr>
         <tr><td><div>par <a href="Membre.php?Pseudo=pucerone">pucerone</a> | <strong>1</strong> réponse</div></td></tr></table></form>`;
@@ -174,7 +174,7 @@ const decoder = (o) => {
     const fc = new F(faux);
     let lusC = await fc.convois("2026-12-12", "", maintenant);
     verifier("section trouvée dans la page du forum puis retenue", w.localStorage.getItem(F.CLE_SECTION) === "950" && appels[0] === "GET", appels.join());
-    verifier("seul le journal est lu : ni la fiche (tout est dans son titre), ni un sujet ordinaire", appels.filter((a) => a[0] === "T").join() === "T500" && lusC.length === 1 && lusC[0].destinataire === "Fourmilion" && lusC[0].donneur === "brindille" && fc.fiches.get("brindille").libre === 8e6, appels.join());
+    verifier("seul le journal est lu, pas un sujet ordinaire", appels.filter((a) => a[0] === "T").join() === "T500" && lusC.length === 1 && lusC[0].destinataire === "Fourmilion" && lusC[0].donneur === "brindille", appels.join());
     appels = [];
     lusC = await fc.convois("2026-12-12", "", maintenant);
     verifier("deuxième lecture : sujet inchangé non relu, section retenue", appels.join() === "S950" && lusC.length === 1, appels.join());
@@ -238,13 +238,15 @@ const decoder = (o) => {
     await noter("Yoyo", moiF, "y1", 1000, T - H);
     await noter("Walk", "Élo Die", "w1", 2000, T + 2 * H, 70);
     await noter("Yoyo", moiF, "y2", 500, T + 16 * H);
-    verifier("journal : un sujet par jour d'arrivée", forum.sujets.map((x) => x.titre + "=" + x.messages.length).join() === "Chaîne : livraisons directes du 18/12/2026=2,Chaîne : livraisons directes du 19/12/2026=1", forum.sujets.map((x) => x.titre).join());
+    verifier("journal : un sujet par semaine d'arrivée", forum.sujets.map((x) => x.titre + "=" + x.messages.length).join() === "Livraisons du 14/12/2026 au 20/12/2026=3", forum.sujets.map((x) => x.titre).join());
     let lc = await nouveau().convois("2026-12-12", "", T);
     verifier("convois relus au jour de leur arrivée, le plus récent d'abord", decrire(lc) === "19:Yoyo>Fourmilion:500,18:Walk>Élo Die:2000,18:Yoyo>Fourmilion:1000" && lc[1].nourriture === 70 && lc[0].arrivee === T + 16 * H, decrire(lc));
     forum.lus.length = 0;
     await nouveau().convois("2026-12-12", "", T + 24 * H);
     verifier("journal inchangé, même le lendemain : pas relu", !forum.lus.length, forum.lus.join());
     verifier("sans requête, depuis le navigateur : les mêmes", decrire(F.convoisEnCache("2026-12-12", T)) === decrire(lc));
+    const sem = (j, h = 12) => Object.values(F.semaine(C.instantParis(j, h, 0))).join("/");
+    verifier("semaine : du lundi au dimanche, heure de Paris, changement d'année", sem("2026-12-28", 0) === "2026-12-28/2027-01-03" && sem("2027-01-03", 23) === "2026-12-28/2027-01-03" && sem("2026-12-27", 23) === "2026-12-21/2026-12-27");
     // même convoi noté par le destinataire
     await comme(moiF, () => nouveau().noter(T - H, D.messageReleve({id : "r1", donneur : "yoyo", destinataire : moiF, bois : 1000, arrivee : T - H + 60000, recu : true})));
     lc = await nouveau().convois("2026-12-12", "", T);
@@ -285,26 +287,53 @@ const decoder = (o) => {
     verifier("sujet illisible : lecture signalée incomplète", f3.incomplet === true);
     forum.panneSujet = null;
 
-    // ---- fiche d'entrepôt ----
-    verifier("titre de la fiche écrit et relu", F.titreFiche("Zorg", 7964123, 20e6, T) === "Entrepôt de Zorg : libre 7,96M sur 20M (18/12 12h00)" && JSON.stringify(F.lireFiche("Entrepôt de Zorg : libre 7,96M sur 20M (18/12 12h00)", T + H)) === JSON.stringify({pseudo : "Zorg", libre : 7960000, capacite : 20e6, date : T}), F.titreFiche("Zorg", 7964123, 20e6, T));
-    verifier("fiche de fin décembre lue en janvier : année précédente", F.lireFiche("Entrepôt de Z : libre 0 sur 5k (31/12 23h50)", C.instantParis("2027-01-01", 0, 10)).date === C.instantParis("2026-12-31", 23, 50));
-    verifier("titre arrondi vers le bas : jamais plus de place que la réalité", F.nombreCourt(F.court(999999)) <= 999999 && F.nombreCourt(F.court(1999999)) <= 1999999 && F.nombreCourt(F.court(0)) === 0, F.court(999999) + " " + F.court(1999999));
+    // ---- stockage ----
+    const st = D.messageStockage({libre : 7964123.7, capacite : 20e6}, {libre : 5, capacite : 1000}, T);
+    verifier("message du stockage écrit et relu", st.startsWith(` { wood}: 20 000 000 [7 964 123 libre]\n { food} : 1 000 [5 libre]\n${"_".repeat(76)}\nMis à jour le 18/12 à 12h00\nALZ1;s;`) && JSON.stringify(D.lireStockage(st)) === JSON.stringify({libre : 7964123, capacite : 20e6, nourriture : {libre : 5, capacite : 1000}, date : T}), st);
+    verifier("pommes inconnues ; ligne incomplète ou d'un autre type refusée", D.lireStockage(D.messageStockage({libre : 0, capacite : 9}, null, T)).nourriture === null && !D.lireStockage("ALZ1;s;m=5") && !D.lireStockage(D.messageCloture()) && !D.lireStockage("bonjour"));
+    const publier = (libre, t, capacite = 20e6, pommes = {libre : 100, capacite : 1000}) => nouveau().publierFiche({libre, capacite}, pommes, t), fichesDe = async (t) => { const f = nouveau(); await f.convois("2026-12-18", "", t); return f.fiches; };
     forum.sujets.length = 0; forum.ecritures.length = 0; w.localStorage.removeItem(F.CLE_FICHE);
-    const publier = (libre, t, capacite = 20e6) => nouveau().publierFiche(libre, capacite, t);
     await publier(8e6, T);
-    verifier("première fiche : sujet du joueur créé", forum.sujets.length === 1 && forum.sujets[0].titre === "Entrepôt de Fourmilion : libre 8M sur 20M (18/12 12h00)");
+    const sto = forum.sujets[0];
+    verifier("premier stockage : sujet créé, important, premier message modifiable par son auteur seul", forum.sujets.length === 1 && sto.titre === "*** STOCKAGE ***" && sto.important === true && sto.modifiable === false, JSON.stringify(sto));
     await publier(2e6, T + 60000);
-    verifier("moins de 10 minutes après : pas réécrite", forum.ecritures.length === 1);
+    verifier("moins de 10 minutes après : pas réécrit", forum.ecritures.length === 1);
     await publier(7.9e6, T + H);
-    verifier("place presque inchangée : pas réécrite", forum.ecritures.length === 1);
+    verifier("place presque inchangée : pas réécrit", forum.ecritures.length === 1);
     await publier(5e6, T + H);
-    verifier("place changée : titre du même sujet mis à jour, aucun message ajouté", forum.sujets.length === 1 && forum.sujets[0].messages.length === 1 && /libre 5M sur 20M \(18\/12 13h00\)$/.test(forum.sujets[0].titre), forum.sujets[0].titre);
-    await publier(5e6, T + 8 * H);
-    verifier("inchangée depuis 6 heures : date rafraîchie", /18\/12 20h00/.test(forum.sujets[0].titre));
-    verifier("place ou capacité inconnue : rien", !(await publier(NaN, T + 20 * H)) && !(await publier(5, T + 20 * H, null)));
-    forum.poser("Entrepôt de Fourmilion : libre 1 sur 2 (18/12 21h00)", [{auteur : "Bob", texte : "faux"}]);
-    const fiches = F.lireFiches(F.lireListe(FA.contenuReponse(await forum.client.consulterSection())), T + 9 * H);
-    verifier("fiche écrite par un autre joueur : ignorée", fiches.size === 1 && fiches.get("fourmilion").libre === 5e6);
+    verifier("place changée : même message, le sujet reste important", forum.sujets.length === 1 && sto.messages.length === 1 && D.lireStockage(sto.messages[0].texte).libre === 5e6 && sto.important === true && sto.modifiable === false);
+    await publier(5e6, T + 2 * H, 20e6, {libre : 500, capacite : 1000});
+    verifier("pommes changées : réécrit", D.lireStockage(sto.messages[0].texte).nourriture.libre === 500);
+    await publier(5e6, T + 9 * H, 20e6, {libre : 500, capacite : 1000});
+    verifier("inchangé depuis 6 heures : date rafraîchie", D.lireStockage(sto.messages[0].texte).date === T + 9 * H);
+    verifier("bois inconnu : rien", !(await publier(NaN, T + 20 * H)) && !(await nouveau().publierFiche(null, null, T + 20 * H)));
+    // autres joueurs : un message chacun, modifié ensuite
+    const deBob = (libre, t) => { w.localStorage.removeItem(F.CLE_FICHE); return comme("Bob", () => publier(libre, t)); };
+    await deBob(1e6, T + 9 * H); await deBob(3e6, T + 10 * H);
+    verifier("autre joueur : son message ajouté, puis modifié", sto.messages.length === 2 && sto.messages[1].auteur === "Bob" && D.lireStockage(sto.messages[1].texte).libre === 3e6 && forum.ecritures.at(-1) === "modif" + sto.messages[1].id, forum.ecritures.join().slice(-200));
+    let fiches = await fichesDe(T + 10 * H);
+    verifier("stockage de chacun relu", fiches.size === 2 && fiches.get("fourmilion").libre === 5e6 && fiches.get("bob").libre === 3e6);
+    sto.messages[1].texte = D.messageStockage({libre : 4e6, capacite : 20e6}, null, T + 10 * H + 1);
+    forum.lus.length = 0;
+    verifier("message modifié : copie gardée 5 minutes, puis relue", (await fichesDe(T + 10 * H + 60000)).get("bob").libre === 3e6 && !forum.lus.length && (await fichesDe(T + 10 * H + 6 * 60000)).get("bob").libre === 4e6);
+    sto.messages[1].texte = D.messageStockage({libre : 6e6, capacite : 20e6}, null, T + 10 * H + 2);
+    const force = nouveau(); force.oublierListe(); await force.convois("2026-12-18", "", T + 10 * H + 7 * 60000);
+    verifier("« Actualiser » ou « Livrer » : relu tout de suite", force.fiches.get("bob").libre === 6e6);
+    forum.panneSujet = sto.id;
+    const fIll = nouveau(); fIll.oublierListe(); await fIll.convois("2026-12-18", "", T + 11 * H);
+    verifier("stockage illisible : lecture signalée incomplète", fIll.incomplet === true);
+    forum.panneSujet = null;
+    // ancien sujet du joueur réécrit
+    forum.sujets.length = 0; forum.ecritures.length = 0; w.localStorage.removeItem(F.CLE_FICHE); w.localStorage.removeItem(F.CLE_STOCKAGE);
+    forum.poser("Entrepôt de Bob : libre 1M sur 2M (18/12 21h00)", [{auteur : "Bob", texte : "x"}]);
+    const mien = forum.poser("Entrepôt de Fourmilion : libre 1M sur 2M (18/12 21h00)", [{auteur : moiF, texte : "x"}]);
+    await publier(5e6, T);
+    const refait = forum.sujets.find((x) => x.id === mien);
+    verifier("ancien sujet « Entrepôt de » du joueur : réécrit en stockage et épinglé, celui d'un autre laissé", forum.sujets.length === 2 && refait.titre === "*** STOCKAGE ***" && refait.important && (await fichesDe(T)).get("fourmilion").libre === 5e6 && /^Entrepôt de Bob/.test(forum.sujets[0].titre));
+    await deBob(1e6, T);
+    await comme("Bob", () => nouveau().noter(T, D.messageLivraison({id : "bb", materiaux : 1, arrivee : T}, "Alice")));
+    verifier("stockage déjà là : message ajouté, l'ancien sujet devient un journal", refait.messages.length === 2 && forum.sujets.length === 2 && forum.sujets[0].titre === "Livraisons du 14/12/2026 au 20/12/2026", forum.sujets.map((x) => x.titre).join());
+    w.localStorage.removeItem(F.CLE_STOCKAGE); w.localStorage.removeItem(F.CLE_FICHE);
 
     // ---- historique d'un joueur ----
     forum.sujets.length = 0; w.localStorage.removeItem(F.CLE_CACHE); w.localStorage.removeItem(F.CLE_MOIS);
@@ -355,6 +384,27 @@ const decoder = (o) => {
     let vide = "erreur";
     try{ vide = await illisible.convois("2026-12-12", "", maintenant); }catch(e){}
     verifier("liste des sujets illisible : erreur, pas une liste vide", vide === "erreur", JSON.stringify(vide));
+
+    // ---- anciens sujets réutilisés ----
+    w.localStorage.clear(); w.sessionStorage.clear(); forum.ouvrir(); forum.sujets.length = 0; forum.ecritures.length = 0; forum.date = "28 déc. à 20h00";
+    const Z = C.instantParis("2026-12-28", 20, 0), liv = (id, m, quand) => D.messageLivraison({id, materiaux : m, arrivee : quand}, "Bob"), demandeClose = [{auteur : moiF, texte : mDemande({materiaux : 5000})}, {auteur : "Walk", texte : mConvoi({id : "v1", materiaux : 3000, arrivee : Z - 48 * H})}, {auteur : moiF, texte : D.messageCloture()}];
+    const ids = [forum.poser("[Close] Fourmilion : 5k bois", demandeClose), forum.poser("[Ouverte] Fourmilion : 9k bois", [{auteur : moiF, texte : mDemande({materiaux : 9000})}]), forum.poser("[Close] Alice : 5k bois", [{auteur : "Alice", texte : mDemande({materiaux : 5000})}]),
+        forum.poser("Convois de Fourmilion (12/2026) : close, en route 4", [{auteur : moiF, texte : "Suivi"}, {auteur : moiF, texte : mDemande({materiaux : 7})}, {auteur : "Walk", texte : mConvoi({id : "v2", materiaux : 4, arrivee : Z - 24 * H})}, {auteur : moiF, texte : D.messageCloture()}]),
+        forum.poser("Chaîne : livraisons directes du 28/12/2026", [{auteur : moiF, texte : liv("q1", 11, Z - H)}])];
+    const avantR = decrire(await nouveau().convois("2026-12-20", "", Z)), nbSujets = forum.sujets.length, titreDe = (id) => forum.sujets.find((x) => x.id === id).titre;
+    await noter(moiF, "Bob", "q2", 22, Z + H);
+    verifier("journal d'un jour de la même semaine : renommé, le convoi y est ajouté", titreDe(ids[4]) === "Livraisons du 28/12/2026 au 03/01/2027" && forum.sujets.length === nbSujets && forum.sujets.find((x) => x.id === ids[4]).messages.length === 2, forum.sujets.map((x) => x.titre).join());
+    await noter(moiF, "Bob", "q3", 33, Z + 8 * 24 * H);
+    await noter(moiF, "Bob", "q4", 44, Z + 15 * 24 * H);
+    verifier("semaines suivantes : anciennes demandes closes renommées, du plus ancien convoi au dimanche", titreDe(ids[0]) === "Livraisons du 26/12/2026 au 10/01/2027" && titreDe(ids[3]) === "Livraisons du 27/12/2026 au 17/01/2027" && forum.sujets.length === nbSujets, forum.sujets.map((x) => x.titre).join());
+    verifier("ni la demande ouverte, ni le sujet d'un autre joueur", /^\[Ouverte\]/.test(titreDe(ids[1])) && /^\[Close\] Alice/.test(titreDe(ids[2])));
+    await noter(moiF, "Bob", "q5", 55, Z + 22 * 24 * H);
+    verifier("plus rien à réutiliser : journal créé", forum.sujets.length === nbSujets + 1 && forum.sujets.at(-1).titre === "Livraisons du 18/01/2027 au 24/01/2027", forum.sujets.at(-1).titre);
+    w.localStorage.removeItem(F.CLE_CACHE);
+    const apresR = await nouveau().convois("2026-12-20", "", Z);
+    verifier("convois des sujets renommés : tous gardés, une seule fois", decrire(apresR.filter((c) => c.arrivee <= Z)) === avantR && apresR.length === 7, avantR + " / " + decrire(apresR));
+    const passe = await nouveau().convois("2026-12-01", "2026-12-31", Z);
+    verifier("mois passé : les sujets renommés sont relus", passe.filter((c) => c.arrivee <= Z).length === 3, decrire(passe));
 
     console.log(`${ok} OK, ${ko} KO`);
 })().catch((e) => { console.log("ERREUR", e); console.log(`${ok} OK, ${ko + 1} KO`); });

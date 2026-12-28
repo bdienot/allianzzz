@@ -53,7 +53,7 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
 
 (async () => {
     // ---- 2. Forum simulé ----
-    const forum = require("./outils/faux_forum")(w), ids = () => JSON.parse(w.localStorage.getItem(CC.CLE_ENVOYES) || "[]"), postes = () => forum.ecritures.filter((x) => !x.startsWith("titre:") && !/Entrepôt/.test(x));
+    const forum = require("./outils/faux_forum")(w), ids = () => JSON.parse(w.localStorage.getItem(CC.CLE_ENVOYES) || "[]"), postes = () => forum.ecritures.filter((x) => !/ALZ1;s;/.test(x) && !x.startsWith("titre:") && !/Entrepôt/.test(x));
     let messages = [];
     w.TextEncoder = TextEncoder; w.TextDecoder = TextDecoder;
     CR.lire = async () => ({recus : messages, incomplet : false});
@@ -79,7 +79,7 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     // ---- 3. Affichage et fiche ----
     let vue = await page("Fourmilion", []);
     verifier("page Commerce : tableau et historique, sans « Demander ma part » ni « Clore »", w.$("#o_convois .o_chaineAlliance tbody tr").length === 4 && w.$("#o_convoisHistorique").length === 1 && !/Demander ma part|Clore/.test(w.$("#o_convois").text()));
-    verifier("fiche de mon entrepôt publiée d'elle-même", forum.sujets.length === 1 && /^Entrepôt de Fourmilion : libre /.test(forum.sujets[0].titre), forum.sujets.map((x) => x.titre).join());
+    verifier("mon stockage publié de lui-même", forum.sujets.length === 1 && forum.sujets[0].titre === "*** STOCKAGE ***" && /^ \{ wood\}: [\d ]+ \[[\d ]+ libre\]/.test(forum.sujets[0].messages[0].texte), forum.sujets.map((x) => x.titre).join());
     vue = await page("Bob", []);
     verifier("vue par un autre membre : ma place libre est connue", etat(vue, "Fourmilion").libre > 0 && etat(vue, "Alice").libre === null);
     w.$("#o_convoisListes").remove();
@@ -119,8 +119,8 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     forum.ecritures.length = 0;
     const vers = c("Alice", 200, 3000, 2 * 3600), horsAlliance = c("Inconnu", 0, 5, 2 * 3600);
     vue = await page("Gros", [...convois, vers, horsAlliance]);
-    verifier("convoi envoyé : noté dans le journal du jour d'arrivée, pas celui vers un joueur hors de l'alliance", postes().length === 1 && /Convoi pour Alice/.test(forum.sujets.flatMap((x) => x.messages).at(-1).texte + postes()[0]) && ids().length === 1 && ids()[0].sujet, forum.ecritures.join(" | "));
-    const ligneA = D.lireLigne(forum.sujets.flatMap((x) => x.messages).find((m) => /pour Alice/.test(m.texte)).texte).champs;
+    verifier("convoi envoyé : noté dans le journal de la semaine d'arrivée, pas celui vers un joueur hors de l'alliance", postes().length === 1 && /Gros > Alice/.test(forum.sujets.flatMap((x) => x.messages).at(-1).texte + postes()[0]) && ids().length === 1 && ids()[0].sujet, forum.ecritures.join(" | "));
+    const ligneA = D.lireLigne(forum.sujets.flatMap((x) => x.messages).find((m) => /> Alice/.test(m.texte)).texte).champs;
     verifier("arrivée notée à mi-chemin du retour, bois et pommes", Math.abs(Number(ligneA.a) - Date.now() - H) < 60e3 && ligneA.m === "3000" && ligneA.n === "200", JSON.stringify(ligneA));
     verifier("affiché en route", etat(vue, "Alice").route === 3000);
     forum.ecritures.length = 0;
@@ -156,7 +156,7 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     messages = [{id : "m2", date : arriveeGros, de : "gros", nourriture : 0, materiaux : 5000}, {id : "m3", date : Date.now() - 1000, de : "Bob", nourriture : 0, materiaux : 40}, {id : "m4", date : Date.now() - 1000, de : "Pirate", nourriture : 0, materiaux : 41}];
     forum.ecritures.length = 0;
     vue = await page("Fourmilion", []);
-    verifier("messages du jeu : convoi jamais vu noté comme reçu, celui déjà noté non", postes().length === 1 && /reçu de Bob/.test(postes()[0]) && vue.convois().filter((x) => x.destinataire === "Fourmilion").length === 2, postes().join(" | "));
+    verifier("messages du jeu : convoi jamais vu noté comme reçu, celui déjà noté non", postes().length === 1 && /Bob > Fourmilion.*arrivé le/.test(postes()[0]) && vue.convois().filter((x) => x.destinataire === "Fourmilion").length === 2, postes().join(" | "));
     // quantité reçue différente de celle notée par l'expéditeur
     const quand = Date.now() - 5000;
     w.monProfil.pseudo = "Alice";
@@ -186,8 +186,8 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     verifier("écriture refusée : convoi affiché quand même, prévenu", etat(vue, "Fourmilion").recu >= 123 && /Nouvel essai/.test(w.toasts.at(-1)), w.toasts.at(-1));
     forum.panneEcriture = false;
     await page("Fourmilion", []);
-    verifier("chargement suivant : noté", postes().length === 1 && /123 bois/.test(postes()[0]), postes().join(" | "));
-    w.localStorage.removeItem(F.CLE_CACHE); forum.panneSujet = forum.sujets.find((x) => /livraisons/.test(x.titre)).id;
+    verifier("chargement suivant : noté", postes().length === 1 && /123\[/.test(postes()[0]), postes().join(" | "));
+    w.localStorage.removeItem(F.CLE_CACHE); forum.panneSujet = forum.sujets.find((x) => /^Livraisons/.test(x.titre)).id;
     messages = [...messages, {id : "m8", date : Date.now(), de : "Bob", nourriture : 0, materiaux : 321}];
     forum.ecritures.length = 0;
     vue = await page("Fourmilion", []);

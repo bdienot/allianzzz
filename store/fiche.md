@@ -28,7 +28,7 @@ Allianzzz ajoute au jeu Fourmizzz des outils pour jouer en alliance.
   en cours.
 • Convois de l'alliance : la part de bois de chaque membre, la place libre de son entrepôt, les livraisons en route et
   l'historique jour par jour. Le suivi est partagé sur le forum de votre alliance : l'extension y écrit d'elle-même la
-  place libre et la capacité de votre entrepôt de bois, et les convois que vous échangez avec les membres.
+  place libre et la capacité de vos entrepôts, et les convois que vous échangez avec les membres.
 • Armée : sur la page Armée, les troupes en chasse, en attaque et en colonie, le total par unité et les sorties en
   cours avec leur composition, leur cible et leur lieu.
 • Historique du terrain de chasse : vos gains et pertes de terrain relevés dans vos rapports, en tableau et en
@@ -67,7 +67,7 @@ Code source (licence GPL v3) : https://github.com/bdienot/allianzzz
 | `storage` | Conserver dans le stockage de l'extension l'historique du terrain de chasse, l'historique de l'armée et les envois de la dernière heure (les troupes en sortie et les préférences sont rangées dans le stockage du site du jeu). |
 | `unlimitedStorage` | L'historique du terrain de chasse et celui de l'armée grandissent avec le temps (plusieurs serveurs, plusieurs mois) et dépassent la limite de 10 Mo du stockage de l'extension. |
 | `webRequest` | Observer, sans les bloquer ni les modifier, les envois de chasses et d'attaques vers AcquerirTerrain.php et ennemie.php sur *.fourmizzz.fr, pour retenir la composition des troupes envoyées : le jeu ne l'affiche jamais pour les chasses. |
-| Accès à `https://*.fourmizzz.fr/*` | L'extension ajoute ses outils aux pages du jeu. Elle lit les pages du jeu (armée, colonies, ressources, commerce, membres, messagerie dont les messages « Convoi reçu », forum de l'alliance) et l'API publique du jeu. Elle écrit sur le forum de l'alliance du joueur : automatiquement, la place libre et la capacité de son entrepôt de bois, et les convois envoyés, en route ou reçus entre lui et les membres de son alliance. Elle n'agit sur aucun autre site. |
+| Accès à `https://*.fourmizzz.fr/*` | L'extension ajoute ses outils aux pages du jeu. Elle lit les pages du jeu (armée, colonies, ressources, commerce, membres, messagerie dont les messages « Convoi reçu », forum de l'alliance) et l'API publique du jeu. Elle écrit sur le forum de l'alliance du joueur : automatiquement, la place libre et la capacité de ses entrepôts de bois et de pommes, et les convois envoyés, en route ou reçus entre lui et les membres de son alliance. Elle n'agit sur aucun autre site. |
 
 **Code distant** : Non, je n'utilise pas de code distant. Toutes les bibliothèques (jQuery, Chart.js, moment,
 numeral) sont incluses dans le paquet.
@@ -102,7 +102,8 @@ forum de l'alliance du joueur, dans le jeu. Rien n'est envoyé à l'auteur ni à
 >   ce qu'il est utile de livrer à chacun. Toute l'alliance doit passer à la version 1.0.2.
 > - Tous les convois entre membres repérés par l'extension sont comptés, au jour de leur arrivée.
 > - Historique : un tableau par jour, avec les totaux par destinataire et par expéditeur.
-> - L'extension écrit sur le forum de votre alliance la place libre et la capacité de votre entrepôt de bois.
+> - Forum : un sujet épinglé « STOCKAGE » où chaque joueur équipé a son message (capacité et place libre de ses entrepôts de
+>   bois et de pommes), et un seul sujet de livraisons par semaine.
 
 **Notes de la version 1.0.1** :
 

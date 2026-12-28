@@ -8,8 +8,8 @@ et ce qu'elle en fait.
 ## En bref
 
 - Allianzzz ne collecte aucune donnée pour son auteur ni pour un tiers.
-- Ce qu'elle retient reste dans votre navigateur, sauf le suivi des convois de l'alliance et la place libre de votre
-  entrepôt de bois, écrits sur le forum de votre alliance, dans le jeu.
+- Ce qu'elle retient reste dans votre navigateur, sauf le suivi des convois de l'alliance et la place libre de vos
+  entrepôts, écrits sur le forum de votre alliance, dans le jeu.
 - Elle ne communique qu'avec les serveurs du jeu (`*.fourmizzz.fr`).
 - Elle ne contient ni publicité, ni outil de mesure d'audience, ni traceur.
 
@@ -61,11 +61,12 @@ Pour les effacer entièrement :
 L'extension n'envoie des données qu'aux serveurs du jeu :
 
 - automatiquement, quand vous ouvrez la page Commerce ou la fenêtre Convois, elle écrit sur le forum de votre alliance :
-  - **la place libre et la capacité de votre entrepôt de bois**, avec l'heure, dans le titre d'un sujet à votre nom,
-    « Entrepôt de … », mis à jour quand elles changent ;
+  - **la place libre et la capacité de vos entrepôts de bois et de pommes**, avec l'heure, dans votre message du sujet
+    « *** STOCKAGE *** », modifié quand elles changent ;
   - **les convois entre vous et les membres de votre alliance** : ceux que vous avez envoyés, et ceux qui sont en route vers
     vous ou reçus et que leur expéditeur n'a pas notés. L'expéditeur, le destinataire, les quantités et l'heure d'arrivée
-    sont écrits dans le journal du jour. Un convoi annulé, ou reçu avec une autre quantité, est retiré par un message ;
+    sont écrits dans le journal de la semaine, qui peut être un de vos anciens sujets de cette section, renommé. Un convoi
+    annulé, ou reçu avec une autre quantité, est retiré par un message ;
   - la clôture des demandes de convoi que vous aviez ouvertes avec une version précédente ;
 - une seule fois, automatiquement : si vous êtes administrateur du forum de votre alliance et qu'il n'a pas encore de
   section « Convois Allianzzz », l'extension la crée quand vous ouvrez le forum.

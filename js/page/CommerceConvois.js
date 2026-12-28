@@ -451,7 +451,7 @@ class CommerceConvois
     /* ---- Écriture sur le forum --------------------------------------- */
     /* ------------------------------------------------------------------ */
     /**
-    * Après l'affichage : note les convois relevés, retire ceux qui sont annulés, met à jour la fiche de l'entrepôt. Rien n'est
+    * Après l'affichage : note les convois relevés, retire ceux qui sont annulés, met à jour le stockage du joueur. Rien n'est
     * écrit si le forum n'a été lu qu'en partie. Une erreur est retentée au prochain affichage.
     */
     async _enregistrer()
@@ -460,8 +460,7 @@ class CommerceConvois
         try{
             const poste = await Donnees.avecVerrou([CommerceConvois.CLE_ANNONCES], async () => [
                 !this._horsCommerce && await this.annulations(), !this._horsCommerce && await this.retirerAnnules(), await this.noterReleves(), await this._forum.cloreAnciennes()].some(Boolean));
-            const capacite = Chaine.capacite(), libre = Chaine.placeLibre();
-            if(capacite !== null && libre !== null) await this._forum.publierFiche(libre, capacite);
+            await this._forum.publierFiche(Chaine.entrepot(CONSTR.ENTREPOT_MATERIAUX), Chaine.entrepot(CONSTR.ENTREPOT_NOURRITURE));
             if(poste && await this._lire()) this.afficher();
         }catch(erreur){
             console.warn("Allianzzz : suivi des convois non mis à jour sur le forum", erreur);

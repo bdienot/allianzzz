@@ -96,20 +96,28 @@ class Chaine
         });
     }
     /**
-    * Capacité de l'entrepôt de matériaux du joueur, null si son niveau est inconnu.
+    * Capacité d'un entrepôt du joueur (matériaux par défaut), null si son niveau est inconnu.
     */
-    static capacite()
+    static capacite(entrepot = CONSTR.ENTREPOT_MATERIAUX)
     {
-        const niveau = parseInt(typeof monProfil !== "undefined" && monProfil && monProfil.niveauConstruction ? monProfil.niveauConstruction[CONSTR.ENTREPOT_MATERIAUX] : NaN);
+        const niveau = parseInt(typeof monProfil !== "undefined" && monProfil && monProfil.niveauConstruction ? monProfil.niveauConstruction[entrepot] : NaN);
         return Number.isInteger(niveau) && niveau >= 0 ? Couts.capaciteEntrepot(niveau) : null;
     }
     /**
-    * Place libre de l'entrepôt de matériaux (niveau connu et stock lisible), sinon null.
+    * Place libre d'un entrepôt (niveau connu et stock lisible), sinon null.
     */
-    static placeLibre()
+    static placeLibre(entrepot = CONSTR.ENTREPOT_MATERIAUX)
     {
-        const capacite = Chaine.capacite(), stock = typeof Jeu !== "undefined" ? Jeu.materiaux : NaN;
+        const capacite = Chaine.capacite(entrepot), stock = typeof Jeu === "undefined" ? NaN : entrepot === CONSTR.ENTREPOT_NOURRITURE ? Jeu.nourriture : Jeu.materiaux;
         return capacite === null || !Number.isFinite(stock) ? null : Math.max(0, capacite - stock);
+    }
+    /**
+    * Un entrepôt du joueur : {libre, capacite}, null si l'un des deux est inconnu.
+    */
+    static entrepot(entrepot)
+    {
+        const capacite = Chaine.capacite(entrepot), libre = Chaine.placeLibre(entrepot);
+        return capacite === null || libre === null ? null : {libre, capacite};
     }
     /**
     * Jour (YYYY-MM-DD) d'un instant à Paris (heure du jeu).

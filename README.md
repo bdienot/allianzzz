@@ -6,7 +6,7 @@ Elle ajoute au jeu des outils pour jouer en alliance : membres de l'alliance sou
 
 Elle ajoute également des fonctionnalités pratiques pour le joueur : suivi de l'armée en chasse et en attaque, historique du terrain de chasse (TDC), synthèse de la fourmilière. 
 
-Version actuelle : **1.0.1**.
+Version actuelle : **1.0.2**.
 
 Site officiel : <https://allianzzz.fr>
 
@@ -71,10 +71,11 @@ part du jour à recevoir ou à envoyer. Il n'y a pas de demande : seules les liv
 - **Limites** : seul le bois est partagé, et la part de la colonie d'un membre colonisé n'est pas reportée.
 
 Tout est rangé sur le forum de l'alliance, dans la section visible « Convois Allianzzz » :
-- **Un sujet permanent par joueur**, « Entrepôt de Pseudo : libre 7,96M sur 20M (28/12 19h33) ». Son extension en tient le titre
-  à jour quand il ouvre la page Commerce ou la boîte Convois ; la production et les convois arrivés depuis sont déduits
-  par les autres, et la place n'est plus utilisée après 24 heures.
-- **Un journal par jour d'arrivée**, « Chaîne : livraisons directes du 28/12/2026 » : un message par convoi, jamais modifié.
+- **Un sujet épinglé, « \*\*\* STOCKAGE \*\*\* »** : un message par joueur, avec la place libre et la capacité de ses entrepôts de
+  bois et de pommes. Son extension modifie ce message quand il ouvre la page Commerce ou la boîte Convois ; la production et
+  les convois arrivés depuis sont déduits par les autres, et la place n'est plus utilisée après 24 heures.
+- **Un journal par semaine**, « Livraisons du 28/12/2026 au 03/01/2027 » : un message par convoi, jamais modifié. Avant d'en
+  créer un, l'extension renomme un de vos anciens sujets clos ; son contenu est gardé et le titre commence à son plus ancien convoi.
   Ne supprimez pas ces sujets : ils sont l'historique.
 - **Versions précédentes** : les convois de leurs demandes sont encore lus. Une demande restée ouverte est close par
   l'extension de son auteur.
@@ -109,7 +110,7 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
   Une armée stationnée dans une de vos colonies compte aussi : colonne « En colonie », lue sur la page Colonies.
 
 ### Vos données et le jeu ###
-- **Rien ne quitte votre navigateur**, sauf les convois de l'alliance et la place libre de votre entrepôt de bois, écrits sur le forum de votre alliance.
+- **Rien ne quitte votre navigateur**, sauf les convois de l'alliance et la place libre de vos entrepôts, écrits sur le forum de votre alliance.
 - **Section des convois créée automatiquement** : si vous êtes administrateur du forum de l'alliance et qu'il n'a
   pas encore de section « Convois Allianzzz », elle est créée (une seule fois) quand vous ouvrez le forum.
 - **Effacer vos données** : désinstaller l'extension efface son propre stockage ; le reste (membres, sorties,

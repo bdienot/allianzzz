@@ -208,12 +208,13 @@ class ForumAlliance
      * @param {String} nomSujet - Nom du sujet
      * @param {String} contenu - Contenu du sujet
      * @param {String} id - ID de la section
-     * @param {String} type - Type de sujet (défaut: "normal")
+     * @param {String} type - Type de sujet : « normal », ou « important » (étoile, reste en haut de la liste)
+     * @param {Boolean} modifiable - Premier message modifiable par tous
      * @return {Promise} Requête AJAX
      */
-    creerSujet(nomSujet, contenu, id, type = "normal")
+    creerSujet(nomSujet, contenu, id, type = "normal", modifiable = true)
     {
-        return this._ecrire("envoiNouveauSujet", `<xjxquery><q>cat=${id}&sujet=${encodeURIComponent(nomSujet)}&message=${encodeURIComponent(contenu)}&type=${type}&modifiable=envoyer&send=Envoyer&question=&reponse[]=&reponse[]=&reponse[]=</q></xjxquery>`);
+        return this._ecrire("envoiNouveauSujet", `<xjxquery><q>cat=${id}&sujet=${encodeURIComponent(nomSujet)}&message=${encodeURIComponent(contenu)}&type=${type}${modifiable ? "&modifiable=envoyer" : ""}&send=Envoyer&question=&reponse[]=&reponse[]=&reponse[]=</q></xjxquery>`);
     }
 
     /**
@@ -223,11 +224,25 @@ class ForumAlliance
      * @param {String} nomSujet - Nouveau nom du sujet
      * @param {String} contenu - Nouveau contenu
      * @param {String} id - ID du sujet à modifier
+     * @param {Object} [options] - important (étoile, reste en haut de la liste), modifiable (premier message modifiable par tous)
      * @return {Promise} Requête AJAX
      */
-    modifierSujet(nomSujet, contenu, id)
+    modifierSujet(nomSujet, contenu, id, {important = false, modifiable = true} = {})
     {
-        return this._ecrire("envoiEditTopic", `<xjxquery><q>IDTopic=${id}&sujet=${encodeURIComponent(nomSujet)}&message=${encodeURIComponent(contenu)}&modifiable=envoyer&send=Envoyer</q></xjxquery>`);
+        return this._ecrire("envoiEditTopic", `<xjxquery><q>IDTopic=${id}&sujet=${encodeURIComponent(nomSujet)}&message=${encodeURIComponent(contenu)}${important ? "&important=on" : ""}${modifiable ? "&modifiable=envoyer" : ""}&send=Envoyer</q></xjxquery>`);
+    }
+
+    /**
+     * Modifie un de ses messages (pas le premier d'un sujet : modifierSujet)
+     *
+     * @method modifierMessage
+     * @param {String} id - ID du message
+     * @param {String} contenu - Nouveau contenu
+     * @return {Promise} Requête AJAX
+     */
+    modifierMessage(id, contenu)
+    {
+        return this._ecrire("envoiEditMessage", `<xjxquery><q>IDMessage=${id}&message=${encodeURIComponent(contenu)}&send=Envoyer</q></xjxquery>`);
     }
 
     /**

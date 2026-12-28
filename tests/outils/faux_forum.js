@@ -14,10 +14,13 @@ module.exports = (w) => {
             return id;
         },
         client : {
-            creerSujet(titre, texte){
+            creerSujet(titre, texte, section, type = "normal", modifiable = true){
                 if(forum.panneEcriture) return Promise.reject(new Error("réseau"));
                 forum.ecritures.push("creer:" + titre);
-                if(!forum.perdre) forum.poser(titre, [{texte}], w.monProfil.pseudo);
+                if(!forum.perdre){
+                    forum.poser(titre, [{texte}], w.monProfil.pseudo);
+                    Object.assign(forum.sujets.at(-1), {important : type === "important", modifiable});
+                }
                 return Promise.resolve();
             },
             envoyerMessage(id, texte){
@@ -26,10 +29,17 @@ module.exports = (w) => {
                 if(!forum.perdre) forum.sujets.find((x) => x.id === String(id)).messages.push(forum._message(texte));
                 return Promise.resolve();
             },
-            modifierSujet(titre, texte, id){
+            modifierMessage(id, texte){
+                forum.ecritures.push("modif" + id);
+                const m = forum.sujets.flatMap((x) => x.messages).find((y) => String(y.id) === String(id));
+                if(m.premier || m.auteur !== w.monProfil.pseudo) throw new Error("message d'un autre");
+                m.texte = texte;
+                return Promise.resolve();
+            },
+            modifierSujet(titre, texte, id, {important = false, modifiable = true} = {}){
                 forum.ecritures.push("titre:" + titre);
                 const x = forum.sujets.find((y) => y.id === String(id));
-                x.titre = titre; x.messages[0].texte = texte;
+                x.titre = titre; Object.assign(x, {important, modifiable}); x.messages[0].texte = texte;
                 return Promise.resolve();
             },
             consulterSection(){

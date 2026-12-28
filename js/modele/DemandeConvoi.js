@@ -70,16 +70,6 @@ class DemandeConvoi
     /* ---- Messages écrits sur le forum -------------------------------- */
     /* ------------------------------------------------------------------ */
     /**
-    * Quantités lisibles : « 400 000 pommes et 2 000 bois », ou une seule ressource.
-    */
-    static quantites(nourriture, materiaux)
-    {
-        const parts = [];
-        if(nourriture) parts.push(numeral(nourriture).format() + " pommes");
-        if(materiaux) parts.push(numeral(materiaux).format() + " bois");
-        return parts.join(" et ") || "rien";
-    }
-    /**
     * Bois et nombre de convois, en tout et par expéditeur (du plus gros au plus petit).
     */
     static totaux(convois)
@@ -95,14 +85,27 @@ class DemandeConvoi
         return {total : liste.reduce((t, p) => t + p.bois, 0), nb : liste.reduce((t, p) => t + p.nb, 0), par : liste};
     }
     /**
-    * Message de l'expéditeur d'un convoi, dans le journal de son jour d'arrivée. Une version précédente le lit aussi.
+    * Phrase d'un convoi, avec la mise en forme et les icônes du forum : « Bob > Alice : 2 000 (bois), arrivé le 28/12 à 19h27. »
+    * (joueurs en rouge, quantités en vert ; codes « { food} » et « { wood} » de l'éditeur du forum).
+    *
+    * @param {Boolean} recu convoi reçu (« arrivé »), sinon arrivée prévue (« arrivée »)
+    */
+    static phraseConvoi({donneur, destinataire, bois, nourriture = 0, arrivee, recu = false})
+    {
+        const quantite = (n, icone) => `[b][color=#09750c]${numeral(n).format()}[/color][/b]  { ${icone}} `, [jour, heure] = DemandeConvoi.dateHeure(arrivee).split(" à "),
+            parts = [nourriture ? quantite(nourriture, "food") : "", bois ? quantite(bois, "wood") : ""].filter(Boolean);
+        return `[b][color=#c5130f]${DemandeConvoi.nettoyer(donneur)} > ${DemandeConvoi.nettoyer(destinataire)}[/color][/b] : ${parts.join("et ")}, ${recu ? "arrivé" : "arrivée"} le [b]${jour}[/b] à [b]${heure}[/b].`;
+    }
+    /**
+    * Message de l'expéditeur d'un convoi, dans le journal de la semaine de son arrivée.
     *
     * @param {Object} convoi {id, materiaux, nourriture, arrivee (ms)}
     * @param {String} pseudo destinataire
+    * @param {String} donneur expéditeur, auteur du message
     */
-    static messageLivraison({id, materiaux, nourriture = 0, arrivee}, pseudo)
+    static messageLivraison({id, materiaux, nourriture = 0, arrivee}, pseudo, donneur = monProfil.pseudo)
     {
-        return `Convoi pour ${DemandeConvoi.nettoyer(pseudo)} : ${DemandeConvoi.quantites(nourriture, materiaux)}, arrivée le ${DemandeConvoi.dateHeure(arrivee)}.\n`
+        return DemandeConvoi.phraseConvoi({donneur, destinataire : pseudo, bois : materiaux, nourriture, arrivee}) + "\n"
             + DemandeConvoi.ligne("l", {i : id, j : DemandeConvoi.encoderPseudo(pseudo), m : materiaux, a : Math.round(arrivee), n : nourriture || ""});
     }
     /**
@@ -113,7 +116,7 @@ class DemandeConvoi
     */
     static messageReleve({id, donneur, destinataire, bois, nourriture = 0, arrivee, recu = false})
     {
-        return `Convoi ${recu ? "reçu" : "en route"} de ${DemandeConvoi.nettoyer(donneur)} pour ${DemandeConvoi.nettoyer(destinataire)} : ${DemandeConvoi.quantites(nourriture, bois)}, ${recu ? "arrivé" : "arrivée"} le ${DemandeConvoi.dateHeure(arrivee)} (relevé par Allianzzz ${recu ? "dans les messages du jeu" : "sur la page Commerce du jeu"}).\n`
+        return DemandeConvoi.phraseConvoi({donneur, destinataire, bois, nourriture, arrivee, recu}) + "\n"
             + DemandeConvoi.ligne("l", {i : id, j : DemandeConvoi.encoderPseudo(destinataire), m : bois, a : Math.round(arrivee), n : nourriture || "", d : DemandeConvoi.encoderPseudo(donneur)});
     }
     /**
@@ -127,18 +130,34 @@ class DemandeConvoi
             + DemandeConvoi.ligne("x", {i : id, d : auteur ? DemandeConvoi.encoderPseudo(auteur) : ""});
     }
     /**
-    * Message de la fiche d'un joueur : tout est dans le titre, il est renvoyé tel quel à chaque changement.
+    * Message d'un joueur dans le sujet « STOCKAGE » : capacité et place libre de ses deux entrepôts, avec les icônes du jeu
+    * (codes « { wood} » et « { food} » de l'éditeur du forum).
+    *
+    * @param {Object} bois {libre, capacite}
+    * @param {Object|null} nourriture {libre, capacite}, null si inconnue
     */
-    static messageFiche(pseudo)
+    static messageStockage(bois, nourriture, instant = Date.now())
     {
-        return `Entrepôt de bois de ${DemandeConvoi.nettoyer(pseudo)} : la place libre et la capacité sont dans le titre, tenues à jour par l'extension Allianzzz pour ne pas lui envoyer trop de bois. Merci de ne pas modifier ce sujet.`;
+        const nb = (n) => numeral(Math.floor(n)).format(), detail = (e) => e ? `${nb(e.capacite)} [${nb(e.libre)} libre]` : "inconnu", entier = (e, cle) => e ? Math.floor(e[cle]) : "";
+        // l'espace après la pomme, moins large que le bois, aligne les deux lignes
+        return ` { wood}: ${detail(bois)}\n { food} : ${detail(nourriture)}\n${"_".repeat(76)}\nMis à jour le ${Chaine.dateHeureParis(instant)}\n`
+            + DemandeConvoi.ligne("s", {m : entier(bois, "libre"), c : entier(bois, "capacite"), n : entier(nourriture, "libre"), k : entier(nourriture, "capacite"), a : instant});
+    }
+    /**
+    * @return {Object|null} {libre, capacite (bois), nourriture : {libre, capacite} ou null, date (ms)}
+    */
+    static lireStockage(texte)
+    {
+        const l = DemandeConvoi.lireLigne(texte), nb = (cle) => /^\d+$/.test(l.champs[cle] || "") ? Number(l.champs[cle]) : null;
+        if(!l || l.type !== "s" || nb("m") === null || !nb("c") || !nb("a")) return null;
+        return {libre : nb("m"), capacite : nb("c"), nourriture : nb("n") !== null && nb("k") ? {libre : nb("n"), capacite : nb("k")} : null, date : nb("a")};
     }
     /**
     * Clôture d'une demande faite avec une version précédente.
     */
     static messageCloture()
     {
-        return "Demande close : Allianzzz ne passe plus par des demandes, les convois sont notés dans le journal des livraisons du jour.\n" + DemandeConvoi.ligne("f");
+        return "Demande close : Allianzzz ne passe plus par des demandes, les convois sont notés dans le journal des livraisons de la semaine.\n" + DemandeConvoi.ligne("f");
     }
     /**
     * Pseudo sans ligne pour l'extension (elle passerait pour celle du message).
