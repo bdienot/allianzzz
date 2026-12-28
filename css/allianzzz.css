@@ -284,26 +284,28 @@
 .o_progressionTexte {margin-top:4px;font-size:12px;}
 @media (prefers-reduced-motion: reduce) {.o_progressionBarre > div {transition:none;}}
 
-/* part du jour (chaîne de l'alliance), en tête des demandes de convois */
+/* part du jour (chaîne de l'alliance), en tête des convois */
 .o_chaine {text-align:left;margin:0 0 14px;padding:12px 14px;border:1px solid var(--o-couleur3, #bd8d46);border-radius:6px;background:rgba(255, 255, 255, 0.35);}
 .o_chaine p {margin:4px 0;}
 .o_chaineTitre {font-weight:bold;}
 .o_chaineMontant {font-size:1.6em;font-weight:bold;}
 .o_chaineDetail {font-size:0.92em;}
 .o_chaineNote {font-size:0.82em;opacity:0.85;}
-.o_chaineRoute {white-space:nowrap;}
-.o_chaineRoute small {opacity:0.75;}
+/* expéditeur à la ligne si la place manque */
+.o_chaineAlliance td.o_right.o_chaineRoute {white-space:normal;}
+.o_chaineRoute span {white-space:nowrap;}
 .o_livraisonsDirectes tr.o_mienne td, .o_chaineAlliance tr.o_mienne td {font-weight:bold;}
 .o_livraisonsDirectes th + th, .o_livraisonsDirectes td + td {padding-left:12px;}
 .o_livraisonsDirectes tfoot td {border-top:1px solid; font-weight:bold;}
-.o_chaine #o_demanderPart {margin-top:6px;padding:7px 16px !important;font-weight:bold !important;}
 .o_chaineCompteur {display:flex;justify-content:space-between;font-weight:bold;font-size:0.92em;}
 .o_chaineBarre {height:10px;border-radius:5px;overflow:hidden;background:var(--o-couleur2, #c9ad63);}
 .o_chaineBarre > div {height:100%;background:var(--o-titre, #787423);}
 .o_chaineAlliance {margin-top:10px;}
-.o_chaineAlliance summary {cursor:pointer;font-weight:bold;}
 .o_chaineAlliance table {margin-top:6px;}
-.o_chaineAlliance td {vertical-align:top;}
+.o_chaineAlliance table {font-size:11.5px;line-height:1.4;}
+.o_chaineAlliance th, .o_chaineAlliance td {vertical-align:top;padding:2px 3px;}
+.o_chaineAlliance th.o_right, .o_chaineAlliance td.o_right {font-variant-numeric:tabular-nums;}
+.o_chaineAlliance td.o_right, .o_chaineAlliance td.o_right small {white-space:nowrap;}
 .o_chaineAlliance td small {opacity:0.75;}
 .o_chaineAction {display:inline-block;margin-left:6px;vertical-align:middle;}
 /* boutons du jeu (min-height 30 px) réduits à la hauteur d'une ligne du tableau */
@@ -316,22 +318,21 @@
 .o_histoTable caption {padding:4px 2px;text-align:left;font-size:13px;font-weight:bold;}
 .o_histoTable th, .o_histoTable td {box-sizing:border-box;padding:3px 8px;text-align:left;vertical-align:middle;}
 /* mêmes largeurs de colonnes d'un jour à l'autre */
-.o_histoTable th:nth-child(1), .o_histoTable th:nth-child(3) {width:18%;}
-.o_histoTable th:nth-child(2) {width:24%;}
-.o_histoTable th:nth-child(4) {width:14%;}
-.o_histoTable th:nth-child(5) {width:15%;}
+.o_histoTable th:nth-child(1), .o_histoTable th:nth-child(2) {width:22%;}
+.o_histoTable th:nth-child(3), .o_histoTable th:nth-child(4) {width:16%;}
+.o_histoTable th:nth-child(5) {width:10%;}
 .o_histoTable td {overflow-wrap:anywhere;}
 .o_histoTable th {background:var(--o-couleur2, #c9ad63);}
 .o_histoTable th.o_right, .o_histoTable td.o_right {text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .o_histoTable tbody tr.o_histoGroupe:not(:first-child) td {border-top:1px solid rgba(189, 141, 70, 0.45);}
 .o_histoTable .o_histoMoi {font-weight:bold;}
-.o_histoTable .o_histoEtat {margin-left:4px;font-size:11px;font-weight:normal;opacity:0.85;}
+.o_histoTable .o_histoTotal {font-size:11px;font-weight:normal;opacity:0.85;}
 .o_histoTable .o_histoHeure {white-space:nowrap;}
-.o_histoTable .o_histoAucun {font-style:italic;opacity:0.75;}
 .o_histoBadge {display:inline-block;padding:0 7px;border-radius:8px;font-size:10.5px;line-height:1.5;font-weight:bold;white-space:nowrap;color:#ffffff;}
 .o_histoArrive {background:#2f6b2f;}
 .o_histoRoute {background:#9a4a00;}
 .o_histoTable tfoot td {font-weight:bold;border-top:1px solid var(--o-couleur3, #bd8d46);}
+.o_histoTable tfoot tr.o_histoPar td {border-top:0;padding-top:0;font-size:11px;font-weight:normal;}
 
 /* préférences */
 .o_prefNote {font-size:0.88em;margin:4px 0 6px;opacity:0.9;}

@@ -1,6 +1,6 @@
 /*
  * service/ConvoisRecus.js
- * Convois reçus par le joueur, lus dans les messages du jeu (« Convoi reçu de … »), pour confirmer ses demandes de convois.
+ * Convois reçus par le joueur, lus dans les messages du jeu (« Convoi reçu de … ») : les convois vraiment livrés.
  **********************************************************************/
 
 /**
@@ -85,71 +85,6 @@ class ConvoisRecus
                 recus : gardes, lu : incomplet ? 0 : maintenant});
         }catch(e){}
         return resultat(gardes, incomplet);
-    }
-    /**
-    * Répartit les convois reçus sur les demandes ouvertes du joueur. Un convoi reçu va d'abord à la demande où son
-    * expéditeur l'a annoncé (mêmes quantités annoncées, arrivée à DemandeConvoi.ECART_RECU près), quelle qu'elle soit ;
-    * sinon à la plus ancienne demande qui attend encore cette ressource et créée avant son arrivée. Sont écartés : les
-    * convois déjà notés dans un sujet (ouvert ou clos) ou par cet appareil, les livraisons directes de la part du jour
-    * (du jour ou de la veille), et ceux d'un joueur hors de l'alliance quand la liste des membres est connue.
-    *
-    * @param {Array} demandes demandes ouvertes du joueur, avec leur instant de création (creation, ms)
-    * @param {Array} recus convois reçus (lire)
-    * @param {Array} directs livraisons directes au joueur ({donneur, bois, arrivee})
-    * @param {Object} options {notes : ids déjà notés (Set), membres : pseudos de l'alliance en minuscules (Set, vide : tous)}
-    * @return {Array} [{demande, recus : [{id, de, nourriture, materiaux, date, convoi}]}] pour les demandes à compléter
-    */
-    static repartir(demandes, recus, directs = [], {notes = new Set(), membres = new Set()} = {})
-    {
-        const dejaNotes = new Set([...notes, ...demandes.flatMap((d) => d.recus.map((r) => r.id))]), pres = (a, b) => Math.abs(a - b) <= DemandeConvoi.ECART_RECU,
-            egal = (a, b) => String(a).toLowerCase() === String(b).toLowerCase(), libres = [...directs];
-        const etats = demandes.filter((d) => d.creation).sort((a, b) => a.creation - b.creation)
-            .map((demande) => ({demande, recus : [], besoin : {n : demande.nourriture - demande.recu.n, m : demande.materiaux - demande.recu.m},
-                pris : new Set(demande.convois.filter((c) => c.recu).map((c) => c.id))}));
-        for(const recu of recus){
-            if(dejaNotes.has(recu.id)) continue;
-            if(membres.size && !membres.has(String(recu.de).toLowerCase())) continue;
-            // livraison directe de la part du jour : elle n'est pas pour une demande
-            const direct = libres.findIndex((l) => egal(l.donneur, recu.de) && l.bois === recu.materiaux && !recu.nourriture && (!l.arrivee || pres(l.arrivee, recu.date)));
-            if(direct >= 0){
-                libres.splice(direct, 1);
-                continue;
-            }
-            // demande où le convoi a été annoncé
-            let etat = null, annonce = null;
-            for(const e of etats){
-                annonce = DemandeConvoi.annonceDe(e.demande.convois.filter((c) => !e.pris.has(c.id)), recu);
-                if(annonce){
-                    etat = e;
-                    break;
-                }
-            }
-            if(!etat) etat = etats.find((e) => e.demande.creation <= recu.date && ((recu.nourriture && e.besoin.n > 0) || (recu.materiaux && e.besoin.m > 0)));
-            if(!etat) continue;
-            if(annonce) etat.pris.add(annonce.id);
-            etat.recus.push({...recu, convoi : annonce ? annonce.id : ""});
-            etat.besoin.n -= recu.nourriture;
-            etat.besoin.m -= recu.materiaux;
-        }
-        return etats.filter((e) => e.recus.length);
-    }
-    /**
-    * Convois reçus déjà notés sur le forum par cet appareil (id du message du jeu → sujet) et demandes déjà closes
-    * automatiquement : un second onglet, qui a lu le forum avant, ne les poste pas une seconde fois.
-    */
-    static notes()
-    {
-        const garde = Donnees.lireStockage(ConvoisRecus.CLE, {});
-        return {postes : garde.postes || {}, closes : garde.closes || []};
-    }
-    static noter({poste = null, sujet = null, close = null} = {}, maintenant = Date.now())
-    {
-        const garde = Donnees.lireStockage(ConvoisRecus.CLE, {}), postes = garde.postes || {}, closes = garde.closes || [];
-        if(poste) postes[poste] = {sujet, date : maintenant};
-        if(close && !closes.some((c) => c.sujet === close)) closes.push({sujet : close, date : maintenant});
-        // gardés DUREE jours
-        const recent = (v) => maintenant - (v.date || 0) < ConvoisRecus.DUREE;
-        Donnees.ecrireStockage(ConvoisRecus.CLE, {...garde, postes : Object.fromEntries(Object.entries(postes).filter(([, v]) => recent(v))), closes : closes.filter(recent)});
     }
 }
 // convois reçus et conversations lues

@@ -20,24 +20,24 @@ lancer("init0", `numeral.locale("fr"); moment.locale("fr"); var VERSION = "2.6.0
     function afficherNouveautes(forcer){ window.nouveautes = forcer; }`);
 for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Interface.js", "js/commun/Progression.js", "js/commun/Jeu.js", "js/donnees/couts.js", "js/modele/Armee.js", "js/modele/Parametre.js", "js/vue/VueArmee.js", "js/service/TroupesDehors.js",
     "js/service/Historique.js", "js/service/ForumAlliance.js", "js/modele/DemandeConvoi.js", "js/service/ForumConvois.js", "js/service/Chaine.js", "js/boite/Boite.js", "js/boite/Convois.js", "js/boite/Armee.js",
-    "js/boite/HistoriqueTdc.js", "js/boite/Parametres.js", "js/boite/Dock.js", "js/page/CommerceConvois.js", "js/page/Commerce.js"])
+    "js/boite/HistoriqueTdc.js", "js/boite/Parametres.js", "js/boite/Dock.js", "js/service/ConvoisRecus.js", "js/vue/VueChaine.js", "js/page/CommerceConvois.js", "js/page/Commerce.js"])
     lancer(f, exposer(fs.readFileSync(path.join(repo, f), "utf8")));
 const P = (id, valeur) => new w.Parametre(id, id, "", valeur);
 w.monProfil = {pseudo : "Fourmilion", niveauConstruction : new Array(13).fill(0), niveauRecherche : new Array(10).fill(0),
     parametre : {dockVisible : P("dockVisible", 1), dockPosition : P("dockPosition", 0), boiteShow : P("boiteShow", 0), boiteHide : P("boiteHide", 0), rappelConvois : P("rappelConvois", true)}};
-const {Dock, BoiteTdc, BoiteArmee, BoiteConvois, CommerceConvois : CC, DemandeConvoi : D, TroupesDehors, ForumConvois, Jeu} = w;
+const {Dock, BoiteTdc, BoiteArmee, BoiteConvois, CommerceConvois : CC, TroupesDehors, ForumConvois, Jeu} = w;
 const $ = w.jQuery;
 
 (async () => {
     // ---- 1. Bandeau ----
-    w.localStorage.setItem(CC.CLE_RESUME, JSON.stringify({date : Date.now(), autres : 2, miennes : 1}));
+    w.localStorage.setItem(CC.CLE_RESUME, JSON.stringify({date : Date.now(), aLivrer : 2, enRoute : 1}));
     const dock = new Dock();
     dock.afficher();
     const items = $("#o_bandeau .o_toolbarItem").map((i, e) => $(e).attr("data-boite")).get();
     verifier("bandeau : Convois, Armée, Historique TDC, Préférences", items.join() === "convois,armee,tdc,parametre", items.join());
-    verifier("bandeau : pastille des demandes ouvertes (dernier résumé)", $("#o_badgeConvois").text() === "3" && $("#o_badgeConvois").css("display") !== "none");
-    CC.dessinerResume({date : Date.now(), autres : 0, miennes : 0});
-    verifier("bandeau : pastille cachée sans demande", $("#o_badgeConvois").css("display") === "none");
+    verifier("bandeau : pastille des membres à livrer et convois en route (dernier résumé)", $("#o_badgeConvois").text() === "3" && $("#o_badgeConvois").css("display") !== "none");
+    CC.dessinerResume({date : Date.now(), aLivrer : 0, enRoute : 0});
+    verifier("bandeau : pastille cachée sans convoi", $("#o_badgeConvois").css("display") === "none");
     verifier("bandeau : plus de Ponte, Bestiaire ni Combat", w.eval("typeof BoitePonte") === "undefined" && w.eval("typeof BoiteChasse") === "undefined" && w.eval("typeof BoiteCombat") === "undefined");
 
     // ---- 2. Historique TDC ----
@@ -84,17 +84,19 @@ const $ = w.jQuery;
     verifier("Armée : erreur de lecture signalée", /n'a pas pu être lue/.test($("#o_boiteArmeeContenu").text()));
 
     // ---- 4. Convois (hors de la page Commerce) ----
-    const demandeBob = new D({sujet : "701", demandeur : "Bob", nourriture : 1000, materiaux : 0});
-    ForumConvois.prototype.demandes = () => Promise.resolve([demandeBob]);
+    // Bob n'a que 1 000 de place libre
+    ForumConvois.prototype.convois = async function(){ this.fiches = new Map([["bob", {pseudo : "Bob", libre : 1000, capacite : 5000, date : Date.now() + 60000}]]); this.incomplet = false; this.anciennes = []; return []; };
+    w.ConvoisRecus.lire = async () => ({recus : [], incomplet : false});
+    w.Alliance = {membresActuels : () => ({Bob : {terrain : 10}, Fourmilion : {terrain : 9000}}), monTerrain : () => 9000};
     let navigation = null;
     Jeu.naviguer = (url) => { navigation = url; };
     new BoiteConvois().afficher();
     await attendre(5);
     verifier("Convois : boîte ouverte avec la chaîne de l'alliance", $("#o_boiteConvois #o_convoisListes").length === 1 && /Votre part du jour/.test($("#o_boiteConvois").text()));
-    // « Livrer » depuis la boîte (chaîne) : ouvre la page Commerce avec la demande retenue
-    new CC([], {}, {horsCommerce : true}).livrer(demandeBob);
+    // « Livrer » depuis la boîte : ouvre la page Commerce avec le membre retenu
+    $("#o_boiteConvois .o_livrerPart").first().click(); await attendre(5);
     const aLivrer = JSON.parse(w.sessionStorage.getItem(CC.CLE_LIVRER));
-    verifier("Convois : Livrer ouvre la page Commerce avec la demande retenue", navigation === "commerce.php" && aLivrer && aLivrer.sujet === "701" && !w.sessionStorage.getItem(CC.CLE_PREVU));
+    verifier("Convois : Livrer ouvre la page Commerce avec le membre retenu", navigation === "commerce.php" && aLivrer && aLivrer.pseudo === "Bob" && !w.sessionStorage.getItem(CC.CLE_PREVU));
     // sur la page Commerce, l'icône mène au bloc de la page
     $("#o_boiteConvois").remove();
     $("#centre").prepend("<div id='o_convois'></div>");
@@ -103,16 +105,15 @@ const $ = w.jQuery;
     verifier("Convois : sur la page Commerce, défilement vers le bloc (pas de boîte)", w.defile === 1 && !$("#o_boiteConvois").length);
     $("#o_convois").remove();
 
-    // ---- 5. Page Commerce : demande retenue par la boîte ----
+    // ---- 5. Page Commerce : membre retenu par la boîte ----
     $("#centre").prepend(`<form><input id="pseudo_convoi"/><input id="input_nbNourriture"/><input id="input_nbMateriaux"/><input type="submit" name="convoi"/></form>`);
-    const page = new CC([], {demandes : () => Promise.resolve([demandeBob]), ajouter : () => Promise.resolve()});
+    const page = new CC([]);
     await page.executer();
-    verifier("Commerce : formulaire rempli pour la demande choisie dans la boîte", $("#pseudo_convoi").val() === "Bob" && $("#input_nbNourriture").val() === "1000" && !w.sessionStorage.getItem(CC.CLE_LIVRER)
-        && JSON.parse(w.sessionStorage.getItem(CC.CLE_PREVU)).sujet === "701");
-    w.sessionStorage.setItem(CC.CLE_LIVRER, JSON.stringify({sujet : "701", date : Date.now() - 10 * 60e3}));
+    verifier("Commerce : formulaire rempli pour le membre choisi dans la boîte", $("#pseudo_convoi").val() === "Bob" && $("#input_nbNourriture").val() === "0" && $("#input_nbMateriaux").val() === "1000" && !w.sessionStorage.getItem(CC.CLE_LIVRER), $("#input_nbMateriaux").val());
+    w.sessionStorage.setItem(CC.CLE_LIVRER, JSON.stringify({pseudo : "Bob", date : Date.now() - 10 * 60e3}));
     $("#pseudo_convoi").val(""); $("#o_convois").remove();
-    await new CC([], {demandes : () => Promise.resolve([demandeBob]), ajouter : () => Promise.resolve()}).executer();
-    verifier("Commerce : demande retenue trop ancienne ignorée", $("#pseudo_convoi").val() === "" && !w.sessionStorage.getItem(CC.CLE_LIVRER));
+    await new CC([]).executer();
+    verifier("Commerce : membre retenu trop longtemps ignorée", $("#pseudo_convoi").val() === "" && !w.sessionStorage.getItem(CC.CLE_LIVRER));
 
     // ---- croix de fermeture des trois boîtes (une seule fois branchée même après réouverture) ----
     for(const [Classe, id] of [[BoiteTdc, "o_boiteTdc"], [BoiteArmee, "o_boiteArmee"], [BoiteConvois, "o_boiteConvois"]]){
@@ -159,10 +160,10 @@ const $ = w.jQuery;
 
     // ---- 6. Rappel sous les membres : préférence ----
     const zone = $("<div id='o_rappelConvois'></div>").appendTo("body");
-    CC.dessinerResume({date : Date.now(), autres : 1, miennes : 0});
-    verifier("rappel affiché par défaut", /1 demande/.test(zone.text()));
+    CC.dessinerResume({date : Date.now(), aLivrer : 1, enRoute : 0});
+    verifier("rappel affiché par défaut", /1 à livrer/.test(zone.text()));
     w.monProfil.parametre.rappelConvois.valeur = false;
-    CC.dessinerResume({date : Date.now(), autres : 1, miennes : 0});
+    CC.dessinerResume({date : Date.now(), aLivrer : 1, enRoute : 0});
     verifier("rappel masqué par la préférence, pastille gardée", zone.html() === "" && $("#o_badgeConvois").text() === "1");
 
     console.log(`\n${ok} OK, ${ko} KO`);

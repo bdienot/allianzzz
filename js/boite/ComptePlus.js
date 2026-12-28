@@ -178,7 +178,7 @@ class BoiteComptePlus
     /**
     * Boîte « Alliance » à part, sous la boîte Compte+ (celle du jeu, ou celle recréée sans Compte+) : même titre
     * et même fond que les boîtes du jeu, sans toucher au contenu de la sienne. Elle porte les membres de
-    * l'alliance et le rappel des demandes de convois.
+    * l'alliance et le rappel des convois.
     *
     * @method creerBoiteAlliance
     */
@@ -406,7 +406,7 @@ class BoiteComptePlus
     }
 
     /**
-     * Rappel des demandes de convois de l'alliance, sous les membres (CommerceConvois).
+     * Rappel des convois de l'alliance, sous les membres (CommerceConvois).
      */
     afficherRappelConvois()
     {

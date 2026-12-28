@@ -132,12 +132,12 @@ class BoiteParametre extends Boite
                 <p class="o_prefNote" id="o_prefConvoisEtat"></p>
                 <div class="o_prefLigne"><span class="o_prefLibelle">Relire la liste des sections du forum</span><div class="o_prefChamp"><button type="button" id="o_prefChercherConvois" class="o_button">Rechercher</button></div></div>
             </section>
-            <section class="o_prefSection"><h4>Demandes de convois</h4>${champ("rappelConvois")}</section>
+            <section class="o_prefSection"><h4>Convois de l'alliance</h4>${champ("rappelConvois")}</section>
         </form>`);
         return this;
     }
     /**
-    * État de la section des demandes de convois (retenue ou non).
+    * État de la section des convois (retenue ou non).
     */
     etatConvois()
     {
@@ -149,7 +149,7 @@ class BoiteParametre extends Boite
         return this;
     }
     /**
-    * Cherche à nouveau la section des demandes de convois dans la liste des sections du forum.
+    * Cherche à nouveau la section des convois dans la liste des sections du forum.
     */
     async chercherSectionConvois()
     {

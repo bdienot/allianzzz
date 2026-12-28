@@ -20,7 +20,7 @@ class Dock
         /**
         * [data-boite, icône, infobulle]
         */
-        const items = [["convois", "📦", "Demandes de convois"], ["armee", "⚔️", "Armée"], ["tdc", "📈", "Historique TDC"], ["parametre", "⚙️", "Préférences"]];
+        const items = [["convois", "📦", "Convois de l'alliance"], ["armee", "⚔️", "Armée"], ["tdc", "📈", "Historique TDC"], ["parametre", "⚙️", "Préférences"]];
         this._html = `<div id="o_bandeau" class="${Dock.estEnBas() ? "o_toolbarBas" : "o_toolbarDroite"}" ${Number(monProfil.parametre["dockVisible"].valeur) === 1 ? "" : "style='display:none'"}>
             ${items.map(([boite, icone, titre], i) => `<div id="o_toolbarItem${i + 1}" class="o_toolbarItem" data-boite="${boite}" title="${titre}"><span class="o_toolbarIcone">${icone}</span>${boite === "convois" ? "<span id='o_badgeConvois' class='o_toolbarBadge' style='display:none'></span>" : ""}</div>`).join("\n            ")}
             </div>`;
@@ -34,7 +34,7 @@ class Dock
     afficher()
     {
         $("body").append(this._html);
-        // nombre de demandes de convois ouvertes (dernier résumé lu)
+        // membres à livrer et convois en route vers le joueur (dernier résumé lu)
         if(typeof CommerceConvois !== "undefined") CommerceConvois.dessinerResume(Donnees.lireStockage(CommerceConvois.CLE_RESUME), $());
         Infobulle.attacher("#o_bandeau .o_toolbarItem");
         Dock.appliquerPosition();

@@ -2,7 +2,7 @@
 
 Allianzzz est une extension Chrome et Firefox pour le jeu [Fourmizzz](https://www.fourmizzz.fr). 
 
-Elle ajoute au jeu des outils pour jouer en alliance : membres de l'alliance sous la boîte Compte+, demandes de convois.
+Elle ajoute au jeu des outils pour jouer en alliance : membres de l'alliance sous la boîte Compte+, suivi des convois de bois.
 
 Elle ajoute également des fonctionnalités pratiques pour le joueur : suivi de l'armée en chasse et en attaque, historique du terrain de chasse (TDC), synthèse de la fourmilière. 
 
@@ -50,71 +50,54 @@ données → Exporter**, puis **Importer…** dans la nouvelle installation.
 
 ## Fonctionnalités ##
 
-### Demandes de convois ###
-Les membres de l'alliance qui ont Allianzzz demandent leur part de bois du jour (chaîne de l'alliance), et suivent
-les convois envoyés pour eux. Tout est rangé sur le forum de l'alliance, dans la section visible « Convois Allianzzz » : chaque joueur y a
-un sujet par mois, « Convois de Pseudo (12/2026) : ouverte, reste 3M, en route 12,1M », et chaque événement (demande, convoi envoyé, reçu ou annulé, clôture) y est un message ajouté
-à la suite, lisible par tous. Les messages ne sont jamais modifiés ; seul le titre l'est, par l'extension du joueur. Les sujets des
-versions précédentes (un par demande, « [Ouverte] » ou « [Close] ») restent lus et complétés, sans conversion.
-- **Bilan de fin de mois** : à partir du 2, une fois les demandes closes et les convois arrivés, l'extension du joueur ajoute à son
-  sujet du mois passé le bois reçu en tout et par expéditeur (livraisons directes comprises) ; le titre devient « terminé, reçu 212M ».
-  Ce qui est écrit après le bilan ne compte plus. Ne supprimez pas ces sujets : ils servent d'archive.
-- **Historique par joueur** (Synthèse, onglet Chaîne) : bois reçu mois par mois et par expéditeur, lu à la demande d'après les bilans.
+### Convois de l'alliance ###
+La production de bois de l'alliance (terrain de chasse × 48 par jour) est partagée en parts égales : chaque membre a une
+part du jour à recevoir ou à envoyer. Il n'y a pas de demande : seules les livraisons comptent, au jour de leur arrivée
+(heure de Paris). La part est indicative ; tout ce qui est livré est compté, en dessous ou au-dessus.
+- **Tableau de la chaîne** (page Commerce et boîte Convois) : pour chaque membre, sa part, la place libre de son entrepôt,
+  le bois reçu aujourd'hui, les convois en route (bois, heure d'arrivée, expéditeur) et ce qu'il est encore utile de livrer.
+- **À livrer** : ce qui manque à la part, sans dépasser la place libre, une fois déduit tout ce qui est en route, même pour
+  demain. La place est inconnue pour un joueur sans l'extension : sa part entière est prise.
+- **« Livrer »** relit le forum, puis remplit le formulaire du jeu selon votre stock et vos ouvrières ; vous lancez le convoi.
+- **Convois repérés** : avec l'extension, l'expéditeur note chaque convoi envoyé à un membre, avec ou sans « Livrer » ; le
+  destinataire note ceux que son expéditeur n'a pas notés, en route (page Commerce, « Vous allez recevoir … ») ou reçus
+  (messages du jeu, relus au plus toutes les 2 minutes, sur 6 jours). Vu des deux côtés, un convoi ne compte qu'une
+  fois. Seul un convoi entre deux joueurs sans l'extension reste invisible.
+- **Corrections** : un convoi annulé est retiré ; si la quantité reçue diffère de celle notée, la quantité reçue la remplace.
+- **Historique des convois** (7, 14 ou 30 jours) : un tableau par jour d'arrivée, avec le total de chaque destinataire et de
+  chaque expéditeur. La nourriture y figure, sans compter dans la part.
+- **Rappel** des membres à livrer et des convois en route vers vous, sous les membres de l'alliance et en pastille sur l'icône
+  Convois (forum relu au plus tous les quarts d'heure).
+- **Limites** : seul le bois est partagé, et la part de la colonie d'un membre colonisé n'est pas reportée.
+
+Tout est rangé sur le forum de l'alliance, dans la section visible « Convois Allianzzz » :
+- **Un sujet permanent par joueur**, « Entrepôt de Pseudo : libre 7,96M sur 20M (28/12 19h33) ». Son extension en tient le titre
+  à jour quand il ouvre la page Commerce ou la boîte Convois ; la production et les convois arrivés depuis sont déduits
+  par les autres, et la place n'est plus utilisée après 24 heures.
+- **Un journal par jour d'arrivée**, « Chaîne : livraisons directes du 28/12/2026 » : un message par convoi, jamais modifié.
+  Ne supprimez pas ces sujets : ils sont l'historique.
+- **Versions précédentes** : les convois de leurs demandes sont encore lus. Une demande restée ouverte est close par
+  l'extension de son auteur.
 - **Création de la section** : automatique, par l'extension du premier administrateur du forum qui ouvre le forum.
-- **Page Commerce et boîte Convois** (bandeau) : votre part du jour et la chaîne de l'alliance, toujours affichée. Pour chaque membre : sa part,
-  sa demande de part (reste), ses convois en route (bois, heure d'arrivée, expéditeur) et un bouton : « Livrer » sert sa demande ou lui envoie sa part
-  directement, en remplissant le formulaire du jeu selon les stocks et les ouvrières disponibles ; « Clore » ferme votre
-  demande une fois reçue.
-- **Convois comptés** une fois acceptés par le jeu ; un convoi annulé dans le jeu est retiré de la demande.
-- **Convois reçus relevés dans les messages du jeu** (« X vient de vous livrer … ») par l'extension du demandeur, quand
-  il affiche la page Commerce ou la boîte Convois (messagerie relue au plus toutes les 2 minutes) : chaque convoi reçu
-  d'un membre de l'alliance après la demande est noté dans le sujet de la demande où il a été annoncé (sinon la plus ancienne ;
-  une livraison directe de la part du jour, même de la veille, n'est pas comptée), y compris ceux des membres sans l'extension, qui n'écrivent rien sur le
-  forum. Les autres donneurs voient ainsi le vrai reste.
-- **Fin de journée** : à minuit (heure de Paris), une demande de part de la veille encore incomplète n'est plus servie ;
-  l'extension de son demandeur la clôt au premier passage (« journée terminée », le reste est abandonné), et la part du
-  jour peut être demandée ou livrée directement.
-- **Convois en route relevés sur la page Commerce** (« Vous allez recevoir … ») : un convoi que son expéditeur n'a pas
-  annoncé (membre sans l'extension) est noté dans votre demande de part ouverte, même si elle est déjà couverte (ou dans celle du jour déjà close), et retiré s'il est annulé. Annoncé des
-  deux côtés, il ne compte qu'une fois.
-- **Clôture automatique** dès que les messages du jeu montrent toute la demande reçue. Un convoi seulement annoncé sur
-  le forum ne la clôt jamais (n'importe quel membre peut y écrire) : « Clore » reste là pour clore à la main. Les
-  conversations « Convoi reçu » lues sont marquées comme lues dans le jeu.
-- **Historique des convois** (7, 14 ou 30 jours) : un tableau par jour, qui réunit par destinataire la part demandée et les convois
-  arrivés ; les convois en route sont dans celui d'aujourd'hui. Les quantités sont les chargements réels, même au-delà de la
-  part demandée.
-- **Rappel** du nombre de demandes de part ouvertes dans la colonne de gauche, sous les membres de l'alliance (forum relu
-  au plus tous les quarts d'heure).
 
 ### Bandeau d'icônes ###
 Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'importe quelle page :
-- **Convois** : votre part du jour et la chaîne de l'alliance, comme sur la page Commerce. Une pastille donne le
-  nombre de demandes de part ouvertes. En tête, **votre part du jour** (chaîne de l'alliance) : la production de bois de l'alliance
-  (terrain de chasse × 48 par jour) est partagée en parts égales. Un receveur demande sa part en un clic (limitée à la
-  place libre de son entrepôt), une fois par jour (heure de Paris) ; un donneur voit ce qu'il doit envoyer et ce qu'il a
-  déjà envoyé aujourd'hui pour la chaîne, et « Livrer » ne propose pas plus que le reste de sa part. Seules les demandes
-  faites par « Demander ma part » font partie de la chaîne : une autre demande (pommes, bois pour une construction…)
-  n'est pas affichée. La part de chaque membre est affichée sous le bloc, avec un bouton « Livrer » pour envoyer directement
-  sa part à un membre qui ne l'a pas demandée ni reçue aujourd'hui (utile pour ceux qui n'ont pas l'extension). Une
-  livraison directe est notée sur le forum, dans le sujet « Chaîne : livraisons directes » du jour : les autres donneurs ne
-  livrent que ce qui manque, et le receveur ne demande que le reste de sa part. L'onglet Chaîne de la Synthèse les liste
-  toutes : expéditeur, destinataire, bois et arrivée. Elles comptent dans le
-  bois envoyé aujourd'hui par l'expéditeur, même envoyées depuis un autre appareil.
-  Seul le bois compte, et la part de la colonie d'un membre colonisé n'est pas reportée.
+- **Convois** : votre part du jour et la chaîne de l'alliance, comme sur la page Commerce. « Livrer » ouvre la page Commerce avec
+  le formulaire rempli. Une pastille additionne les membres à livrer et les convois en route vers vous.
 - **Armée** : armée complète (terrain, dôme, loge, chasses, attaques) et sorties en cours.
 - **Historique TDC** : terrain actuel, variation sur 24 heures, 7 et 30 jours, derniers événements.
-- **Préférences** : alliance (section des convois, rappel des demandes), apparence (position et affichage du bandeau, couleurs, effet
+- **Préférences** : alliance (section des convois, rappel des convois), apparence (position et affichage du bandeau, couleurs, effet
   d'ouverture des fenêtres), export et import des données.
 
 ### Pages du jeu ###
 - **Compte+** : boîte « Alliance » à part, sous la boîte Compte+ du jeu : liste des membres (état, portée d'attaque
-  et de défense), arrêtée au bas de la fenêtre et qui défile, suivie du rappel des demandes de convois. Sans Compte+, l'extension recrée la boîte : pontes, constructions, recherches,
+  et de défense), arrêtée au bas de la fenêtre et qui défile, suivie du rappel des convois. Sans Compte+, l'extension recrée la boîte : pontes, constructions, recherches,
   attaques, convois et chasses en cours, relevés au passage sur les pages du jeu.
 - **Synthèse** de la fourmilière (ressources, reine, constructions, recherches, armée, historique TDC, chaîne), par l'entrée
   « Synthèse » ajoutée au menu « Fourmilière » du jeu. Elle s'ouvre sur `fourmiliere.php#o_synthese` (onglets
   `#o_armee`, `#o_historique` et `#o_chaine`) ; sans ce marqueur, la page « Ma Fourmilière » du jeu reste telle quelle.
-  L'onglet **Chaîne** suit les livraisons de la chaîne d'après le forum (lecture seule) : convois en route, demandes de
-  part ouvertes, et historique sur 7, 14 ou 30 jours (bois livré par jour, envoyé et reçu par vous, détail des convois).
+  L'onglet **Chaîne** suit les convois de l'alliance d'après le forum (lecture seule) : convois en route, historique sur 7, 14
+  ou 30 jours, et bois reçu par un joueur, mois par mois et par expéditeur (un mois terminé n'est lu qu'une fois).
 - **Historique TDC** : lecture des rapports de la messagerie (attaques, invasions, butins, chasses, rébellions),
   graphique d'évolution, statistiques et filtres ; historique conservé sans limite, uniquement sur votre ordinateur.
 - **Armée** : colonnes « En chasse », « En attaque » et « Total » ajoutées au tableau du jeu, et sorties en cours
@@ -126,7 +109,7 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
   Une armée stationnée dans une de vos colonies compte aussi : colonne « En colonie », lue sur la page Colonies.
 
 ### Vos données et le jeu ###
-- **Rien ne quitte votre navigateur**, sauf les demandes de convois, écrites sur le forum de votre alliance.
+- **Rien ne quitte votre navigateur**, sauf les convois de l'alliance et la place libre de votre entrepôt de bois, écrits sur le forum de votre alliance.
 - **Section des convois créée automatiquement** : si vous êtes administrateur du forum de l'alliance et qu'il n'a
   pas encore de section « Convois Allianzzz », elle est créée (une seule fois) quand vous ouvrez le forum.
 - **Effacer vos données** : désinstaller l'extension efface son propre stockage ; le reste (membres, sorties,
@@ -150,7 +133,7 @@ Pas de bundler : les scripts sont chargés dans l'ordre du `manifest.json` et pa
 | `js/lib/` | bibliothèques (jQuery, Chart.js, moment, numeral) |
 | `js/donnees/` | constantes du jeu (`constantes.js`), effets des constructions par niveau (`couts.js`) |
 | `js/commun/` | outils partagés : `Donnees` (stockage), `Texte`, `Temps`, `Dom`, `Interface` (notifications, infobulles, autocomplétion, onglets, déplacement et effets des boîtes), `Jeu` (lecture de la page du jeu) |
-| `js/modele/` | objets du jeu : joueur, alliance, armée, combat, préférence, demande de convoi |
+| `js/modele/` | objets du jeu : joueur, alliance, armée, combat, préférence, messages des convois |
 | `js/service/` | lecture et enregistrement : file d'attente des requêtes (`RequeteJeu`), API du jeu, forum d'alliance, messagerie, historiques, troupes dehors, synthèse |
 | `js/vue/` | affichages partagés par plusieurs pages : armée, historique TDC, graphiques (`Graphique`, seul fichier qui appelle Chart.js), entrée de menu « Synthèse » |
 | `js/boite/` | fenêtres ouvertes depuis le bandeau, et boîte Compte+ |

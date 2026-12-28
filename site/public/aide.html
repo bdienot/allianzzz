@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aide pas à pas, Allianzzz</title>
-<meta name="description" content="Installer Allianzzz, préparer l'alliance, demander ou livrer du bois, suivre son armée et son terrain dans Fourmizzz.">
+<meta name="description" content="Installer Allianzzz, préparer l'alliance, partager le bois, suivre son armée et son terrain dans Fourmizzz.">
 <link rel="canonical" href="https://allianzzz.fr/aide">
 <link rel="icon" type="image/png" href="/images/icone-96.png">
 <meta property="og:title" content="Aide pas à pas, Allianzzz">
@@ -48,7 +48,7 @@
   </ol>
   <p>Un bandeau de quatre icônes apparaît à droite de la page, ou en bas si l'écran est étroit :</p>
   <dl class="bandeau">
-    <div><dt><span aria-hidden="true">📦</span> Demandes de convois</dt><dd>votre part de bois et celle de chaque membre</dd></div>
+    <div><dt><span aria-hidden="true">📦</span> Convois de l'alliance</dt><dd>votre part de bois et celle de chaque membre</dd></div>
     <div><dt><span aria-hidden="true">⚔️</span> Armée</dt><dd>toutes vos troupes, même dehors</dd></div>
     <div><dt><span aria-hidden="true">📈</span> Historique TDC</dt><dd>l'évolution de votre terrain de chasse</dd></div>
     <div><dt><span aria-hidden="true">⚙️</span> Préférences</dt><dd>réglages et sauvegarde</dd></div>
@@ -77,15 +77,15 @@
   <figure class="panneau">
     <div class="defile" tabindex="0" role="region" aria-label="Exemple du tableau de la chaîne">
     <p class="panneau-montant envoie">− 24 960 000 bois à envoyer</p>
-    <p class="panneau-compteur"><span>Envoyé aujourd'hui pour la chaîne : 15 840 000</span><span>63 %</span></p>
+    <p class="panneau-compteur"><span>Envoyé, arrivé aujourd'hui ou en route : 15 840 000</span><span>63 %</span></p>
     <div class="panneau-barre"><div></div></div>
     <table>
-      <thead><tr><th scope="col">Membre</th><th scope="col">Part du jour</th><th scope="col">Demande de sa part</th><th scope="col">En route (arrivée)</th></tr></thead>
+      <thead><tr><th scope="col">Membre</th><th scope="col">Part du jour</th><th scope="col">Place libre</th><th scope="col">En route (arrivée)</th><th scope="col">À livrer</th></tr></thead>
       <tbody>
-        <tr class="moi"><th scope="row">Cuivrée</th><td class="envoie">− 24 960 000</td><td>-</td><td>-</td></tr>
-        <tr><th scope="row">Mandibule</th><td class="envoie">− 1 920 000</td><td>-</td><td>-</td></tr>
-        <tr><th scope="row">Brindille</th><td class="recoit">+ 11 040 000</td><td>reste 11 040 000 <span class="faux-bouton">Livrer</span></td><td>-</td></tr>
-        <tr><th scope="row">Pucerone</th><td class="recoit">+ 15 840 000</td><td>en route</td><td>15 840 000 à 22h48 (Cuivrée)</td></tr>
+        <tr class="moi"><th scope="row">Cuivrée</th><td class="envoie">− 24 960 000</td><td>-</td><td>-</td><td>-</td></tr>
+        <tr><th scope="row">Mandibule</th><td class="envoie">− 1 920 000</td><td>-</td><td>-</td><td>-</td></tr>
+        <tr><th scope="row">Brindille</th><td class="recoit">+ 11 040 000</td><td>8 000 000</td><td>-</td><td>8 000 000 <span class="faux-bouton">Livrer</span></td></tr>
+        <tr><th scope="row">Pucerone</th><td class="recoit">+ 15 840 000</td><td>inconnue</td><td>15 840 000 à 22h48 (Cuivrée)</td><td>complet</td></tr>
       </tbody>
     </table>
     </div>
@@ -95,20 +95,20 @@
     <div>
       <h3>Vous recevez du bois</h3>
       <ol>
-        <li>Cliquez sur <strong>Demander ma part</strong>. Le montant tient compte de la place libre dans votre entrepôt.</li>
-        <li>Attendez les convois : leur heure d'arrivée s'affiche sur votre ligne.</li>
-        <li>Repassez sur la page Commerce après leur arrivée. La demande se clôt seule quand tout est reçu. Sinon, <strong>Clore</strong> la ferme à la main.</li>
+        <li>Vous n'avez rien à demander. Ouvrez la page Commerce ou la fenêtre 📦 : la place libre de votre entrepôt de bois est publiée pour l'alliance.</li>
+        <li>Les convois en route vers vous s'affichent sur votre ligne, avec leur heure d'arrivée.</li>
+        <li>Repassez de temps en temps dans la journée, surtout après avoir dépensé du bois : votre place libre se met à jour.</li>
       </ol>
-      <p>Une demande par jour. À minuit, le reste non livré est abandonné et une nouvelle part est calculée.</p>
+      <p>La part est une indication, pour ne pas vous envoyer trop de bois. Tout ce qui arrive est compté, même au-delà.</p>
     </div>
     <div>
       <h3>Vous envoyez du bois</h3>
       <ol>
-        <li>Cliquez sur <strong>Livrer</strong> à côté d'un membre. Vous pouvez aussi livrer quelqu'un qui n'a rien demandé.</li>
+        <li>Cliquez sur <strong>Livrer</strong> à côté d'un membre. La quantité tient compte de sa place libre et des convois déjà en route. Pour un joueur sans l'extension, la place est inconnue : sa part entière est proposée.</li>
         <li>Le formulaire de convoi du jeu se remplit selon votre stock et vos ouvrières. Vérifiez les quantités.</li>
-        <li>Envoyez le convoi avec le bouton du jeu. Il est compté dès que le jeu l'accepte.</li>
+        <li>Envoyez le convoi avec le bouton du jeu. Il est noté dès que le jeu l'accepte, même envoyé sans passer par Livrer.</li>
       </ol>
-      <p>La barre montre ce que vous avez déjà envoyé aujourd'hui.</p>
+      <p>La barre montre ce que vous avez envoyé : arrivé aujourd'hui, ou en route.</p>
     </div>
   </div>
 </section>
@@ -120,7 +120,7 @@
     <li><strong>Jour par jour :</strong> sous le tableau de la page Commerce, l'historique sur 7, 14 ou 30 jours.</li>
     <li><strong>Sur le forum :</strong> la section « Convois Allianzzz » reste lisible par les membres sans l'extension.</li>
   </ul>
-  <p>Un convoi envoyé par un membre sans l'extension est noté par la vôtre quand vous passez sur la page Commerce avec une demande ouverte.</p>
+  <p>Un convoi envoyé par un membre sans l'extension est noté par la vôtre quand vous passez sur la page Commerce. Seul un convoi entre deux joueurs sans l'extension n'est pas vu.</p>
   <figure class="vue"><a class="capture" href="/images/historique-convois.png"><img src="/images/historique-convois.png" width="1073" height="453" loading="lazy" alt="Historique détaillé des convois : un tableau par jour, avec l'état de chaque convoi."></a><figcaption>L'historique sur la page Commerce.</figcaption></figure>
 </section>
 
@@ -149,7 +149,7 @@
   <p>Tout se trouve dans l'icône ⚙️ du bandeau.</p>
   <ul>
     <li><strong>Apparence :</strong> bandeau à droite ou en bas, toujours visible ou non, couleurs des fenêtres.</li>
-    <li><strong>Alliance :</strong> section du forum et rappel des demandes sous la liste des membres.</li>
+    <li><strong>Alliance :</strong> section du forum et rappel des convois sous la liste des membres.</li>
     <li><strong>Mes données :</strong> Exporter enregistre vos historiques dans un fichier. Importer les reprend sur un autre ordinateur ou un autre navigateur, sans rien remplacer.</li>
   </ul>
   <p>Exportez vos données avant de désinstaller l'extension : la désinstallation efface les historiques.</p>
@@ -160,7 +160,7 @@
   <details><summary>Le bandeau n'apparaît pas</summary><p>Rechargez la page du jeu. Vérifiez ensuite que l'extension est activée dans votre navigateur. Si vous avez décoché « Bandeau toujours visible », approchez la souris du bord de l'écran.</p></details>
   <details><summary>La section des convois est introuvable</summary><p>Un administrateur du forum doit ouvrir le forum avec l'extension installée. Ensuite, dans Préférences, onglet Alliance, cliquez sur Rechercher.</p></details>
   <details><summary>« Place libre de votre entrepôt de bois inconnue »</summary><p>Ouvrez la page Construction du jeu, puis revenez sur la page Commerce.</p></details>
-  <details><summary>Le bouton « Demander ma part » n'est pas là</summary><p>Vous avez déjà demandé votre part aujourd'hui, elle est déjà livrée ou en route, votre entrepôt est plein, ou c'est à vous d'envoyer du bois. La raison est écrite sous votre part du jour.</p></details>
+  <details><summary>Le bouton « Livrer » n'est pas à côté d'un membre</summary><p>Sa part est déjà reçue ou en route, son entrepôt est plein, ou c'est à lui d'envoyer du bois. Si le forum n'a été lu qu'en partie, rechargez la page.</p></details>
   <details><summary>Les parts semblent fausses</summary><p>Ouvrez la page Membres de l'alliance pour actualiser les terrains. Un nouveau membre compte dès qu'il figure dans cette liste.</p></details>
   <details><summary>Le premier affichage est long</summary><p>L'extension laisse au moins 2 secondes entre deux lectures du jeu, pour ne pas le surcharger. Les affichages suivants utilisent ce qui a déjà été lu.</p></details>
   <p>Votre cas n'est pas dans la liste ? <a href="https://github.com/bdienot/allianzzz/issues">Décrivez-le sur GitHub</a>, avec votre navigateur et la page du jeu concernée. Masquez les pseudos sur vos captures : la page est publique.</p>

@@ -35,20 +35,21 @@
   <h3>Votre part du jour</h3>
   <p>Le bois que vous devez recevoir ou envoyer aujourd'hui, votre production et la part de chacun. Selon le cas :</p>
   <ul>
-    <li><strong>vous recevez :</strong> la place libre dans votre entrepôt et le bouton Demander ma part ;</li>
-    <li><strong>vous envoyez :</strong> une barre avec le bois déjà envoyé dans la journée.</li>
+    <li><strong>vous recevez :</strong> le bois reçu et en route, et la place libre dans votre entrepôt ;</li>
+    <li><strong>vous envoyez :</strong> une barre avec le bois envoyé, arrivé aujourd'hui ou en route.</li>
   </ul>
   <h3>La chaîne de l'alliance</h3>
   <p>Une ligne par membre, visible de la même façon dans la fenêtre 📦 du bandeau.</p>
   <dl class="colonnes">
     <div><dt>Part du jour</dt><dd>« + » : à recevoir. « − » : à envoyer.</dd></div>
-    <div><dt>Demande de sa part</dt><dd>« non demandée », « reste… », « en route », « livrée » ou « reçue aujourd'hui », avec le bouton Livrer ou Clore.</dd></div>
+    <div><dt>Place libre</dt><dd>Celle de son entrepôt de bois, publiée par son extension. « Inconnue » : il n'a pas l'extension.</dd></div>
+    <div><dt>Reçu aujourd'hui</dt><dd>Bois arrivé aujourd'hui, et le pourcentage de la part. Il peut dépasser 100 %.</dd></div>
     <div><dt>En route (arrivée)</dt><dd>Bois, heure d'arrivée et expéditeur de chaque convoi.</dd></div>
-    <div><dt>Reçu (total)</dt><dd>Bois arrivé aujourd'hui, et le pourcentage de la part. Il dépasse 100 % si le convoi était plus gros que la demande.</dd></div>
+    <div><dt>À livrer</dt><dd>Ce qui manque à la part, sans dépasser la place libre ni compter deux fois ce qui est en route, avec le bouton Livrer.</dd></div>
   </dl>
-  <figure class="vue"><a class="capture" href="/images/chaine-alliance.png"><img src="/images/chaine-alliance.png" width="1085" height="787" loading="lazy" alt="Page Commerce : votre part du jour, puis le tableau de la chaîne avec une ligne par membre et les boutons Livrer et Clore."></a><figcaption>La part du jour et la chaîne sur la page Commerce.</figcaption></figure>
+  <figure class="vue"><a class="capture" href="/images/chaine-alliance.png"><img src="/images/chaine-alliance.png" width="1085" height="787" loading="lazy" alt="Page Commerce : votre part du jour, puis le tableau de la chaîne avec une ligne par membre et les boutons Livrer."></a><figcaption>La part du jour et la chaîne sur la page Commerce.</figcaption></figure>
   <h3>L'historique détaillé des convois</h3>
-  <p>Un tableau par jour, sur 7, 14 ou 30 jours. Les convois sont regroupés par destinataire, à côté de la part demandée. Ceux qui sont encore en route figurent dans le tableau du jour.</p>
+  <p>Un tableau par jour, sur 7, 14 ou 30 jours. Un convoi est rangé au jour de son arrivée, à côté des autres convois du même destinataire. Le bas du tableau donne le total du jour et celui de chaque expéditeur.</p>
   <figure class="vue"><a class="capture" href="/images/historique-convois.png"><img src="/images/historique-convois.png" width="1073" height="453" loading="lazy" alt="Historique détaillé des convois : un tableau pour aujourd'hui avec un convoi en route, puis deux journées avec des convois arrivés."></a><figcaption>Trois journées de l'historique.</figcaption></figure>
 </section>
 
@@ -131,14 +132,13 @@
 
   <div id="synthese-chaine" class="partie">
   <h3 class="onglet">🔗 Onglet Chaîne</h3>
-  <p>Le suivi des livraisons de l'alliance d'après le forum. Il se consulte seulement : les demandes et les livraisons se font sur la page Commerce.</p>
+  <p>Le suivi des livraisons de l'alliance d'après le forum. Il se consulte seulement : on livre depuis la page Commerce.</p>
   <ul>
     <li><strong>En cours :</strong> les convois pas encore arrivés.</li>
-    <li><strong>Demandes de part ouvertes :</strong> bois demandé, livré, en route et restant pour chaque membre.</li>
     <li><strong>Historique :</strong> sur 7, 14 ou 30 jours, le nombre de convois et le bois livré chaque jour, ce que vous avez envoyé et reçu. Dépliez une journée pour voir ses convois.</li>
-    <li><strong>Historique par joueur :</strong> choisissez un membre pour voir le bois qu'il a reçu, mois par mois et par expéditeur. Les mois terminés viennent du bilan que son extension écrit dans son sujet du forum.</li>
+    <li><strong>Historique par joueur :</strong> choisissez un membre pour voir le bois qu'il a reçu, mois par mois et par expéditeur. Un mois terminé n'est lu qu'une fois sur le forum.</li>
   </ul>
-  <figure class="vue"><a class="capture" href="/images/onglet-chaine.png"><img src="/images/onglet-chaine.png" width="843" height="308" loading="lazy" alt="Onglet Chaîne : une demande de part ouverte et l'historique de deux journées."></a><figcaption>Les demandes ouvertes et l'historique.</figcaption></figure>
+  <figure class="vue"><a class="capture" href="/images/onglet-chaine.png"><img src="/images/onglet-chaine.png" width="843" height="308" loading="lazy" alt="Onglet Chaîne : l'historique de deux journées."></a><figcaption>L'historique de l'onglet Chaîne.</figcaption></figure>
 </div>
 
   <div id="synthese-fraicheur" class="partie">
@@ -157,7 +157,7 @@
   <h2>Sur toutes les pages</h2>
   <div class="cote"><div>
   <h3>Le bandeau d'icônes</h3>
-  <p>À droite ou en bas, il ouvre quatre fenêtres sans quitter la page : Demandes de convois, Armée, Historique TDC et Préférences. Une pastille rouge indique le nombre de demandes de part ouvertes.</p>
+  <p>À droite ou en bas, il ouvre quatre fenêtres sans quitter la page : Convois de l'alliance, Armée, Historique TDC et Préférences. Une pastille rouge additionne les membres à livrer et les convois en route vers vous.</p>
   <h3>La boîte Alliance</h3>
   <p>Dans la colonne de gauche, sous Compte+, la liste des membres : activité, rang, terrain et niveaux. Un clic sur un nom ouvre son profil. Des icônes signalent un membre colonisé, un membre à votre portée et un membre qui peut vous attaquer. Le rappel des convois est juste en dessous.</p>
   <h3>La boîte Compte+, si vous ne l'avez pas</h3>
@@ -170,7 +170,7 @@
 <section id="forum">
   <h2>Forum de l'alliance</h2>
   <p>La page garde son aspect. Une section « Convois Allianzzz » y est créée une seule fois, quand un administrateur du forum l'ouvre avec l'extension.</p>
-  <p>Chaque joueur y a un sujet par mois, dont le titre dit où en est sa demande. Chaque événement y est un message lisible par tous : demande de part, convoi envoyé, reçu ou annulé, clôture, et un bilan en fin de mois. Ne supprimez pas les anciens sujets : ils gardent l'historique. Ne modifiez pas ces messages, l'extension s'en sert pour le suivi.</p>
+  <p>Chaque joueur équipé y a un sujet, « Entrepôt de… », dont le titre donne sa place libre. Les convois sont notés dans un sujet par jour d'arrivée, un message par convoi, lisible par tous. Ne supprimez pas ces sujets : ils gardent l'historique. Ne modifiez pas ces messages, l'extension s'en sert pour le suivi.</p>
 </section>
 
 <section id="lues">

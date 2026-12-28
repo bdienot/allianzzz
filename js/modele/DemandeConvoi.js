@@ -1,22 +1,22 @@
 /*
  * modele/DemandeConvoi.js
- * Demande de convoi de l'alliance (pommes, bois) et convois envoyés pour elle, relus des messages de son sujet du forum.
+ * Messages des convois sur le forum de l'alliance, et relecture des demandes de convoi des versions précédentes.
  **********************************************************************/
 
 /**
-* Une demande de convoi est une suite de messages du sujet mensuel de son demandeur (ForumConvois.demandesDuSujet), ou un
-* sujet entier pour celles des versions précédentes. Chaque événement y est un message ajouté par celui qui agit, jamais une réécriture du message d'un autre : la demande elle-même (premier
-* message, par le demandeur), sa clôture (par le demandeur), les convois envoyés et leurs
-* annulations (par l'expéditeur), les convois reçus d'après les messages du jeu (type r, par le demandeur : i id du
-* message du jeu, j expéditeur, c convoi annoncé rapproché), les convois en route vers lui que leur expéditeur n'a pas
-* annoncés (type e, par le demandeur : j expéditeur). Un message a une partie lisible par les joueurs et une dernière ligne pour l'extension :
-* « ALZ1;type;cle=valeur;… » (n : pommes, m : bois, e : échéance AAAA-MM-JJ, i : id du convoi, a : arrivée en secondes
-* depuis 1970). L'état se recalcule en relisant les messages dans l'ordre ; l'auteur d'un message est celui que le forum
-* affiche, une ligne d'un autre auteur que celui attendu est ignorée.
+* Un message a une partie lisible par les joueurs et une dernière ligne pour l'extension : « ALZ1;type;cle=valeur;… ».
+* L'auteur d'un message est celui que le forum affiche : une ligne d'un autre auteur que celui attendu est ignorée.
+*
+* Journal des livraisons (ForumConvois.livraisons) : l (convoi : i id, j destinataire, m bois, n pommes, a arrivée en ms, d
+* expéditeur quand c'est le destinataire qui écrit) et x (convoi retiré : i id, d auteur du message retiré).
+*
+* Les versions précédentes écrivaient des demandes : un objet de cette classe en est une, relue (depuisSujet) pour les
+* convois envoyés pour elle. Lignes d (demande), c (convoi, par l'expéditeur), e (convoi en route, par le demandeur), r (convoi
+* reçu, par le demandeur), x (annulation) et f (clôture) ; arrivées en secondes depuis 1970.
 *
 * @class DemandeConvoi
 * @constructor
-* @param {Object} parametres {sujet, demandeur, nourriture, materiaux, echeance, commentaire}
+* @param {Object} parametres {sujet, demandeur, nourriture, materiaux}
 */
 class DemandeConvoi
 {
@@ -26,14 +26,9 @@ class DemandeConvoi
         this.demandeur = parametres.demandeur || "";
         this.nourriture = Math.max(0, Math.floor(parametres.nourriture || 0));
         this.materiaux = Math.max(0, Math.floor(parametres.materiaux || 0));
-        // AAAA-MM-JJ, ou "" sans échéance
-        this.echeance = parametres.echeance || "";
-        this.commentaire = parametres.commentaire || "";
         // texte du premier message, renvoyé tel quel quand le titre change
         this.texte = parametres.texte || "";
         this.close = false;
-        // demande de la part du jour de la chaîne (« Demander ma part »), marquée p=1 dans sa ligne pour l'extension
-        this.part = !!parametres.part;
         // convois envoyés pour la demande : {id, expediteur, nourriture, materiaux, arrivee (ms), recu (confirmé par le demandeur)}
         this.convois = [];
         // convois reçus d'après les messages du jeu, relevés par le demandeur : {id, de, nourriture, materiaux, date (ms), convoi}
@@ -85,62 +80,6 @@ class DemandeConvoi
         return parts.join(" et ") || "rien";
     }
     /**
-    * Titre du sujet : « [Ouverte] Pseudo : 400k pommes, 2M bois » ; « [Close] … » une fois close.
-    */
-    static titre(demandeur, nourriture, materiaux, close = false)
-    {
-        const court = (n) => numeral(n).format("0.[0]a").replace(/\s/g, "");
-        const parts = [];
-        if(nourriture) parts.push(court(nourriture) + " pommes");
-        if(materiaux) parts.push(court(materiaux) + " bois");
-        return `${close ? DemandeConvoi.CLOSE : DemandeConvoi.OUVERTE} ${demandeur} : ${parts.join(", ") || "rien"}`;
-    }
-    /**
-    * Premier message du sujet : la demande.
-    */
-    static messageDemande({nourriture, materiaux, echeance = "", commentaire = "", part = false, id = ""})
-    {
-        const pour = echeance ? `, pour le ${moment(echeance, "YYYY-MM-DD").format("DD/MM/YYYY")}` : "";
-        const note = DemandeConvoi.nettoyer(commentaire);
-        return `Demande de convoi : ${DemandeConvoi.quantites(nourriture, materiaux)}${pour}.\n${note ? note + "\n" : ""}`
-            + `Envoyez avec Allianzzz (page Commerce) pour que le convoi soit compté.\n`
-            + DemandeConvoi.ligne("d", {n : nourriture, m : materiaux, e : echeance, p : part ? 1 : "", i : id});
-    }
-    /**
-    * Premier message du sujet mensuel d'un joueur. Sans ligne pour l'extension : il est renvoyé à chaque changement de titre.
-    */
-    static messageSujet(pseudo, mois)
-    {
-        return `Suivi des convois de ${DemandeConvoi.nettoyer(pseudo)} (${mois}), tenu par l'extension Allianzzz : ses demandes, les convois en route et les convois reçus sont ajoutés à la suite.\n`
-            + "Envoyez avec Allianzzz (page Commerce) pour que le convoi soit compté. Merci de ne pas modifier ces messages.";
-    }
-    /**
-    * Dernier message du sujet mensuel d'un joueur : bois reçu pendant le mois, par expéditeur (type b : m total, n convois ;
-    * j expéditeurs, q bois et c convois de chacun, séparés par des points). Rien n'est compté après lui.
-    *
-    * @param {String} mois MM/AAAA
-    * @param {Array} convois {donneur, bois}
-    */
-    static messageBilan(mois, convois)
-    {
-        const {total, nb, par} = DemandeConvoi.totaux(convois);
-        return `Bilan de ${mois} : ${nb ? `${DemandeConvoi.quantites(0, total)} reçus en ${nb} ${nb > 1 ? "convois" : "convoi"}` : "aucun convoi reçu"} (demandes de part et livraisons directes). Le suivi de ce mois est terminé.\n`
-            + par.map((p) => `- ${DemandeConvoi.nettoyer(p.de)} : ${DemandeConvoi.quantites(0, p.bois)} (${p.nb})\n`).join("")
-            + DemandeConvoi.ligne("b", {m : total, n : nb, j : par.map((p) => DemandeConvoi.encoderPseudo(p.de)).join("."), q : par.map((p) => p.bois).join("."), c : par.map((p) => p.nb).join(".")});
-    }
-    /**
-    * Bilan écrit dans un message, null si ce n'en est pas un.
-    *
-    * @return {Object|null} {total, nb, par : [{de, bois, nb}]}
-    */
-    static lireBilan(texte)
-    {
-        const ligne = DemandeConvoi.lireLigne(texte);
-        if(!ligne || ligne.type !== "b") return null;
-        const entier = (v) => Math.max(0, parseInt(v) || 0), liste = (v) => v ? String(v).split(".") : [], {m, n, j, q, c} = ligne.champs;
-        return {total : entier(m), nb : entier(n), par : liste(j).map((hexa, i) => ({de : DemandeConvoi.decoderPseudo(hexa), bois : entier(liste(q)[i]), nb : entier(liste(c)[i])})).filter((p) => p.de)};
-    }
-    /**
     * Bois et nombre de convois, en tout et par expéditeur (du plus gros au plus petit).
     */
     static totaux(convois)
@@ -156,56 +95,60 @@ class DemandeConvoi
         return {total : liste.reduce((t, p) => t + p.bois, 0), nb : liste.reduce((t, p) => t + p.nb, 0), par : liste};
     }
     /**
-    * Message du demandeur qui clôt sa demande, avec ce qu'il a reçu.
-    */
-    static messageCloture(nourriture, materiaux, auto = false)
-    {
-        if(auto === "fin") return `Demande close : journée terminée. Reçu : ${DemandeConvoi.quantites(nourriture, materiaux)} ; le reste n'est plus attendu.\n` + DemandeConvoi.ligne("f");
-        return (auto ? `Demande close automatiquement : reçu ${DemandeConvoi.quantites(nourriture, materiaux)} d'après les messages du jeu. Merci !\n`
-            : `Demande close. Reçu : ${DemandeConvoi.quantites(nourriture, materiaux)}. Merci !\n`) + DemandeConvoi.ligne("f");
-    }
-    /**
-    * Message du demandeur : convoi reçu, relevé dans les messages du jeu (« X vient de vous livrer … »). Il compte aussi
-    * les convois des membres sans l'extension, qui n'écrivent rien sur le forum.
+    * Message de l'expéditeur d'un convoi, dans le journal de son jour d'arrivée. Une version précédente le lit aussi.
     *
-    * @param {Object} recu {id (message du jeu), de, nourriture, materiaux, date (ms), convoi (id du convoi annoncé, s'il y en a un)}
-    */
-    static messageRecu({id, de, nourriture, materiaux, date, convoi = ""})
-    {
-        return `Convoi reçu de ${DemandeConvoi.nettoyer(de)} : ${DemandeConvoi.quantites(nourriture, materiaux)}, arrivé le ${DemandeConvoi.dateHeure(date)} (relevé par Allianzzz dans les messages du jeu).\n`
-            + DemandeConvoi.ligne("r", {i : id, j : DemandeConvoi.encoderPseudo(de), n : nourriture, m : materiaux, a : Math.round(date / 1000), c : convoi});
-    }
-    /**
-    * Message de l'expéditeur d'un convoi, posté une fois le convoi accepté par le jeu.
-    *
-    * @param {Object} convoi {id, nourriture, materiaux, arrivee (ms)}
-    */
-    static messageConvoi({id, nourriture, materiaux, arrivee})
-    {
-        return `Convoi envoyé : ${DemandeConvoi.quantites(nourriture, materiaux)}, arrivée le ${DemandeConvoi.dateHeure(arrivee)}.\n`
-            + DemandeConvoi.ligne("c", {i : id, n : nourriture, m : materiaux, a : Math.round(arrivee / 1000)});
-    }
-    /**
-    * Message du demandeur : convoi en route vers lui d'après la page Commerce du jeu, que son expéditeur (sans l'extension)
-    * n'a pas annoncé.
-    *
-    * @param {Object} convoi {id, de, nourriture, materiaux, arrivee (ms)}
-    */
-    static messageEntrant({id, de, nourriture, materiaux, arrivee})
-    {
-        return `Convoi en route de ${DemandeConvoi.nettoyer(de)} : ${DemandeConvoi.quantites(nourriture, materiaux)}, arrivée le ${DemandeConvoi.dateHeure(arrivee)} (relevé par Allianzzz sur la page Commerce du jeu).\n`
-            + DemandeConvoi.ligne("e", {i : id, j : DemandeConvoi.encoderPseudo(de), n : nourriture, m : materiaux, a : Math.round(arrivee / 1000)});
-    }
-    /**
-    * Message d'une livraison directe de la part du jour (tableau de la chaîne), dans le sujet des livraisons du jour.
-    *
-    * @param {Object} convoi {id, materiaux, arrivee (ms)}
+    * @param {Object} convoi {id, materiaux, nourriture, arrivee (ms)}
     * @param {String} pseudo destinataire
     */
-    static messageLivraison({id, materiaux, arrivee}, pseudo)
+    static messageLivraison({id, materiaux, nourriture = 0, arrivee}, pseudo)
     {
-        return `Livraison directe de la part du jour : ${DemandeConvoi.quantites(0, materiaux)} pour ${DemandeConvoi.nettoyer(pseudo)}, ${arrivee > 0 ? "arrivée le " + DemandeConvoi.dateHeure(arrivee) : "arrivée non connue"}.\n`
-            + DemandeConvoi.ligne("l", {i : id, j : DemandeConvoi.encoderPseudo(pseudo), m : materiaux, a : arrivee > 0 ? Math.round(arrivee) : ""});
+        return `Convoi pour ${DemandeConvoi.nettoyer(pseudo)} : ${DemandeConvoi.quantites(nourriture, materiaux)}, arrivée le ${DemandeConvoi.dateHeure(arrivee)}.\n`
+            + DemandeConvoi.ligne("l", {i : id, j : DemandeConvoi.encoderPseudo(pseudo), m : materiaux, a : Math.round(arrivee), n : nourriture || ""});
+    }
+    /**
+    * Message du destinataire d'un convoi que son expéditeur (sans l'extension) n'a pas noté : en route d'après la page
+    * Commerce du jeu, ou reçu d'après ses messages. La ligne nomme l'expéditeur (d).
+    *
+    * @param {Object} convoi {id, donneur, destinataire, bois, nourriture, arrivee (ms), recu}
+    */
+    static messageReleve({id, donneur, destinataire, bois, nourriture = 0, arrivee, recu = false})
+    {
+        return `Convoi ${recu ? "reçu" : "en route"} de ${DemandeConvoi.nettoyer(donneur)} pour ${DemandeConvoi.nettoyer(destinataire)} : ${DemandeConvoi.quantites(nourriture, bois)}, ${recu ? "arrivé" : "arrivée"} le ${DemandeConvoi.dateHeure(arrivee)} (relevé par Allianzzz ${recu ? "dans les messages du jeu" : "sur la page Commerce du jeu"}).\n`
+            + DemandeConvoi.ligne("l", {i : id, j : DemandeConvoi.encoderPseudo(destinataire), m : bois, a : Math.round(arrivee), n : nourriture || "", d : DemandeConvoi.encoderPseudo(donneur)});
+    }
+    /**
+    * Message qui retire un convoi noté (annulé dans le jeu, ou quantité différente de celle reçue).
+    *
+    * @param {String} auteur auteur du message retiré, quand c'est le destinataire qui le retire
+    */
+    static messageAnnulation(id, auteur = "")
+    {
+        return (auteur ? `Convoi de ${DemandeConvoi.nettoyer(auteur)} retiré : annulé, ou reçu avec une autre quantité.\n` : "Convoi annulé.\n")
+            + DemandeConvoi.ligne("x", {i : id, d : auteur ? DemandeConvoi.encoderPseudo(auteur) : ""});
+    }
+    /**
+    * Message de la fiche d'un joueur : tout est dans le titre, il est renvoyé tel quel à chaque changement.
+    */
+    static messageFiche(pseudo)
+    {
+        return `Entrepôt de bois de ${DemandeConvoi.nettoyer(pseudo)} : la place libre et la capacité sont dans le titre, tenues à jour par l'extension Allianzzz pour ne pas lui envoyer trop de bois. Merci de ne pas modifier ce sujet.`;
+    }
+    /**
+    * Clôture d'une demande faite avec une version précédente.
+    */
+    static messageCloture()
+    {
+        return "Demande close : Allianzzz ne passe plus par des demandes, les convois sont notés dans le journal des livraisons du jour.\n" + DemandeConvoi.ligne("f");
+    }
+    /**
+    * Pseudo sans ligne pour l'extension (elle passerait pour celle du message).
+    */
+    static nettoyer(texte)
+    {
+        let t = String(texte || ""), avant;
+        // répété : « ALALZ1;Z1; » redonnerait « ALZ1; » après un seul passage
+        do{ avant = t; t = t.replace(/ALZ\d*;/gi, ""); }while(t !== avant);
+        return t.trim().slice(0, 300);
     }
     /**
     * Pseudo écrit dans une ligne pour l'extension (octets UTF-8 en hexadécimal : seuls chiffres et lettres y passent).
@@ -223,23 +166,6 @@ class DemandeConvoi
             return "";
         }
     }
-    /**
-    * Message de l'expéditeur d'un convoi annulé dans le jeu.
-    */
-    static messageAnnulation(id)
-    {
-        return "Convoi annulé.\n" + DemandeConvoi.ligne("x", {i : id});
-    }
-    /**
-    * Commentaire du demandeur, sans ligne pour l'extension (elle passerait pour la sienne).
-    */
-    static nettoyer(texte)
-    {
-        let t = String(texte || ""), avant;
-        // répété : « ALALZ1;Z1; » redonnerait « ALZ1; » après un seul passage
-        do{ avant = t; t = t.replace(/ALZ\d*;/gi, ""); }while(t !== avant);
-        return t.trim().slice(0, 300);
-    }
     /* ------------------------------------------------------------------ */
     /* ---- Relecture d'un sujet ---------------------------------------- */
     /* ------------------------------------------------------------------ */
@@ -253,20 +179,14 @@ class DemandeConvoi
     static depuisSujet(sujet, maintenant = Date.now())
     {
         const messages = [...(sujet.messages || [])].sort((a, b) => Number(a.id) - Number(b.id)),
-            entier = (v) => Math.max(0, parseInt(v) || 0),
-            date = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : "";
+            entier = (v) => Math.max(0, parseInt(v) || 0);
         if(!messages.length) return null;
         const premiere = DemandeConvoi.lireLigne(messages[0].texte);
         if(!premiere || premiere.type !== "d") return null;
         const demande = new DemandeConvoi({sujet : sujet.id, demandeur : messages[0].auteur, nourriture : entier(premiere.champs.n),
-            materiaux : entier(premiere.champs.m), echeance : date(premiere.champs.e), texte : messages[0].texte, part : premiere.champs.p === "1"});
+            materiaux : entier(premiere.champs.m), texte : messages[0].texte});
         // date de la demande, telle que le forum l'affiche (« 07 déc. à 16h33 »)
         demande.date = messages[0].date || "";
-        demande.commentaire = String(messages[0].texte).split("\n").slice(1).filter((l) => !/ALZ1;|^Envoyez avec Allianzzz/.test(l)).join("\n").trim();
-        // demande de part publiée par une version sans marque p : reconnue à son commentaire « Part du jour (chaîne) »,
-        // bois seul et sans échéance
-        if(premiere.champs.p === undefined && !demande.nourriture && demande.materiaux > 0 && !demande.echeance
-            && demande.commentaire === (typeof Chaine !== "undefined" ? Chaine.COMMENTAIRE : "Part du jour (chaîne)")) demande.part = true;
         for(const message of messages.slice(1)){
             const ligne = DemandeConvoi.lireLigne(message.texte);
             if(!ligne) continue;
@@ -355,75 +275,6 @@ class DemandeConvoi
         const egal = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
         return convois.find((c) => !c.recu && c.annonce && egal(c.expediteur, recu.de) && c.annonce.n === recu.nourriture
             && c.annonce.m === recu.materiaux && Math.abs(c.arrivee - recu.date) <= DemandeConvoi.ECART_RECU) || null;
-    }
-    /* ------------------------------------------------------------------ */
-    /* ---- État -------------------------------------------------------- */
-    /* ------------------------------------------------------------------ */
-    /**
-    * Livré (convois arrivés), en route et reste à envoyer, par ressource.
-    *
-    * @param {Number} maintenant ms
-    * @return {Object} {livre : {n, m}, route : {n, m}, reste : {n, m}}
-    */
-    bilan(maintenant = Date.now())
-    {
-        const livre = {n : 0, m : 0}, route = {n : 0, m : 0};
-        for(const c of this.convois){
-            const cible = c.arrivee <= maintenant ? livre : route;
-            cible.n += c.nourriture;
-            cible.m += c.materiaux;
-        }
-        return {livre, route, reste : {n : Math.max(0, this.nourriture - livre.n - route.n), m : Math.max(0, this.materiaux - livre.m - route.m)}};
-    }
-    /**
-    * Livré et en route, chargements réels (à afficher).
-    *
-    * @return {Object} {livre : {n, m}, route : {n, m}}
-    */
-    bilanReel(maintenant = Date.now())
-    {
-        const livre = {n : 0, m : 0}, route = {n : 0, m : 0};
-        for(const c of this.convois){
-            const cible = c.arrivee <= maintenant ? livre : route, reel = DemandeConvoi.reel(c);
-            cible.n += reel.n;
-            cible.m += reel.m;
-        }
-        return {livre, route};
-    }
-    /**
-    * Vrai quand tout est livré d'après les messages du sujet (rien en route ni à envoyer) : le demandeur peut la clore.
-    * N'importe quel membre peut écrire un message de convoi : c'est une indication, que le demandeur confirme en close.
-    */
-    estComplete(maintenant = Date.now())
-    {
-        const {route, reste} = this.bilan(maintenant);
-        return !reste.n && !reste.m && !route.n && !route.m;
-    }
-    /**
-    * Demande de part faite un jour passé (heure de Paris) : à minuit, la part de la veille n'est plus attendue. Le
-    * demandeur la clôt (reste abandonné) et peut demander la part du jour ; les autres membres ne la servent plus. Date
-    * illisible : la demande est gardée.
-    */
-    estExpiree(maintenant = Date.now())
-    {
-        if(!this.part || !this.date || typeof ForumConvois === "undefined" || typeof Chaine === "undefined") return false;
-        const jour = ForumConvois.jourForum(this.date, maintenant);
-        return !!jour && jour < Chaine.jour(maintenant);
-    }
-    /**
-    * Vrai quand les messages du jeu montrent tout reçu : la demande peut être close sans que le demandeur clique.
-    */
-    estRecue()
-    {
-        return (this.nourriture > 0 || this.materiaux > 0) && this.recu.n >= this.nourriture && this.recu.m >= this.materiaux;
-    }
-    /**
-    * Vrai si l'échéance est passée et qu'il reste quelque chose à envoyer.
-    */
-    estEnRetard(maintenant = Date.now())
-    {
-        const {reste} = this.bilan(maintenant);
-        return !!this.echeance && (reste.n > 0 || reste.m > 0) && moment(maintenant).isAfter(moment(this.echeance, "YYYY-MM-DD").endOf("day"));
     }
 }
 DemandeConvoi.MARQUE = "ALZ1";

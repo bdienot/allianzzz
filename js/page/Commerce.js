@@ -1,6 +1,6 @@
 /*
  * page/Commerce.js
- * Page commerce.php : convois en cours et demandes de convois de l'alliance.
+ * Page commerce.php : convois en cours et convois de l'alliance.
  * Hraesvelg
  **********************************************************************/
 
@@ -25,7 +25,7 @@ class PageCommerce
         this._convois = PageCommerce.lireConvois();
         // convois en cours enregistrés pour la boîte Compte+ (sans le Compte+ du jeu)
         if(!Jeu.comptePlus) this.plus();
-        // demandes de convois de l'alliance (forum)
+        // convois de l'alliance (forum)
         new CommerceConvois(this._convois).executer();
         return this;
     }

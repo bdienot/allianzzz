@@ -129,7 +129,7 @@ class PageFourmiliere
         return this;
     }
     /**
-    * Affiche l'onglet Chaîne : convois de la chaîne en cours, demandes de part ouvertes et historique des derniers jours,
+    * Affiche l'onglet Chaîne : convois de l'alliance en route et historique des derniers jours,
     * d'après le forum de l'alliance (lecture seule).
     *
     * @method afficherChaine
@@ -141,41 +141,36 @@ class PageFourmiliere
         if(typeof ForumConvois === "undefined" || typeof VueChaine === "undefined") return this;
         this._joursChaine = jours;
         // seule la dernière lecture demandée s'affiche (clics rapides sur 7 / 14 / 30 jours ou Actualiser)
-        const jeton = this._jetonChaine = (this._jetonChaine || 0) + 1;
+        const jeton = this._jetonChaine = (this._jetonChaine || 0) + 1, debut = ForumConvois.jourAvant(Chaine.jour(), jours - 1);
         const moi = typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "", maintenant = Date.now(),
             periode = (n) => `<button type="button" class="o_button o_ar_filtre o_ch_periode${jours === n ? " o_ar_filtreActif" : ""}" aria-pressed="${jours === n}" data-jours="${n}">${n} jours</button>`,
-            remplir = (suivi) => {
+            remplir = (convois) => {
                 if(this._joueurChaine) this._joueurChaine.detach();
                 conteneur.html(`
-                    <div class="o_fm_bloc o_ar_bloc"><h3>🚚 En cours</h3>${VueChaine.enCours(suivi, moi, maintenant)}</div>
-                    <div class="o_fm_bloc o_ar_bloc"><h3>📋 Demandes de part ouvertes</h3>${VueChaine.demandesOuvertes(suivi, moi)}</div>
+                    <div class="o_fm_bloc o_ar_bloc"><h3>🚚 En cours</h3>${VueChaine.enCours(convois, moi, maintenant)}</div>
                     <div class="o_fm_bloc o_ar_bloc"><h3>📜 Historique</h3><p class="o_ar_filtres"><span class="o_segments">${periode(7)}${periode(14)}${periode(30)}</span></p>
-                        ${VueChaine.historique(suivi, moi, maintenant)}
-                        <p class="o_ar_note">D'après le forum de l'alliance : convois des demandes faites avec « Demander ma part » et livraisons directes
-                        (« Livrer » du tableau de la chaîne). Un convoi est rangé au jour de la demande ou de la livraison : servir aujourd'hui la demande
-                        d'hier le range hier, alors que le compteur « Envoyé aujourd'hui » de la boîte Convois le compte aujourd'hui. Vos convois sont en gras.
+                        ${VueChaine.historique(convois, moi, maintenant)}
+                        <p class="o_ar_note">D'après le forum de l'alliance : tous les convois entre membres repérés grâce à l'extension de l'expéditeur ou du
+                        destinataire. Un convoi est rangé au jour de son arrivée. Les vôtres sont en gras.
                         · <button type="button" id="o_ch_actualiser" class="o_button">Actualiser</button></p></div>`);
                 $("#o_ch_actualiser").click(() => this.afficherChaine());
                 conteneur.find(".o_ch_periode").click((e) => this.afficherChaine(Number($(e.currentTarget).data("jours"))));
-                conteneur.append(this._joueurChaine = this._joueurChaine || this._blocJoueur(suivi, moi));
+                conteneur.append(this._joueurChaine = this._joueurChaine || this._blocJoueur(convois, moi));
             };
         // historique par joueur déjà affiché : retiré le temps de la mise à jour, puis remis tel quel
         if(this._joueurChaine) this._joueurChaine.detach();
         // affichage immédiat des données en cache
-        const cache = typeof Donnees !== "undefined" ? Donnees.lireStockage(ForumConvois.CLE_CACHE, {}) : {};
-        if(Object.keys(cache).length) try{
-            const apercu = ForumConvois.extraireHistorique(cache, jours, maintenant);
-            if(apercu) remplir(apercu);
-            else conteneur.html("<p class='o_ar_vide'>Lecture des convois de la chaîne sur le forum…</p>");
-        }catch(e){ conteneur.html("<p class='o_ar_vide'>Lecture des convois de la chaîne sur le forum…</p>"); }
-        else conteneur.html("<p class='o_ar_vide'>Lecture des convois de la chaîne sur le forum…</p>");
-        new ForumConvois().historiqueChaine(jours, maintenant).then((suivi) => {
+        const apercu = ForumConvois.convoisEnCache(debut, maintenant), forum = new ForumConvois();
+        if(apercu.length) remplir(apercu);
+        else conteneur.html("<p class='o_ar_vide'>Lecture des convois sur le forum…</p>");
+        forum.convois(debut, "", maintenant).then((convois) => {
             if(jeton !== this._jetonChaine) return;
-            if(!suivi){
-                conteneur.html(`<p class='o_ar_vide'>La section « ${ForumConvois.NOM_SECTION} » n'existe pas encore sur le forum : aucun convoi de la chaîne à suivre.</p>`);
+            if(!convois){
+                conteneur.html(`<p class='o_ar_vide'>La section « ${ForumConvois.NOM_SECTION} » n'existe pas encore sur le forum : aucun convoi à suivre.</p>`);
                 return;
             }
-            remplir(suivi);
+            remplir(convois);
+            if(forum.incomplet) conteneur.prepend("<p class='o_ar_vide'>Un sujet du forum n'a pas pu être lu : l'historique est incomplet.</p>");
         }).catch((erreur) => {
             if(jeton !== this._jetonChaine) return;
             console.warn("Allianzzz : onglet Chaîne non affiché", erreur);
@@ -186,17 +181,17 @@ class PageFourmiliere
     /**
     * Bloc « Historique par joueur » de l'onglet Chaîne : rien n'est lu avant le clic sur « Afficher ».
     */
-    _blocJoueur(suivi, moi)
+    _blocJoueur(convois, moi)
     {
         const membres = typeof Alliance !== "undefined" && Alliance.membresActuels ? Object.keys(Alliance.membresActuels() || {}) : [], pseudos = new Map();
-        for(const p of [moi, ...membres, ...suivi.convois.map((c) => c.destinataire)]) if(p && !pseudos.has(p.toLowerCase())) pseudos.set(p.toLowerCase(), p);
+        for(const p of [moi, ...membres, ...convois.map((c) => c.destinataire)]) if(p && !pseudos.has(p.toLowerCase())) pseudos.set(p.toLowerCase(), p);
         const bloc = $(`<div id="o_ch_joueur" class="o_fm_bloc o_ar_bloc"><h3>👤 Historique par joueur</h3>
             <p class="o_ar_filtres"><select id="o_ch_pseudo" aria-label="Joueur">${[...pseudos.values()].sort((a, b) => a.localeCompare(b)).map((p) =>
                 `<option value="${Texte.echapper(p)}"${VueChaine.estMoi(p, moi) ? " selected" : ""}>${Texte.echapper(p)}</option>`).join("")}</select>
                 <button type="button" id="o_ch_joueurAfficher" class="o_button">Afficher</button></p>
             <div id="o_ch_joueurResultat"></div>
-            <p class="o_ar_note">Tous les convois de la chaîne reçus par un joueur, d'après ses sujets mensuels du forum. Un mois terminé n'est lu qu'une fois.
-            « Partiel » : mois sans bilan, dont les livraisons directes de plus de ${ForumConvois.JOURS_HISTORIQUE} jours ne sont pas comptées.</p></div>`);
+            <p class="o_ar_note">Le bois reçu par un joueur, d'après tous les journaux de livraisons du forum. Un mois terminé n'est lu qu'une fois.
+            « Partiel » : un sujet du forum n'a pas pu être lu.</p></div>`);
         bloc.find("#o_ch_joueurAfficher").click(async (e) => {
             const bouton = $(e.currentTarget).prop("disabled", true), pseudo = bloc.find("#o_ch_pseudo").val(), resultat = bloc.find("#o_ch_joueurResultat"),
                 // demandé par un clic : passe avant les lectures de la synthèse

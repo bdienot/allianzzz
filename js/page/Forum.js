@@ -1,11 +1,11 @@
 /*
  * page/Forum.js
- * Page alliance.php?forum_menu : section des demandes de convois.
+ * Page alliance.php?forum_menu : section des convois.
  * Hraesvelg ; client du forum déplacé dans service/ForumAlliance.js.
  **********************************************************************/
 
 /**
- * Page du forum d'alliance : à chaque affichage de la liste des sections, la section des demandes de convois est
+ * Page du forum d'alliance : à chaque affichage de la liste des sections, la section des convois est
  * retenue (ou créée par un administrateur). La page sert de client du forum (ForumAlliance) à ForumConvois.
  *
  * @class PageForum
@@ -42,14 +42,14 @@ class PageForum extends ForumAlliance
     }
 
     /**
-     * Section des demandes de convois, quand la liste des sections est affichée
+     * Section des convois, quand la liste des sections est affichée
      *
      * @method traitementSection
      * @return {PageForum} Instance de la classe pour le chaînage
      */
     traitementSection()
     {
-        // section des demandes de convois : retenue si elle existe, créée par un administrateur sinon
+        // section des convois : retenue si elle existe, créée par un administrateur sinon
         if ($("#cat_forum").length && typeof ForumConvois !== "undefined") {
             new ForumConvois(this).preparer();
         }

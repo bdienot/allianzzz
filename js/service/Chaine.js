@@ -6,11 +6,9 @@
 /**
 * La production de bois de l'alliance (terrain de chasse × Chaine.BOIS_PAR_CM2 par jour) est partagée en parts égales :
 * chacun reçoit la différence entre la part et sa production, ou envoie son excédent. Calculée par l'extension de chaque
-* membre, à partir des terrains de la liste des membres (Alliance) : pas de calcul central, pas d'assignation. Les
-* receveurs publient une demande (bouton « Demander ma part »), les donneurs servent les demandes ouvertes.
+* membre, à partir des terrains de la liste des membres (Alliance) : pas de calcul central, pas d'assignation, pas de
+* demande. La part n'est qu'indicative : ce qui est livré est compté tel quel, en dessous ou au-dessus.
 * Simplifications : seul le bois compte, la part de la colonie d'un membre colonisé n'est pas reportée.
-* Le bois envoyé pour les demandes est compté par jour (Chaine.compter), pour le compteur du donneur.
-* Pas de préférence pour la masquer : un membre ne doit pas pouvoir sortir de la chaîne (ni lever la limite de « Livrer »).
 *
 * @class Chaine
 */
@@ -65,37 +63,56 @@ class Chaine
         return Chaine.parts(membres, {pseudo : typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "", terrain});
     }
     /**
-    * La part du joueur parmi `parts` (null s'il n'y est pas).
+    * Place libre probable dans l'entrepôt d'un membre : celle de sa fiche, moins sa production et les convois arrivés
+    * depuis. null sans fiche, ou si elle a plus de DUREE_FICHE.
     */
-    static maPart(parts, pseudo)
+    static placeEstimee(fiche, production, arriveDepuis, maintenant = Date.now())
     {
-        if(!parts) return null;
-        const cherche = String(pseudo || "").toLowerCase();
-        return parts.membres.find((m) => m.pseudo.toLowerCase() === cherche) || null;
+        if(!fiche || maintenant - fiche.date > Chaine.DUREE_FICHE) return null;
+        return Math.max(0, Math.floor(fiche.libre - production * Math.max(0, maintenant - fiche.date) / 86400000 - arriveDepuis));
     }
     /**
-    * Bois à demander : la part, limitée à la place libre de l'entrepôt de matériaux (inconnue : la part entière).
+    * État du jour de chaque membre : reçu aujourd'hui (convois arrivés aujourd'hui, heure de Paris), en route (quel que soit
+    * leur jour d'arrivée), envoyé (arrivé aujourd'hui ou en route), et bois qu'il est encore utile de lui livrer.
     *
-    * @param {Number} part
-    * @param {Number|null} placeLibre
+    * À livrer : le plus petit de « part − reçu − en route » et « place libre − en route ». Tout ce qui est en route est
+    * déduit, même ce qui arrive demain : le soir, plusieurs livreurs enverraient sinon la même part.
+    *
+    * @param {Object} donnees {parts (Chaine.parts), convois (ForumConvois), fiches (Map), moi, placeLibre (celle du joueur, null si inconnue)}
+    * @return {Array} [{pseudo, part, production, mien, libre (null : inconnue), equipe (a une fiche), recu, enRoute : [convois], route, envoye, aLivrer}]
     */
-    static aDemander(part, placeLibre)
+    static etats({parts, convois = [], fiches = new Map(), moi = "", placeLibre = null}, maintenant = Date.now())
     {
-        if(!(part > 0)) return 0;
-        return Number.isFinite(placeLibre) && placeLibre >= 0 ? Math.min(part, Math.floor(placeLibre)) : part;
+        if(!parts) return [];
+        const jour = Chaine.jour(maintenant), somme = (liste) => liste.reduce((t, c) => t + c.bois, 0), enRoute = (c) => c.arrivee > maintenant;
+        return parts.membres.map((m) => {
+            const cle = m.pseudo.toLowerCase(), mien = cle === String(moi).toLowerCase(), fiche = fiches.get(cle) || null,
+                siens = convois.filter((c) => String(c.destinataire).toLowerCase() === cle), route = siens.filter(enRoute).sort((a, b) => a.arrivee - b.arrivee),
+                recu = somme(siens.filter((c) => !enRoute(c) && c.jour === jour)), bois = somme(route),
+                libre = mien && placeLibre !== null ? placeLibre : Chaine.placeEstimee(fiche, m.production, fiche ? somme(siens.filter((c) => !enRoute(c) && c.arrivee > fiche.date)) : 0, maintenant),
+                aLivrer = Math.max(0, Math.floor(Math.min(m.part - recu - bois, libre === null ? Infinity : libre - bois)));
+            return {pseudo : m.pseudo, part : m.part, production : m.production, mien, libre, equipe : !!fiche || mien, recu, enRoute : route, route : bois,
+                envoye : somme(convois.filter((c) => String(c.donneur).toLowerCase() === cle && (enRoute(c) || c.jour === jour))), aLivrer};
+        });
+    }
+    /**
+    * Capacité de l'entrepôt de matériaux du joueur, null si son niveau est inconnu.
+    */
+    static capacite()
+    {
+        const niveau = parseInt(typeof monProfil !== "undefined" && monProfil && monProfil.niveauConstruction ? monProfil.niveauConstruction[CONSTR.ENTREPOT_MATERIAUX] : NaN);
+        return Number.isInteger(niveau) && niveau >= 0 ? Couts.capaciteEntrepot(niveau) : null;
     }
     /**
     * Place libre de l'entrepôt de matériaux (niveau connu et stock lisible), sinon null.
     */
     static placeLibre()
     {
-        const niveau = parseInt(typeof monProfil !== "undefined" && monProfil && monProfil.niveauConstruction ? monProfil.niveauConstruction[CONSTR.ENTREPOT_MATERIAUX] : NaN),
-            stock = typeof Jeu !== "undefined" ? Jeu.materiaux : NaN;
-        if(!Number.isInteger(niveau) || niveau < 0 || !Number.isFinite(stock)) return null;
-        return Math.max(0, Couts.capaciteEntrepot(niveau) - stock);
+        const capacite = Chaine.capacite(), stock = typeof Jeu !== "undefined" ? Jeu.materiaux : NaN;
+        return capacite === null || !Number.isFinite(stock) ? null : Math.max(0, capacite - stock);
     }
     /**
-    * Jour courant à Paris (heure du jeu), clé du compteur.
+    * Jour (YYYY-MM-DD) d'un instant à Paris (heure du jeu).
     */
     static jour(instant = Date.now())
     {
@@ -147,56 +164,8 @@ class Chaine
         };
         return murale - decalage(murale - decalage(murale));
     }
-    /**
-    * Bois envoyé aujourd'hui pour les demandes de l'alliance (0 un autre jour).
-    */
-    static envoyeAujourdhui(instant = Date.now())
-    {
-        const compteur = Donnees.lireStockage(Chaine.CLE_JOUR);
-        return compteur && compteur.jour === Chaine.jour(instant) ? Math.max(0, Number(compteur.bois) || 0) : 0;
-    }
-    /**
-    * Ajoute (ou retire, quantité négative : convoi annulé) du bois au compteur du jour.
-    */
-    static compter(bois, instant = Date.now())
-    {
-        if(!Number.isFinite(bois) || !bois) return;
-        Donnees.ecrireStockage(Chaine.CLE_JOUR, {jour : Chaine.jour(instant), bois : Math.max(0, Chaine.envoyeAujourdhui(instant) + bois)});
-    }
-    /**
-    * Part déjà demandée aujourd'hui (« Demander ma part ») : une fois la demande close, le bouton ne revient que le
-    * lendemain (sinon la part du jour serait reçue deux fois).
-    */
-    static demandeeAujourdhui(instant = Date.now())
-    {
-        return String(localStorage.getItem(Chaine.CLE_DEMANDE) || "").split("|")[0] === Chaine.jour(instant);
-    }
-    /**
-    * Note la part demandée aujourd'hui (« jour|instant ») : l'instant laisse au forum le temps de montrer la demande.
-    */
-    static noterDemande(instant = Date.now())
-    {
-        localStorage.setItem(Chaine.CLE_DEMANDE, Chaine.jour(instant) + "|" + instant);
-    }
-    /**
-    * Oublie la part notée quand le forum, lu en entier, ne montre aucune demande de part faite aujourd'hui (sujets
-    * supprimés, publication finalement refusée) : le forum fait foi. Une note de moins de DELAI_DEMANDE est gardée.
-    */
-    static oublierDemande(instant = Date.now())
-    {
-        const [jour, quand] = String(localStorage.getItem(Chaine.CLE_DEMANDE) || "").split("|");
-        if(!jour) return;
-        if(jour === Chaine.jour(instant) && Number(quand) && instant - Number(quand) >= 0 && instant - Number(quand) < Chaine.DELAI_DEMANDE) return;
-        localStorage.removeItem(Chaine.CLE_DEMANDE);
-    }
 }
 // bois produit par cm² de terrain de chasse et par jour (règle de la feuille de l'alliance)
 Chaine.BOIS_PAR_CM2 = 48;
-// compteur du bois envoyé pour les demandes : {jour, bois}
-Chaine.CLE_JOUR = "allianzzz_chaineJour";
-// jour de la dernière part demandée
-Chaine.CLE_DEMANDE = "allianzzz_chaineDemande";
-// délai pendant lequel une part notée est gardée même si le forum ne montre pas encore la demande (ms)
-Chaine.DELAI_DEMANDE = 5 * 60 * 1000;
-// commentaire des demandes publiées par « Demander ma part »
-Chaine.COMMENTAIRE = "Part du jour (chaîne)";
+// place libre publiée depuis plus longtemps : trop ancienne pour compter dessus (ms)
+Chaine.DUREE_FICHE = 24 * 3600 * 1000;

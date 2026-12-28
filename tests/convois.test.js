@@ -1,4 +1,4 @@
-// Tests : demandes de convois (DemandeConvoi, ForumConvois) sur les vraies réponses du forum d'alliance
+// Tests : convois de l'alliance (DemandeConvoi, ForumConvois) sur les vraies réponses du forum d'alliance
 // gardées dans scratchpad/forum, et sur des sujets simulés (rendu du forum : <br />, &#039;, crayon « Modifier »).
 const {JSDOM} = require("jsdom"), fs = require("fs"), vm = require("vm"), path = require("path");
 const repo = (process.argv[2] || require("path").join(__dirname, "..")), FORUM = path.join(__dirname, "donnees", "forum");
@@ -22,6 +22,7 @@ for(const f of ["js/donnees/constantes.js", "js/commun/Donnees.js", "js/commun/T
     src += "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/gm)].map((m) => `globalThis.${m[1]} = ${m[1]};`).join("");
     vm.runInContext(src, ctx, {filename : f});
 }
+w.TextEncoder = TextEncoder; w.TextDecoder = TextDecoder;
 w.monProfil = {pseudo : "Fourmilion"};
 const {DemandeConvoi : D, ForumConvois : F, ForumAlliance : FA, Dom : U} = w;
 const xml = (html, cible = "alliance") => `<?xml version="1.0" encoding="utf-8" ?><xjx><cmd n="as" t="xiti" p="innerHTML"><![CDATA[]]></cmd><cmd n="as" t="${cible}" p="innerHTML"><![CDATA[${html}]]></cmd></xjx>`;
@@ -60,10 +61,16 @@ verifier("message de joueur contenant la phrase : pas un refus", !FA.accesRefuse
 verifier("écriture : réponse avec un message contenant la phrase acceptée", (() => { try { FA.verifierEcriture(docXml(xml(`<div class="auteurForum">x</div><div class="messageForum"><div id="editMessage9">${REFUS}</div></div>`))); return true; } catch(e){ return false; } })());
 
 // ---- 2. Messages, titre, lignes pour l'extension ----
-verifier("titre", D.titre("Fourmilion", 400000, 2000000) === "[Ouverte] Fourmilion : 400k pommes, 2M bois" && D.titre("Fourmilion", 0, 1500, true) === "[Close] Fourmilion : 1,5k bois", D.titre("Fourmilion", 0, 1500, true));
-const mDem = D.messageDemande({nourriture : 400000, materiaux : 0, echeance : "2026-12-20", commentaire : "Pour la ponte ALZ1;f"});
-verifier("message de demande lisible", mDem.startsWith("Demande de convoi : 400 000 pommes, pour le 20/12/2026.\nPour la ponte f\n"), JSON.stringify(mDem));
-verifier("ligne de la demande", JSON.stringify(D.lireLigne(mDem)) === JSON.stringify({type : "d", champs : {n : "400000", m : "0", e : "2026-12-20"}}), JSON.stringify(D.lireLigne(mDem)));
+// messages des versions précédentes, encore relus
+const secondes = (t) => Math.round(t / 1000),
+    mDemande = ({nourriture = 0, materiaux = 0, echeance = "", part = false}, texte = "") => "Demande de convoi : x.\n" + texte + "\n" + D.ligne("d", {n : nourriture, m : materiaux, e : echeance, p : part ? 1 : ""}),
+    mConvoi = ({id, nourriture = 0, materiaux = 0, arrivee}) => "Convoi envoyé : x.\n" + D.ligne("c", {i : id, n : nourriture, m : materiaux, a : secondes(arrivee)});
+const quand = Date.UTC(2026, 11, 28, 18, 27), mLiv = D.messageLivraison({id : "k1", materiaux : 12088532, nourriture : 500, arrivee : quand}, "Élodie ALZ1;f");
+verifier("message de l'expéditeur : lisible, une seule ligne pour l'extension", /^Convoi pour Élodie f : 500 pommes et 12 088 532 bois, arrivée le 28\/12 à 19h27\.\n/.test(mLiv.replace(/\s/g, (c) => c === "\n" ? c : " ")) && (mLiv.match(/ALZ1;/g) || []).length === 1, JSON.stringify(mLiv));
+const champs = D.lireLigne(mLiv).champs;
+verifier("ligne relue : id, bois, pommes, arrivée", champs.i === "k1" && champs.m === "12088532" && champs.n === "500" && Number(champs.a) === quand && !champs.d, JSON.stringify(champs));
+const mRel = D.messageReleve({id : "r7", donneur : "Yoyo", destinataire : "Zorg", bois : 451847, arrivee : quand, recu : true});
+verifier("message du destinataire : nomme l'expéditeur", /^Convoi reçu de Yoyo pour Zorg/.test(mRel) && D.decoderPseudo(D.lireLigne(mRel).champs.d) === "Yoyo", mRel);
 verifier("sans ligne : null", D.lireLigne("Merci !") === null);
 
 // ---- 3. Relecture d'un sujet simulé (rendu du forum) ----
@@ -75,44 +82,25 @@ const rendre = (auteur, texte, premier = false) => {
 };
 const maintenant = Date.UTC(2026, 11, 18, 12, 0, 0);
 const arrive = maintenant - 3600e3, enRoute = maintenant + 7200e3;
-const html = `<h2>${D.titre("Fourmilion", 400000, 100000)}</h2>`
-    + rendre("Fourmilion", D.messageDemande({nourriture : 400000, materiaux : 100000, echeance : "2026-12-20", commentaire : "C'est pour la ponte"}), true)
-    + rendre("brindille", D.messageConvoi({id : "a1", nourriture : 150000, materiaux : 0, arrivee : arrive}))
-    + rendre("brindille", D.messageConvoi({id : "a1", nourriture : 150000, materiaux : 0, arrivee : arrive}))          // doublon ignoré
-    + rendre("pucerone", D.messageConvoi({id : "b2", nourriture : 100000, materiaux : 50000, arrivee : enRoute}))
-    + rendre("Fourmilion", D.messageConvoi({id : "z9", nourriture : 999, materiaux : 0, arrivee : arrive}))         // le demandeur ne se livre pas
-    + rendre("pucerone", D.messageConvoi({id : "c3", nourriture : 5000, materiaux : 0, arrivee : enRoute}))
+const html = `<h2>[Ouverte] Fourmilion : 400k pommes, 100k bois</h2>`
+    + rendre("Fourmilion", mDemande({nourriture : 400000, materiaux : 100000}), true)
+    + rendre("brindille", mConvoi({id : "a1", nourriture : 150000, arrivee : arrive}))
+    + rendre("brindille", mConvoi({id : "a1", nourriture : 150000, arrivee : arrive}))          // doublon ignoré
+    + rendre("pucerone", mConvoi({id : "b2", nourriture : 100000, materiaux : 50000, arrivee : enRoute}))
+    + rendre("Fourmilion", mConvoi({id : "z9", nourriture : 999, arrivee : arrive}))         // le demandeur ne se livre pas
+    + rendre("pucerone", mConvoi({id : "c3", nourriture : 5000, arrivee : enRoute}))
     + rendre("pucerone", D.messageAnnulation("c3"))
     + rendre("brindille", D.messageAnnulation("b2"))                                                                  // pas son convoi : ignoré
-    + rendre("brindille", "Demande modifiée.\nALZ1;m;n=1;m=1")                                                       // modification : n'existe plus, ignorée
     + rendre("Myrmidon42", "Bien reçu ? ;-)");
 const sujet = F.lireSujet(U.parseHtml(html), "500"), dem = D.depuisSujet(sujet);
-verifier("demande relue : demandeur, quantités, échéance, commentaire", dem && dem.demandeur === "Fourmilion" && dem.nourriture === 400000 && dem.materiaux === 100000 && dem.echeance === "2026-12-20" && dem.commentaire === "C'est pour la ponte" && dem.sujet === "500", JSON.stringify(dem));
+verifier("ancienne demande relue : demandeur et quantités", dem && dem.demandeur === "Fourmilion" && dem.nourriture === 400000 && dem.materiaux === 100000 && dem.sujet === "500", JSON.stringify(dem));
 verifier("convois : doublon, auto-livraison et annulation écartés", dem.convois.map((c) => c.id + ":" + c.expediteur).join() === "a1:brindille,b2:pucerone", dem.convois.map((c) => c.id).join());
-const b = dem.bilan(maintenant);
-verifier("bilan : livré, en route, reste", JSON.stringify(b) === JSON.stringify({livre : {n : 150000, m : 0}, route : {n : 100000, m : 50000}, reste : {n : 150000, m : 50000}}), JSON.stringify(b));
 verifier("arrivée relue à la seconde", dem.convois[1].arrivee === enRoute);
-verifier("pas complète, pas en retard avant l'échéance", !dem.estComplete(maintenant) && !dem.estEnRetard(maintenant));
-verifier("en retard après l'échéance", dem.estEnRetard(Date.UTC(2026, 11, 21, 12)));
-// modification d'une demande : retirée (aucun écran ne l'écrivait), une ligne « m » est ignorée
-const html2 = html + rendre("Fourmilion", "Demande modifiée.\nALZ1;m;n=250000;m=50000");
-const dem2 = D.depuisSujet(F.lireSujet(U.parseHtml(html2), "500"));
-verifier("modification : n'existe plus, ligne ignorée", D.messageModification === undefined && dem2.nourriture === 400000 && dem2.materiaux === 100000 && dem2.echeance === "2026-12-20");
-verifier("pas complète tant que tout n'est pas envoyé", !dem2.estComplete(maintenant) && !dem2.estComplete(enRoute + 1));
-const dem3 = D.depuisSujet(F.lireSujet(U.parseHtml(html2 + rendre("Fourmilion", D.messageCloture(250000, 50000))), "500"));
-verifier("clôture du demandeur", dem3.close === true);
-verifier("clôture d'un autre : ignorée", D.depuisSujet(F.lireSujet(U.parseHtml(html2 + rendre("brindille", D.messageCloture(1, 1))), "500")).close === false);
-verifier("sujet fermé : demande close", D.depuisSujet({...sujet, ferme : true}).close === true);
+verifier("clôture du demandeur, pas celle d'un autre ; sujet fermé : close", D.depuisSujet(F.lireSujet(U.parseHtml(html + rendre("Fourmilion", D.messageCloture())), "500")).close === true
+    && D.depuisSujet(F.lireSujet(U.parseHtml(html + rendre("brindille", D.messageCloture())), "500")).close === false && D.depuisSujet({...sujet, ferme : true}).close === true);
 // faux convois écrits à la main par un autre membre
 const faux = (texte) => D.depuisSujet(F.lireSujet(U.parseHtml(html + rendre("Myrmidon42", texte)), "500"));
-const enAvant = faux("Convoi envoyé.\nALZ1;c;i=zz;n=999999999;m=999999999;a=0");
-verifier("faux convoi arrivé en 1970 (a=0) : ignoré", enAvant.convois.length === 2 && !enAvant.estComplete(maintenant), enAvant.convois.map((c) => c.id).join());
-const enorme = faux(`Convoi envoyé.\nALZ1;c;i=zz;n=999999999;m=999999999;a=${Math.round(enRoute / 1000)}`), bz = enorme.bilan(maintenant);
-verifier("convoi démesuré : compté pour le reste de la demande seulement", enorme.convois.find((c) => c.id === "zz").nourriture === 150000 && enorme.convois.find((c) => c.id === "zz").materiaux === 50000 && bz.route.n + bz.livre.n === 400000 && bz.route.m + bz.livre.m === 100000, JSON.stringify(bz));
-const en2100 = faux("Convoi envoyé.\nALZ1;c;i=zz;n=999999999;m=999999999;a=4102444800");
-verifier("faux convoi arrivant en 2100 : ignoré, la demande reste à livrer", !en2100.convois.some((c) => c.id === "zz") && (en2100.bilan(maintenant).reste.n > 0 || en2100.bilan(maintenant).reste.m > 0));
-const sansArrivee = faux("Convoi envoyé.\nALZ1;c;i=zz;n=1000;m=0");
-verifier("convoi sans arrivée : ignoré", !sansArrivee.convois.some((c) => c.id === "zz"));
+verifier("faux convois (arrivés en 1970, en 2100, sans arrivée) : ignorés", ["n=9;m=9;a=0", "n=9;m=9;a=4102444800", "n=9;m=0"].every((l) => faux("Convoi envoyé.\nALZ1;c;i=zz;" + l).convois.length === 2));
 // cadenas : celui du jeu en fin de sujet, pas une image dans un message
 const cadenasMessage = F.lireSujet(U.parseHtml(html.replace("Bien reçu ? ;-)", `Fermé ? <img src="images/icone/lock.png"/>`)), "500");
 verifier("image de cadenas dans un message : sujet pas fermé", cadenasMessage.ferme === false && /Fermé \?/.test(cadenasMessage.messages.at(-1).texte));
@@ -156,8 +144,8 @@ const decoder = (o) => {
     FA.PAUSE_ECRITURE = 0;
 
     // ---- 4 ter. ForumConvois.ajouter : message relu dans le sujet ----
-    const ligneConvoi = D.messageConvoi({id : "k7", nourriture : 1000, materiaux : 0, arrivee : enRoute});
-    let sujetRelu = rendre("Fourmilion", D.messageDemande({nourriture : 5000, materiaux : 0}), true);
+    const ligneConvoi = D.messageLivraison({id : "k7", materiaux : 1000, arrivee : enRoute}, "Bob");
+    let sujetRelu = rendre("Fourmilion", "Premier message", true);
     const fauxEcriture = {envoyerMessage : () => Promise.resolve(), consulterSujet : () => Promise.resolve(docXml(xml(sujetRelu, "forum")))};
     verifier("message posté mais absent du sujet : erreur", /n'a pas été enregistré/.test(await echoue(new F(fauxEcriture).ajouter({sujet : "500"}, ligneConvoi)) || ""));
     sujetRelu += rendre("brindille", ligneConvoi);
@@ -167,72 +155,61 @@ const decoder = (o) => {
 
     const sectionsHtml = `<div id="cat_forum"><span class="forum673 categorie_forum">Convois</span> <span class="forum950 categorie_forum">Convois Allianzzz</span></div>`;
     const listeHtml = (reponses, dernier) => sectionsHtml.replace("forum950 categorie_forum", "forum950 ligne_paire") + `<form id="form_cat"><table>
-        <tr><td rowspan=2></td><td><a class="topic_forum" href="#" onclick="xajax_callGetTopic(500); return false;">${D.titre("Fourmilion", 400000, 100000)}</a></td><td rowspan=2><div align="right"><a href="Membre.php?Pseudo=x">x</a> <br>${dernier}</div></td></tr>
+        <tr><td rowspan=2></td><td><a class="topic_forum" href="#" onclick="xajax_callGetTopic(500); return false;">Chaîne : livraisons directes du 18/12/2026</a></td><td rowspan=2><div align="right"><a href="Membre.php?Pseudo=x">x</a> <br>${dernier}</div></td></tr>
         <tr><td><div>par <a href="Membre.php?Pseudo=Fourmilion">Fourmilion</a> | <strong>${reponses}</strong> réponses</div></td></tr>
-        <tr><td rowspan=2></td><td><a class="topic_forum" href="#" onclick="xajax_callGetTopic(501); return false;">[Close] brindille : 1k bois</a></td><td rowspan=2><div align="right">18 déc.</div></td></tr>
+        <tr><td rowspan=2></td><td><a class="topic_forum" href="#" onclick="xajax_callGetTopic(501); return false;">Entrepôt de brindille : libre 8M sur 20M (18/12 10h00)</a></td><td rowspan=2><div align="right">18 déc.</div></td></tr>
         <tr><td><div>par <a href="Membre.php?Pseudo=brindille">brindille</a> | <strong>3</strong> réponses</div></td></tr>
         <tr><td rowspan=2></td><td><a class="topic_forum" href="#" onclick="xajax_callGetTopic(502); return false;">Question sur les convois</a></td><td rowspan=2><div align="right">18 déc.</div></td></tr>
         <tr><td><div>par <a href="Membre.php?Pseudo=pucerone">pucerone</a> | <strong>1</strong> réponse</div></td></tr></table></form>`;
+    const journal = `<h2>Chaîne : livraisons directes du 18/12/2026</h2>` + rendre("brindille", D.messageLivraison({id : "a1", materiaux : 150000, arrivee : arrive}, "Fourmilion"), true);
     let reponses = 9, appels = [], pageForum = `<html><body><div id="alliance">${sectionsHtml}</div></body></html>`;
     const faux = {
         consulterSection : (id) => { appels.push("S" + id); return Promise.resolve(docXml(xml(id === "950" ? listeHtml(reponses, "18 déc. à 10h00") : sectionsHtml))); },
-        consulterSujet : (id) => { appels.push("T" + id); return Promise.resolve(docXml(xml(html, "forum"))); },
+        consulterSujet : (id) => { appels.push("T" + id); return Promise.resolve(docXml(xml(journal, "forum"))); },
         creerSection : (nom) => { appels.push("C" + nom); return Promise.resolve(docXml(xml(`<div id="cat_forum"><span class="forum960 categorie_forum">${nom}</span></div>`))); }
     };
     w.$.ajax = (o) => { appels.push("GET"); return Promise.resolve(pageForum); };
     w.localStorage.clear();
     F.DUREE_CACHE_LISTE = 0;
     const fc = new F(faux);
-    let demandes = await fc.demandes();
+    let lusC = await fc.convois("2026-12-12", "", maintenant);
     verifier("section trouvée dans la page du forum puis retenue", w.localStorage.getItem(F.CLE_SECTION) === "950" && appels[0] === "GET", appels.join());
-    verifier("seule la demande ouverte est relue", appels.filter((a) => a[0] === "T").join() === "T500" && demandes.length === 1 && demandes[0].demandeur === "Fourmilion", appels.join());
+    verifier("seul le journal est lu : ni la fiche (tout est dans son titre), ni un sujet ordinaire", appels.filter((a) => a[0] === "T").join() === "T500" && lusC.length === 1 && lusC[0].destinataire === "Fourmilion" && lusC[0].donneur === "brindille" && fc.fiches.get("brindille").libre === 8e6, appels.join());
     appels = [];
-    demandes = await fc.demandes();
-    verifier("deuxième lecture : sujet inchangé non relu, section retenue", appels.join() === "S950" && demandes.length === 1, appels.join());
+    lusC = await fc.convois("2026-12-12", "", maintenant);
+    verifier("deuxième lecture : sujet inchangé non relu, section retenue", appels.join() === "S950" && lusC.length === 1, appels.join());
     reponses = 10; appels = [];
-    await fc.demandes();
+    await fc.convois("2026-12-12", "", maintenant);
     verifier("sujet changé (nouvelle réponse) : relu", appels.join() === "S950,T500", appels.join());
-    // sujet gardé depuis plus d'une heure (message modifié sans nouvelle réponse) : relu
-    const vieux = JSON.parse(w.localStorage.getItem(F.CLE_CACHE));
-    for(const id in vieux) vieux[id].lu -= F.DUREE_CACHE + 1000;
-    w.localStorage.setItem(F.CLE_CACHE, JSON.stringify(vieux)); appels = [];
-    await fc.demandes();
-    verifier("sujet gardé depuis plus d'une heure : relu même sans nouvelle réponse", appels.join() === "S950,T500", appels.join());
-    appels = [];
-    await fc.demandes();
-    verifier("puis gardé de nouveau", appels.join() === "S950", appels.join());
     // id retenu revérifié une fois par session : une section plus ancienne retrouvée remplace la récente
     w.sessionStorage.removeItem(F.CLE_VERIFIEE); w.localStorage.setItem(F.CLE_SECTION, "960"); appels = [];
-    demandes = await fc.demandes();
-    verifier("nouvelle session : id retenu revérifié dans la liste des sections, la bonne retenue", appels.slice(0, 2).join() === "GET,S950" && w.localStorage.getItem(F.CLE_SECTION) === "950" && demandes.length === 1, appels.join());
+    lusC = await fc.convois("2026-12-12", "", maintenant);
+    verifier("nouvelle session : id retenu revérifié dans la liste des sections, la bonne retenue", appels.slice(0, 2).join() === "GET,S950" && w.localStorage.getItem(F.CLE_SECTION) === "950" && lusC.length === 1, appels.join());
     appels = [];
-    await fc.demandes();
+    await fc.convois("2026-12-12", "", maintenant);
     verifier("même session : pas de nouvelle vérification", appels[0] === "S950", appels.join());
     // section retenue disparue : nouvelle recherche
     w.localStorage.setItem(F.CLE_SECTION, "673"); appels = [];
-    demandes = await fc.demandes();
-    verifier("section retenue qui n'est pas la bonne : recherchée à nouveau", appels.slice(0, 3).join() === "S673,GET,S950" && w.localStorage.getItem(F.CLE_SECTION) === "950" && demandes.length === 1, appels.join());
+    lusC = await fc.convois("2026-12-12", "", maintenant);
+    verifier("section retenue qui n'est pas la bonne : recherchée à nouveau", appels.slice(0, 3).join() === "S673,GET,S950" && w.localStorage.getItem(F.CLE_SECTION) === "950" && lusC.length === 1, appels.join());
     // page du forum sans la liste des sections (s4, déc. 2026 : le jeu la charge ensuite par callGetForum(), sans argument)
     const pageSansListe = pageForum;
     pageForum = "<html><body><div id='alliance'></div><script>callGetForum();</script></body></html>";
     w.sessionStorage.removeItem(F.CLE_VERIFIEE); w.localStorage.setItem(F.CLE_SECTION, "950"); appels = [];
-    demandes = await fc.demandes();
-    verifier("liste des sections absente de la page : demandée au forum sans argument", appels.slice(0, 3).join() === "GET,Sundefined,S950" && w.localStorage.getItem(F.CLE_SECTION) === "950" && demandes.length === 1, appels.join());
+    lusC = await fc.convois("2026-12-12", "", maintenant);
+    verifier("liste des sections absente de la page : demandée au forum sans argument", appels.slice(0, 3).join() === "GET,Sundefined,S950" && w.localStorage.getItem(F.CLE_SECTION) === "950" && lusC.length === 1, appels.join());
     // forum qui ne renvoie aucune section : l'id retenu n'est pas oublié
     const consulter = faux.consulterSection;
     faux.consulterSection = (id) => id === undefined ? (appels.push("S?"), Promise.resolve(docXml(xml("")))) : consulter(id);
     w.sessionStorage.removeItem(F.CLE_VERIFIEE); appels = [];
-    demandes = await fc.demandes();
-    verifier("aucune section lue : section retenue gardée et lue", w.localStorage.getItem(F.CLE_SECTION) === "950" && demandes.length === 1 && appels.includes("S950"), appels.join());
+    lusC = await fc.convois("2026-12-12", "", maintenant);
+    verifier("aucune section lue : section retenue gardée et lue", w.localStorage.getItem(F.CLE_SECTION) === "950" && lusC.length === 1 && appels.includes("S950"), appels.join());
     faux.consulterSection = consulter;
     pageForum = pageSansListe;
     // aucune section
     pageForum = "<html><body><div id='alliance'><span class='forum673 categorie_forum'>Convois</span></div></body></html>";
     w.localStorage.clear(); appels = [];
-    verifier("pas de section : null, aucune création par un simple lecteur", (await fc.demandes()) === null && !appels.some((a) => a[0] === "C"), appels.join());
-    let erreur = null;
-    try{ await fc.creerDemande(new D({nourriture : 1})); }catch(e){ erreur = e.message; }
-    verifier("créer une demande sans section : message clair", /administrateur du forum/.test(erreur || ""), erreur);
+    verifier("pas de section : null, aucune création par un simple lecteur", (await fc.convois("2026-12-12", "", maintenant)) === null && !appels.some((a) => a[0] === "C"), appels.join());
     // préparation sur la page du forum
     w.$("#alliance").html(`<div id="cat_forum"><span class="forum673 categorie_forum">Convois</span></div>`);
     appels = [];
@@ -252,151 +229,104 @@ const decoder = (o) => {
     appels = [];
     verifier("section déjà là : retenue sans création", (await fc.preparer()) === "970" && !appels.length && w.localStorage.getItem(F.CLE_SECTION) === "970");
     w.TextEncoder = TextEncoder; w.TextDecoder = TextDecoder;
-    // ---- sujet mensuel d'un joueur, sur un forum simulé (section 970) ----
-    const sujets = [], echappe = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;"), moiAvant = w.monProfil.pseudo;
-    let numero = 9000, numSujet = 600, perdre = false, pannes = {}, ecritures = [], lus = [], dateMsg = "aujourd'hui à 10h00";
-    const message = (texte) => ({id : ++numero, auteur : w.monProfil.pseudo, texte, date : dateMsg}),
-        reponse = (h, cible) => Promise.resolve(docXml(xml(h, cible))),
-        simule = {
-            creerSujet : (titre, texte, id) => { ecritures.push("creer"); if(!perdre) sujets.push({id : String(++numSujet), section : id, titre, auteur : w.monProfil.pseudo, messages : [{...message(texte), id : numSujet, premier : true}]}); return Promise.resolve(); },
-            envoyerMessage : (id, texte) => { ecritures.push("msg" + id); if(!perdre) sujets.find((x) => x.id === id).messages.push(message(texte)); return Promise.resolve(); },
-            modifierSujet : (titre, texte, id) => { ecritures.push("titre:" + titre); const x = sujets.find((y) => y.id === id); x.titre = titre; x.messages[0].texte = texte; return Promise.resolve(); },
-            consulterSection : () => reponse('<span class="forum970 ligne_paire">Convois Allianzzz</span><form id="form_cat"><table>' + sujets.map((x) => '<tr><td rowspan=2></td><td><a class="topic_forum" href="#" onclick="xajax_callGetTopic(' + x.id + '); return false;">' + echappe(x.titre)
-                + '</a></td><td rowspan=2><div>' + x.messages[x.messages.length - 1].date + '</div></td></tr><tr><td><div>par <a href="Membre.php?Pseudo=x">' + x.auteur + '</a> | <strong>' + (x.messages.length - 1) + '</strong> réponse</div></td></tr>').join("") + '</table></form>'),
-            consulterSujet : (id) => { lus.push(id); if(pannes.sujet) return Promise.reject(new Error("réseau")); const x = sujets.find((y) => y.id === id);
-                return reponse('<h2>' + echappe(x.titre) + '</h2>' + x.messages.map((m) => '<div class="auteurForum"><a href="Membre.php?Pseudo=x">' + m.auteur + '</a><br/><span> ' + m.date + '</span></div><div class="messageForum contenuJoueur"><div id="' + (m.premier ? "editTopic" : "editMessage") + m.id + '">' + echappe(m.texte).replace(/\n/g, "<br />") + '</div></div><hr/>').join(""), "forum"); }
-        };
-    const mois = F.moisSujet(), nouveau = () => new F(simule), part = (materiaux) => new D({materiaux, part : true, commentaire : "Part du jour (chaîne)"});
-    await nouveau().creerDemande(part(3000000));
-    verifier("première demande du mois : sujet du joueur créé, demande ajoutée en message", sujets.length === 1 && sujets[0].titre === "Convois de " + moiAvant + " (" + mois + ") : ouverte" && sujets[0].section === "970"
-        && !D.lireLigne(sujets[0].messages[0].texte) && D.lireLigne(sujets[0].messages[1].texte).type === "d", JSON.stringify(sujets));
-    let fj = nouveau(), dj = await fj.demandes();
-    const id1 = "601#" + sujets[0].messages[1].id;
-    verifier("relue : une demande de part, id sujet#message", dj.length === 1 && dj[0].sujet === id1 && dj[0].part && dj[0].materiaux === 3000000 && dj[0].demandeur === moiAvant && !dj[0].close && F.estAujourdhui(dj[0].date), JSON.stringify(dj));
-    ecritures = [];
-    const refus = await nouveau().creerDemande(part(3000000)).then(() => null, (e) => e);
-    verifier("demande identique déjà ouverte : refusée sans rien écrire (code doublon)", refus && refus.code === "doublon" && !ecritures.length);
-    await fj.actualiserTitres();
-    verifier("titre mis à jour avec le reste, premier message inchangé", /: ouverte, reste 3M$/.test(sujets[0].titre) && /^Suivi des convois de/.test(sujets[0].messages[0].texte), sujets[0].titre);
-    // un autre membre livre
-    w.monProfil.pseudo = "brindille";
-    await nouveau().ajouter(dj[0], D.messageConvoi({id : "b1", nourriture : 0, materiaux : 2000000, arrivee : Date.now() + 3600000}));
-    ecritures = [];
-    fj = nouveau(); dj = await fj.demandes(); await fj.actualiserTitres();
-    verifier("convoi d'un autre membre compté ; il ne touche pas au titre du sujet", dj[0].bilan().reste.m === 1000000 && dj[0].convois[0].expediteur === "brindille" && !ecritures.length && fj.envoisAujourdhui.get("brindille") === 2000000, ecritures.join());
-    w.monProfil.pseudo = moiAvant;
-    fj = nouveau(); dj = await fj.demandes(); await fj.actualiserTitres();
-    verifier("l'extension du joueur met le titre à jour", /: ouverte, reste 1M, en route 2M$/.test(sujets[0].titre), sujets[0].titre);
-    // clôture, puis nouvelle demande identique dans le même sujet
-    await fj.ajouter(dj[0], D.messageCloture(0, 2000000)); await fj.renommerClose(dj[0]);
-    fj = nouveau(); dj = await fj.demandes(); await fj.actualiserTitres();
-    verifier("close : plus de demande ouverte, part servie, titre « close, en route »", !dj.length && fj.servisAujourdhui.get(moiAvant.toLowerCase()) === 2000000 && fj.closesAujourdhui.length === 1 && /: close, en route 2M$/.test(sujets[0].titre), sujets[0].titre);
-    await nouveau().creerDemande(part(3000000));
-    fj = nouveau(); dj = await fj.demandes();
-    verifier("deuxième demande du mois : même sujet, une seule ouverte", sujets.length === 1 && dj.length === 1 && dj[0].sujet !== id1 && dj[0].convois.length === 0);
-    await fj.ajouter({sujet : id1}, D.messageEntrant({id : "e2", de : "pucerone", nourriture : 0, materiaux : 500000, arrivee : Date.now() + 7200000}));
-    fj = nouveau(); dj = await fj.demandes();
-    verifier("message d'une demande plus ancienne : rangé dans la bonne", dj[0].convois.length === 0 && fj.closesAujourdhui[0].convois.map((c) => c.expediteur).join() === "brindille,pucerone");
-    // intrus
-    w.monProfil.pseudo = "brindille";
-    simule.envoyerMessage("601", D.messageDemande({nourriture : 0, materiaux : 9, part : true}));
-    simule.envoyerMessage("601", D.messageCloture(0, 0));
-    w.monProfil.pseudo = moiAvant;
-    dj = await nouveau().demandes();
-    verifier("demande ou clôture écrite par un autre dans le sujet : ignorée", dj.length === 1 && dj[0].materiaux === 3000000);
-    // historique et cache
-    const histo = await nouveau().historiqueChaine(7), apercu = F.extraireHistorique(JSON.parse(w.localStorage.getItem(F.CLE_CACHE)), 7);
-    verifier("historique : les deux demandes du sujet et leurs convois, identique depuis le cache", histo.demandes.length === 2 && histo.convois.length === 2 && JSON.stringify(histo) === JSON.stringify(apercu), JSON.stringify(histo));
-    dj = await nouveau().demandes(); await nouveau().ajouter(dj[0], D.messageCloture(0, 0));
-    fj = nouveau(); await fj.demandes(); await fj.actualiserTitres();
-    lus = []; await nouveau().demandes(); await nouveau().historiqueChaine(7);
-    verifier("sujet inchangé : non relu", !lus.length, lus.join());
-    // le lendemain, le forum écrit « hier » : ni relu, ni daté de travers
-    const demain = Date.now() + 86400000;
-    for(const m of sujets[0].messages) m.date = m.date.replace("aujourd'hui", "hier");
-    lus = [];
-    const lendemain = await nouveau().historiqueChaine(7, demain);
-    verifier("le lendemain : sujet non relu, demandes restées à leur jour", !lus.length && lendemain.demandes.length === 2 && lendemain.demandes.every((d) => d.jour === histo.demandes[0].jour), lus.join() + JSON.stringify(lendemain.demandes));
-    for(const m of sujets[0].messages) m.date = m.date.replace("hier", "aujourd'hui");
-    // titre refusé par le forum : pas renvoyé à chaque passage
-    const modifier = simule.modifierSujet; simule.modifierSujet = (t) => { ecritures.push("titre:" + t); return Promise.resolve(); };
-    sujets[0].titre = F.titreJoueur(moiAvant, "ouverte"); ecritures = [];
-    for(let i = 0; i < 3; i++){ fj = nouveau(); await fj.demandes(); await fj.actualiserTitres(Date.now() + 2 * 3600000 * (i === 2)); }
-    verifier("titre sans effet : un essai par heure", ecritures.length <= 2, ecritures.join(" | "));
-    simule.modifierSujet = modifier;
-    // sujet d'une version précédente : toujours lu et complété, sans conversion
-    simule.creerSujet(D.titre(moiAvant, 0, 700000), D.messageDemande({nourriture : 0, materiaux : 700000, part : true}), "970");
-    dj = await nouveau().demandes();
-    verifier("ancien sujet « [Ouverte] » : encore lu, avec son id", dj.some((d) => d.sujet === "602" && d.materiaux === 700000));
-    const refusAncien = await nouveau().creerDemande(part(700000)).then(() => null, (e) => e);
-    verifier("même demande ouverte dans un ancien sujet : refusée (doublon)", refusAncien && refusAncien.code === "doublon");
-    await nouveau().ajouter({sujet : "602"}, D.messageCloture(0, 0));
-    verifier("ancien sujet : message sans renvoi, comme avant", /ALZ1;f$/.test(sujets[1].messages[1].texte) && !(await nouveau().demandes()).some((d) => d.sujet === "602"));
-    // ---- bilan de fin de mois ----
-    const C = w.Chaine, iso = F.jourAvant(C.jour().slice(0, 7) + "-01", 1).slice(0, 7), [an, mm] = iso.split("-"), nomMois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."][Number(mm) - 1],
-        le = (j, h = "10h00") => j + " " + nomMois + " à " + h, instant = (j) => C.instantParis(iso + "-" + j, "12", "00"), avantBilan = sujets.length;
-    dateMsg = le("10");
-    simule.creerSujet(F.titreJoueur(moiAvant, "ouverte", mm + "/" + an), D.messageSujet(moiAvant, mm + "/" + an), "970");
-    const passe = sujets[avantBilan], idPasse = passe.id;
-    simule.envoyerMessage(idPasse, D.messageDemande({nourriture : 0, materiaux : 5000000, part : true, id : "p1"}));
-    const demandeP = {sujet : idPasse + "#" + passe.messages[1].id};
-    w.monProfil.pseudo = "brindille";
-    simule.envoyerMessage(idPasse, D.messageConvoi({id : "c9", nourriture : 0, materiaux : 4000000, arrivee : instant("11")}));
-    w.monProfil.pseudo = "pucerone"; dateMsg = le("12");
-    simule.creerSujet("Chaîne : livraisons directes du 12/" + mm + "/" + an, D.messageLivraison({id : "l1", materiaux : 1500000, arrivee : instant("12")}, moiAvant), "970");
-    simule.envoyerMessage(String(numSujet), D.messageLivraison({id : "l2", materiaux : 777, arrivee : instant("12")}, "brindille"));
-    w.monProfil.pseudo = moiAvant;
-    const cloturer = async (quand = Date.now()) => { const g = nouveau(); await g.demandes(); ecritures = []; await g.cloreMois(quand); await g.actualiserTitres(); return g; };
-    const le2 = C.instantParis(F.jourAvant(C.jour().slice(0, 7) + "-03", 1), "12", "00");
-    await cloturer(le2);
-    verifier("mois passé, demande encore ouverte : pas de bilan", !ecritures.some((e) => e.startsWith("msg")) && !/terminé/.test(passe.titre), ecritures.join());
-    simule.envoyerMessage(idPasse, D.messageCloture(0, 4000000) + ";s=" + passe.messages[1].id);
-    await cloturer(C.instantParis(C.jour().slice(0, 7) + "-01", "12", "00"));
-    verifier("le 1er du mois suivant : pas encore de bilan", !F.bilanDuSujet({messages : passe.messages}));
-    await cloturer(le2);
-    const bilan = F.bilanDuSujet({messages : passe.messages});
-    verifier("bilan : demandes de part et livraisons directes, par expéditeur ; titre « terminé »", bilan && bilan.total === 5500000 && bilan.nb === 2 && bilan.par.map((p) => p.de + p.bois).join() === "brindille4000000,pucerone1500000"
-        && /: terminé, reçu 5,5M$/.test(passe.titre) && /Bilan de/.test(passe.messages[passe.messages.length - 1].texte), JSON.stringify(bilan) + passe.titre + passe.messages[passe.messages.length - 1].texte);
-    const nbMessages = passe.messages.length;
-    w.localStorage.removeItem(F.CLE_BILANS);
-    await cloturer(le2 + 86400000);
-    verifier("mois terminé : ni second bilan ni nouveau titre", passe.messages.length === nbMessages && !ecritures.length, ecritures.join());
-    // écrit après le bilan, ou faux bilan d'un autre
-    w.monProfil.pseudo = "brindille";
-    simule.envoyerMessage(idPasse, D.messageConvoi({id : "c10", nourriture : 0, materiaux : 9000000, arrivee : instant("13")}) + ";s=" + passe.messages[1].id);
-    simule.envoyerMessage(idPasse, D.messageBilan(mm + "/" + an, [{donneur : "x", bois : 1}]));
-    w.monProfil.pseudo = moiAvant;
-    const apresBilan = F.demandesDuSujet({id : idPasse, titre : passe.titre, messages : passe.messages}).map((x) => D.depuisSujet(x));
-    verifier("message ajouté après le bilan, ou bilan d'un autre joueur : sans effet", apresBilan.length === 1 && apresBilan[0].convois.length === 1 && F.bilanDuSujet({messages : passe.messages}).total === 5500000);
-    // historique par joueur
-    const hj = await nouveau().historiqueJoueur(moiAvant), moisP = hj.find((m) => m.mois === iso), moisC = hj.find((m) => m.mois === C.jour().slice(0, 7));
-    verifier("historique du joueur : mois terminé d'après son bilan, mois en cours recalculé", moisP && moisP.bilan && moisP.total === 5500000 && moisC && !moisC.bilan && moisC.total === 0 && moisC.route === 2500000, JSON.stringify(hj));
-    const hPlusTard = (await nouveau().historiqueJoueur(moiAvant, Date.now() + 3 * 3600000)).filter((m) => !m.bilan);
-    verifier("historique du joueur : convois comptés comme reçus une fois arrivés", hPlusTard.reduce((t, m) => t + m.total, 0) === 2500000 && hPlusTard.every((m) => !m.route), JSON.stringify(hPlusTard));
-    lus = []; w.localStorage.removeItem(F.CLE_CACHE); F.JOURS_HISTORIQUE = 1;
-    const hj2 = await nouveau().historiqueJoueur(moiAvant);
-    F.JOURS_HISTORIQUE = 31;
-    verifier("bilan gardé : le sujet du mois terminé n'est plus lu", !lus.includes(idPasse) && hj2.find((m) => m.mois === iso).total === 5500000, lus.join());
-    // sans bilan : signalé partiel, sans compter deux fois
-    const hb = await nouveau().historiqueJoueur("brindille");
-    verifier("joueur sans sujet : seulement les livraisons directes récentes", Array.isArray(hb) && hb.every((m) => !m.bilan), JSON.stringify(hb));
-    // deux sujets du même mois : un seul bilan
-    simule.creerSujet(F.titreJoueur(moiAvant, "aucune demande", mm + "/" + an), D.messageSujet(moiAvant, mm + "/" + an), "970");
-    w.localStorage.removeItem(F.CLE_BILANS);
-    await cloturer(le2);
-    verifier("second sujet du même mois : terminé sans second bilan", /: terminé$/.test(sujets[sujets.length - 1].titre) && !ecritures.some((e) => e.startsWith("msg")), ecritures.join());
-    sujets.length = avantBilan; dateMsg = "aujourd'hui à 10h00";
-    // erreurs d'envoi
-    perdre = true;
-    verifier("demande non enregistrée par le forum : erreur, même si une identique figure plus haut", /n'a pas été enregistré/.test(await echoue(nouveau().creerDemande(part(3000000), {doublon : true})) || ""));
-    perdre = false;
-    const fInc = nouveau(), lireAvant = fInc._lire.bind(fInc); let lectures = 0;
-    fInc._lire = (id) => ++lectures > 1 ? Promise.reject(new Error("réseau")) : lireAvant(id);
-    const incertain = await fInc.creerDemande(part(1)).then(() => null, (e) => e);
-    verifier("relecture impossible après l'envoi : erreur « incertain »", incertain && incertain.code === "incertain" && /rechargez la page/.test(incertain.message), incertain && incertain.message);
-    // titres
-    verifier("titre : pseudo avec espaces et parenthèses relu, autres sujets ignorés", F.sujetJoueur(F.titreJoueur("Le (12/2020) roi", "aucune demande", "01/2027")).pseudo === "Le (12/2020) roi"
-        && F.sujetJoueur("Convois de Bob") === null && F.sujetJoueur("[Ouverte] Convois de Bob (12/2026)") === null && F.etatJoueur([]) === "aucune demande");
+    // ---- journaux et fiches, sur un forum simulé (section 970) ----
+    const forum = require("./outils/faux_forum")(w), C = w.Chaine, nouveau = () => new F(forum.client), T = C.instantParis("2026-12-18", 12, 0), H = 3600e3, moiF = "Fourmilion",
+        comme = async (pseudo, action) => { w.monProfil.pseudo = pseudo; try{ return await action(); }finally{ w.monProfil.pseudo = moiF; } },
+        noter = (de, pour, id, bois, arrivee, nourriture = 0) => comme(de, () => nouveau().noter(arrivee, D.messageLivraison({id, materiaux : bois, nourriture, arrivee}, pour))),
+        decrire = (l) => l.map((c) => `${c.jour.slice(8)}:${c.donneur}>${c.destinataire}:${c.bois}`).join();
+    w.localStorage.clear(); forum.ouvrir(); forum.date = "18 déc. à 12h00";
+    await noter("Yoyo", moiF, "y1", 1000, T - H);
+    await noter("Walk", "Élo Die", "w1", 2000, T + 2 * H, 70);
+    await noter("Yoyo", moiF, "y2", 500, T + 16 * H);
+    verifier("journal : un sujet par jour d'arrivée", forum.sujets.map((x) => x.titre + "=" + x.messages.length).join() === "Chaîne : livraisons directes du 18/12/2026=2,Chaîne : livraisons directes du 19/12/2026=1", forum.sujets.map((x) => x.titre).join());
+    let lc = await nouveau().convois("2026-12-12", "", T);
+    verifier("convois relus au jour de leur arrivée, le plus récent d'abord", decrire(lc) === "19:Yoyo>Fourmilion:500,18:Walk>Élo Die:2000,18:Yoyo>Fourmilion:1000" && lc[1].nourriture === 70 && lc[0].arrivee === T + 16 * H, decrire(lc));
+    forum.lus.length = 0;
+    await nouveau().convois("2026-12-12", "", T + 24 * H);
+    verifier("journal inchangé, même le lendemain : pas relu", !forum.lus.length, forum.lus.join());
+    verifier("sans requête, depuis le navigateur : les mêmes", decrire(F.convoisEnCache("2026-12-12", T)) === decrire(lc));
+    // même convoi noté par le destinataire
+    await comme(moiF, () => nouveau().noter(T - H, D.messageReleve({id : "r1", donneur : "yoyo", destinataire : moiF, bois : 1000, arrivee : T - H + 60000, recu : true})));
+    lc = await nouveau().convois("2026-12-12", "", T);
+    verifier("noté par l'expéditeur et par le destinataire : compté une fois", lc.length === 3, decrire(lc));
+    // deux convois identiques du même expéditeur
+    await noter("Yoyo", moiF, "y3", 1000, T - H);
+    lc = await nouveau().convois("2026-12-12", "", T);
+    verifier("deux convois identiques du même expéditeur : comptés deux fois", lc.filter((c) => c.bois === 1000).length === 2, decrire(lc));
+    // annulations
+    const y3 = lc.find((c) => c.id === "y3"), w1 = lc.find((c) => c.id === "w1");
+    await comme("Bob", () => nouveau().ajouter({sujet : y3.sujet}, D.messageAnnulation("y3", "Yoyo")));
+    verifier("retrait par un joueur qui n'est ni l'expéditeur ni le destinataire : sans effet", (await nouveau().convois("2026-12-12", "", T)).length === 4);
+    await nouveau().retirer(y3);
+    await comme("Walk", () => nouveau().retirer(w1));
+    lc = await nouveau().convois("2026-12-12", "", T);
+    verifier("retiré par le destinataire, ou par l'expéditeur", decrire(lc) === "19:Yoyo>Fourmilion:500,18:Yoyo>Fourmilion:1000", decrire(lc));
+    // expéditeur nommé par un autre que le destinataire
+    await comme("Bob", () => nouveau().noter(T, D.messageReleve({id : "f1", donneur : "Yoyo", destinataire : moiF, bois : 9, arrivee : T})));
+    verifier("convoi attribué à un autre par quelqu'un qui n'est pas le destinataire : compté à son auteur", (await nouveau().convois("2026-12-12", "", T)).find((c) => c.bois === 9).donneur === "Bob");
+    // versions précédentes : livraison rangée au jour de l'envoi, demande avec ses convois
+    forum.date = "17 déc. à 23h00";
+    forum.poser("Chaîne : livraisons directes du 17/12/2026", [{auteur : "Hex", texte : D.messageLivraison({id : "h1", materiaux : 77, arrivee : T - 6 * H}, "Bob")}]);
+    forum.date = "18 déc. à 09h00";
+    const ancien = forum.poser("Convois de Fourmilion (12/2026) : ouverte", [{auteur : moiF, texte : "Suivi"}, {auteur : moiF, texte : mDemande({materiaux : 5000, part : true})}, {auteur : "Walk", texte : mConvoi({id : "c1", materiaux : 3000, arrivee : T - 2 * H})}]);
+    const f1 = nouveau();
+    lc = await f1.convois("2026-12-18", "", T);
+    verifier("versions précédentes : livraison notée la veille rangée au jour d'arrivée, convoi d'une demande repris", lc.some((c) => c.donneur === "Hex" && c.jour === "2026-12-18") && lc.some((c) => c.donneur === "Walk" && c.bois === 3000 && c.ancien), decrire(lc));
+    verifier("ancienne demande du joueur encore ouverte : reconnue", f1.anciennes.length === 1);
+    forum.ecritures.length = 0;
+    await f1.cloreAnciennes();
+    verifier("ancienne demande : close, titre terminé", /ALZ1;f;s=/.test(forum.ecritures[0]) && forum.ecritures[1] === "titre:Convois de Fourmilion (12/2026) : terminé", forum.ecritures.join(" | "));
+    const f2 = nouveau();
+    lc = await f2.convois("2026-12-18", "", T);
+    verifier("une fois close : ses convois restent comptés, rien d'autre à clore", !f2.anciennes.length && lc.some((c) => c.donneur === "Walk"));
+    // sujet illisible
+    w.localStorage.removeItem(F.CLE_CACHE); forum.panneSujet = ancien;
+    const f3 = nouveau(); await f3.convois("2026-12-18", "", T);
+    verifier("sujet illisible : lecture signalée incomplète", f3.incomplet === true);
+    forum.panneSujet = null;
+
+    // ---- fiche d'entrepôt ----
+    verifier("titre de la fiche écrit et relu", F.titreFiche("Zorg", 7964123, 20e6, T) === "Entrepôt de Zorg : libre 7,96M sur 20M (18/12 12h00)" && JSON.stringify(F.lireFiche("Entrepôt de Zorg : libre 7,96M sur 20M (18/12 12h00)", T + H)) === JSON.stringify({pseudo : "Zorg", libre : 7960000, capacite : 20e6, date : T}), F.titreFiche("Zorg", 7964123, 20e6, T));
+    verifier("fiche de fin décembre lue en janvier : année précédente", F.lireFiche("Entrepôt de Z : libre 0 sur 5k (31/12 23h50)", C.instantParis("2027-01-01", 0, 10)).date === C.instantParis("2026-12-31", 23, 50));
+    verifier("titre arrondi vers le bas : jamais plus de place que la réalité", F.nombreCourt(F.court(999999)) <= 999999 && F.nombreCourt(F.court(1999999)) <= 1999999 && F.nombreCourt(F.court(0)) === 0, F.court(999999) + " " + F.court(1999999));
+    forum.sujets.length = 0; forum.ecritures.length = 0; w.localStorage.removeItem(F.CLE_FICHE);
+    const publier = (libre, t, capacite = 20e6) => nouveau().publierFiche(libre, capacite, t);
+    await publier(8e6, T);
+    verifier("première fiche : sujet du joueur créé", forum.sujets.length === 1 && forum.sujets[0].titre === "Entrepôt de Fourmilion : libre 8M sur 20M (18/12 12h00)");
+    await publier(2e6, T + 60000);
+    verifier("moins de 10 minutes après : pas réécrite", forum.ecritures.length === 1);
+    await publier(7.9e6, T + H);
+    verifier("place presque inchangée : pas réécrite", forum.ecritures.length === 1);
+    await publier(5e6, T + H);
+    verifier("place changée : titre du même sujet mis à jour, aucun message ajouté", forum.sujets.length === 1 && forum.sujets[0].messages.length === 1 && /libre 5M sur 20M \(18\/12 13h00\)$/.test(forum.sujets[0].titre), forum.sujets[0].titre);
+    await publier(5e6, T + 8 * H);
+    verifier("inchangée depuis 6 heures : date rafraîchie", /18\/12 20h00/.test(forum.sujets[0].titre));
+    verifier("place ou capacité inconnue : rien", !(await publier(NaN, T + 20 * H)) && !(await publier(5, T + 20 * H, null)));
+    forum.poser("Entrepôt de Fourmilion : libre 1 sur 2 (18/12 21h00)", [{auteur : "Bob", texte : "faux"}]);
+    const fiches = F.lireFiches(F.lireListe(FA.contenuReponse(await forum.client.consulterSection())), T + 9 * H);
+    verifier("fiche écrite par un autre joueur : ignorée", fiches.size === 1 && fiches.get("fourmilion").libre === 5e6);
+
+    // ---- historique d'un joueur ----
+    forum.sujets.length = 0; w.localStorage.removeItem(F.CLE_CACHE); w.localStorage.removeItem(F.CLE_MOIS);
+    const T2 = C.instantParis("2027-02-20", 12, 0);
+    const jour = (j, de, id, bois, pour = moiF) => { const a = C.instantParis(j, 9, 0); forum.date = j.slice(8) + " " + ["janv.", "févr."][Number(j.slice(5, 7)) - 1] + " à 09h00"; return noter(de, pour, id, bois, a); };
+    await jour("2027-01-05", "Yoyo", "j1", 100); await jour("2027-01-06", "Walk", "j2", 300); await jour("2027-01-06", "Walk", "j3", 5, "Bob"); await jour("2027-02-19", "Yoyo", "j4", 50); await jour("2027-02-21", "Yoyo", "j5", 7);
+    let hj = await nouveau().historiqueJoueur(moiF, T2);
+    verifier("historique d'un joueur : par mois et par expéditeur, convoi en route à part", hj.map((m) => m.mois + "=" + m.total + "/" + m.nb + "/" + m.route).join() === "2027-02=50/1/7,2027-01=400/2/0" && hj[1].par[0].de === "Walk", JSON.stringify(hj));
+    forum.lus.length = 0;
+    hj = await nouveau().historiqueJoueur("Bob", T2);
+    verifier("mois terminé : gardé pour tous les joueurs, pas relu", hj.length === 1 && hj[0].total === 5 && !forum.lus.length, forum.lus.join());
+
+    // ---- écritures ratées ----
+    forum.perdre = true;
+    verifier("message non enregistré par le forum : erreur", /n'a pas été enregistré/.test(await echoue(noter("Yoyo", moiF, "p1", 1, C.instantParis("2027-01-05", 10, 0))) || ""));
+    verifier("journal non créé : erreur", /n'a pas été noté/.test(await echoue(noter("Yoyo", moiF, "p2", 1, C.instantParis("2027-03-05", 10, 0))) || ""));
+    forum.perdre = false;
+    // même convoi : quantités et horaires
+    const base = {donneur : "A", destinataire : "B", bois : 5, nourriture : 0, arrivee : T, jour : "2026-12-18"};
+    verifier("même convoi : casse et 10 minutes près, pas une autre quantité ni une autre heure", F.memeConvoi(base, {...base, donneur : "a", arrivee : T + 9 * 60000}) && !F.memeConvoi(base, {...base, bois : 6}) && !F.memeConvoi(base, {...base, arrivee : T + 11 * 60000}));
+    const folle = F.livraisons([{id : "1", titre : "Chaîne : livraisons directes du 18/12/2026", messages : [{id : 2, auteur : "Yoyo", texte : D.messageLivraison({id : "z", materiaux : 5, arrivee : 4102444800000}, "Bob")}]}]);
+    verifier("arrivée écrite à la main en 2100 : pas « en route » sans fin, rangée au jour du journal", folle.length === 1 && folle[0].arrivee === 0 && folle[0].jour === "2026-12-18", JSON.stringify(folle));
     verifier("date absolue relue au même instant", F.instantForum(F.dateAbsolue("hier à 08h05")) === F.instantForum("hier à 08h05") && F.dateAbsolue("07 déc. à 16h33") === "07 déc. à 16h33", F.dateAbsolue("hier à 08h05"));
 
     // ---- 4 quater. réponses inattendues du forum (session expirée) ----
@@ -407,17 +337,24 @@ const decoder = (o) => {
     w.localStorage.clear(); w.sessionStorage.clear(); w.localStorage.setItem(F.CLE_SECTION, "950"); w.sessionStorage.setItem(F.CLE_VERIFIEE, "1");
     appels = [];
     const fcVide = new F({...faux, consulterSujet : (id) => { appels.push("T" + id); return Promise.resolve(docXml(xml("", "forum"))); }});
-    await fcVide.demandes(); await fcVide.demandes();
-    verifier("sujet lu sans message : relu à la lecture suivante, la demande ne disparaît pas pour de bon", appels.filter((a) => a === "T500").length === 2, appels.join());
-    // section retenue renommée depuis (« Archives ») : la demande n'y est pas publiée
+    await fcVide.convois("2026-12-12", "", maintenant); await fcVide.convois("2026-12-12", "", maintenant);
+    verifier("sujet lu sans message : relu à la lecture suivante, le convoi ne disparaît pas pour de bon", appels.filter((a) => a === "T500").length === 2, appels.join());
+    // section retenue renommée depuis (« Archives ») : rien n'y est publié
     const ecritsAilleurs = [];
     w.localStorage.setItem(F.CLE_SECTION, "980"); w.sessionStorage.setItem(F.CLE_VERIFIEE, "1");
     w.$.ajax = () => Promise.resolve(pageForum);
     const fcRenomme = new F({...faux,
         consulterSection : (id) => id === "980" ? Promise.resolve(docXml(xml(`<span class="forum980 ligne_paire">Archives</span><form id="form_cat"><table></table></form>`))) : faux.consulterSection(id),
         creerSujet : (titre, message, id) => { ecritsAilleurs.push(id); return Promise.resolve(); }});
-    await echoue(fcRenomme.creerDemande(new D({nourriture : 1000})));
+    await echoue(fcRenomme.noter(maintenant - 90 * 86400000, D.messageLivraison({id : "a", materiaux : 1, arrivee : maintenant}, "Bob")));
     verifier("section retenue renommée : rien n'y est publié, la vraie section est cherchée", !ecritsAilleurs.includes("980") && ecritsAilleurs.every((id) => id === "950"), ecritsAilleurs.join());
+    // section retrouvée, mais sa liste reste illisible : une erreur, pas un forum vide (tous les convois seraient notés à nouveau)
+    w.localStorage.setItem(F.CLE_SECTION, "950");
+    const illisible = new F({...faux, consulterSection : () => Promise.resolve(docXml(xml("<p>Patientez…</p>")))});
+    illisible.section = async () => "950";
+    let vide = "erreur";
+    try{ vide = await illisible.convois("2026-12-12", "", maintenant); }catch(e){}
+    verifier("liste des sujets illisible : erreur, pas une liste vide", vide === "erreur", JSON.stringify(vide));
 
     console.log(`${ok} OK, ${ko} KO`);
 })().catch((e) => { console.log("ERREUR", e); console.log(`${ok} OK, ${ko + 1} KO`); });

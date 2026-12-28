@@ -14,11 +14,11 @@
 <nav aria-label="Navigation principale"><a href="/">Accueil</a> <a href="/aide">Aide</a> <a href="/pages">Pages du jeu</a> <a href="/confidentialite" aria-current="page">Confidentialité</a></nav></header></div>
 <main class="document cadre">
 <h1>Politique de confidentialité d'Allianzzz</h1>
-<p>Dernière mise à jour : 27 décembre 2026</p>
+<p>Dernière mise à jour : 28 décembre 2026</p>
 <p>Allianzzz est une extension Chrome et Firefox pour le jeu Fourmizzz. Cette page décrit les données qu'elle utilise et ce qu'elle en fait.</p>
 <h2>En bref</h2>
 <ul><li>Allianzzz ne collecte aucune donnée pour son auteur ni pour un tiers.</li>
-<li>Tout ce qu'elle retient reste dans votre navigateur, sur votre ordinateur.</li>
+<li>Ce qu'elle retient reste dans votre navigateur, sauf le suivi des convois de l'alliance et la place libre de votre entrepôt de bois, écrits sur le forum de votre alliance, dans le jeu.</li>
 <li>Elle ne communique qu'avec les serveurs du jeu (<code>*.fourmizzz.fr</code>).</li>
 <li>Elle ne contient ni publicité, ni outil de mesure d'audience, ni traceur.</li></ul>
 <h2>Données lues</h2>
@@ -27,16 +27,16 @@
 <li>les troupes stationnées dans vos colonies (page Colonies) ;</li>
 <li>la liste des membres de votre alliance (pseudo, rang, terrain, activité) ;</li>
 <li>les rapports de combat et de chasse de votre messagerie de jeu, pour l'historique du terrain de chasse ;</li>
-<li>les messages « Convoi reçu » de votre messagerie de jeu (expéditeur, quantités, heure), quand vous avez une demande de convoi ouverte ;</li>
+<li>les messages « Convoi reçu » de votre messagerie de jeu (expéditeur, quantités, heure), quand vous ouvrez la page Commerce ou la fenêtre Convois ;</li>
 <li>les convois en cours de la page Commerce (joueur, quantités, durée) ;</li>
-<li>les demandes de convois publiées sur le forum de votre alliance ;</li>
+<li>les sujets de la section « Convois Allianzzz » du forum de votre alliance ;</li>
 <li>les exports publics de l'API de Fourmizzz (classements des joueurs et des alliances).</li></ul>
 <p>Elle observe aussi les requêtes d'envoi de chasses et d'attaques vers <code>AcquerirTerrain.php</code> et <code>ennemie.php</code> sur <code>*.fourmizzz.fr</code>, pour retenir les troupes envoyées : composition, et selon l'envoi la surface chassée ou la cible et le lieu attaqué. Ces requêtes ne sont ni bloquées ni modifiées, et ce relevé est effacé au bout d'une heure. Quand vous cliquez sur « Rappeler l'armée » (page Colonies), elle retient aussi les troupes affichées, qui restent dans votre navigateur.</p>
 <h2>Données conservées</h2>
 <p>Les données sont conservées dans votre navigateur, à deux endroits :</p>
 <ul><li>le stockage de l'extension : historique du terrain de chasse, historique de l'armée, envois de troupes de la dernière heure, et un identifiant tiré au hasard qui sert seulement à reconnaître une réinstallation ;</li>
-<li>le stockage du site du jeu (<code>*.fourmizzz.fr</code>) : votre profil de jeu (coordonnées, niveaux, alliance), les évolutions en cours (ponte, constructions, recherches, convois), les troupes en sortie, les membres de l'alliance, les préférences, les conversations, demandes de convois, sujets de la chaîne et convois reçus déjà lus, et une copie des exports publics de l'API du jeu. Quelques pages lues récemment sont aussi gardées le temps de la session du navigateur.</li></ul>
-<p>Elles ne quittent pas votre ordinateur, sauf si vous les exportez vous-même dans un fichier depuis les Préférences.</p>
+<li>le stockage du site du jeu (<code>*.fourmizzz.fr</code>) : votre profil de jeu (coordonnées, niveaux, alliance), les évolutions en cours (ponte, constructions, recherches, convois), les troupes en sortie, les membres de l'alliance, les préférences, les conversations, sujets des convois et convois reçus déjà lus, et une copie des exports publics de l'API du jeu. Quelques pages lues récemment sont aussi gardées le temps de la session du navigateur.</li></ul>
+<p>En dehors de ce qui est décrit ci-dessous, elles ne quittent pas votre ordinateur, sauf si vous les exportez vous-même dans un fichier depuis les Préférences.</p>
 <p>Pour les effacer entièrement :</p>
 <ol><li>désinstallez l'extension : le navigateur supprime alors le stockage de l'extension ;</li>
 <li>effacez les données du site fourmizzz.fr. Attention : cela vous déconnecte aussi du jeu.<ul><li>Dans Chrome : Paramètres → Confidentialité et sécurité → Paramètres des sites → Afficher les autorisations et les données stockées sur les sites, puis supprimez <code>fourmizzz.fr</code>.</li>
@@ -44,7 +44,10 @@
 </li></ol>
 <h2>Données envoyées</h2>
 <p>L'extension n'envoie des données qu'aux serveurs du jeu :</p>
-<ul><li>quand vous publiez ou clôturez une demande de convoi, quand vous avez une demande ouverte et que les messages du jeu montrent un convoi reçu pour elle (l'expéditeur, la quantité et l'heure d'arrivée sont notés dans son sujet, et la demande est close une fois entièrement reçue), quand vous avez une demande de part ouverte et que la page Commerce montre un convoi en route vers vous que son expéditeur n'a pas annoncé (l'expéditeur, la quantité et l'heure d'arrivée sont notés dans son sujet, puis retirés si le convoi est annulé), quand vous livrez un convoi demandé, ou quand vous livrez directement la part du jour d'un membre (le pseudo du destinataire et la quantité de bois sont notés dans un sujet « Chaîne : livraisons directes » du jour) : un message est écrit sur le forum de votre alliance. Vos demandes sont rangées dans un sujet à votre nom, un par mois, dont l'extension tient le titre à jour (demande ouverte, reste, en route) ; le mois passé, elle y ajoute un bilan du bois reçu, en tout et par expéditeur ;</li>
+<ul><li>automatiquement, quand vous ouvrez la page Commerce ou la fenêtre Convois, elle écrit sur le forum de votre alliance :<ul><li>**la place libre et la capacité de votre entrepôt de bois**, avec l'heure, dans le titre d'un sujet à votre nom, « Entrepôt de … », mis à jour quand elles changent ;</li>
+<li>**les convois entre vous et les membres de votre alliance** : ceux que vous avez envoyés, et ceux qui sont en route vers vous ou reçus et que leur expéditeur n'a pas notés. L'expéditeur, le destinataire, les quantités et l'heure d'arrivée sont écrits dans le journal du jour. Un convoi annulé, ou reçu avec une autre quantité, est retiré par un message ;</li>
+<li>la clôture des demandes de convoi que vous aviez ouvertes avec une version précédente ;</li></ul>
+</li>
 <li>une seule fois, automatiquement : si vous êtes administrateur du forum de votre alliance et qu'il n'a pas encore de section « Convois Allianzzz », l'extension la crée quand vous ouvrez le forum.</li></ul>
 <p>Ces messages sont visibles par les membres de votre alliance, comme tout message du forum. Les autres requêtes de l'extension au jeu ne font que lire des pages (armée, ressources, reine, constructions, laboratoire, membres, messagerie, forum) et l'API publique du jeu.</p>
 <p>Toutes les requêtes vers les pages du jeu passent par une file d'attente unique qui impose au moins 2 secondes entre deux appels consécutifs, afin de ne pas surcharger les serveurs du jeu. L'API publique est consultée au plus une fois par heure, conformément aux recommandations officielles.</p>

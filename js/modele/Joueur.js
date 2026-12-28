@@ -51,7 +51,7 @@ class Joueur
         this._parametre["boiteShow"] = new Parametre("boiteShow", "Ouverture des fenêtres", "select", 0, EFFET);
         this._parametre["boiteHide"] = new Parametre("boiteHide", "Fermeture des fenêtres", "select", 0, EFFET);
         // parametres utilitaires
-        this._parametre["rappelConvois"] = new Parametre("rappelConvois", "Rappel des demandes sous les membres", "checkbox", true);
+        this._parametre["rappelConvois"] = new Parametre("rappelConvois", "Rappel des convois sous les membres", "checkbox", true);
         return this;
 
     }
