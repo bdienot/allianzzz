@@ -42,16 +42,23 @@ Allianzzz est une extension indépendante, sans lien avec l'éditeur de Fourmizz
 Code source (licence GPL v3) : https://github.com/bdienot/allianzzz
 ```
 
-**Site web** : https://github.com/bdienot/allianzzz
+**Site web** : https://allianzzz.fr
 
 **Assistance** : https://github.com/bdienot/allianzzz/issues
 
 ## Images à fournir
 
 - **Icône 128 × 128** : `images/icons/icon128.png`.
-- **Captures d'écran** : 1280 × 800 ou 640 × 400, au moins une. Idées : la boîte Compte+ avec les membres, la page
-  Armée, la fenêtre Convois, l'historique TDC, la synthèse. Masquez ou floutez les pseudos des autres joueurs.
-- **Petite image promotionnelle** : 440 × 280.
+- **Captures d'écran** (1280 × 800), dans `store/images/`, à envoyer dans cet ordre :
+  1. `1-convois.png` : la chaîne de l'alliance, avec la place libre et le bouton Livrer
+  2. `2-historique-convois.png` : l'historique des convois jour par jour
+  3. `3-armee.png` : la page Armée complétée
+  4. `4-terrain.png` : l'évolution du terrain de chasse
+  5. `5-membres-synthese.png` : la liste des membres et la Synthèse
+- **Petite image promotionnelle** (440 × 280) : `store/images/promo-440x280.png`.
+
+Les pseudos et l'alliance y sont remplacés, ainsi que la place libre de quelques membres. Retirez les anciennes captures :
+elles montrent les demandes de convois, supprimées en 1.0.2.
 
 ## Onglet « Pratiques de confidentialité »
 
@@ -83,7 +90,7 @@ forum de l'alliance du joueur, dans le jeu. Rien n'est envoyé à l'auteur ni à
   l'élément.
 - Je n'utilise ni ne transfère les données des utilisateurs pour déterminer leur solvabilité ou à des fins de prêt.
 
-**Règles de confidentialité (URL)** : https://github.com/bdienot/allianzzz/blob/main/CONFIDENTIALITE.md
+**Règles de confidentialité (URL)** : https://allianzzz.fr/confidentialite
 
 ## Firefox (addons.mozilla.org)
 
@@ -104,6 +111,7 @@ forum de l'alliance du joueur, dans le jeu. Rien n'est envoyé à l'auteur ni à
 > - Historique : un tableau par jour, avec les totaux par destinataire et par expéditeur.
 > - Forum : un sujet épinglé « STOCKAGE » où chaque joueur équipé a son message (capacité et place libre de ses entrepôts de
 >   bois et de pommes), et un seul sujet de livraisons par semaine.
+> - La place libre se met à jour d'elle-même pendant que vous jouez, sur toutes les pages du jeu.
 
 **Notes de la version 1.0.1** :
 

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Allianzzz, l'extension d'alliance pour Fourmizzz</title>
-<meta name="description" content="Extension gratuite pour Chrome et Firefox : votre alliance Fourmizzz partage son bois en parts égales, suit ses convois et garde ses membres sous les yeux.">
+<meta name="description" content="Extension gratuite pour Chrome et Firefox : votre alliance Fourmizzz partage son bois en parts égales, livre selon la place libre de chacun et suit tous ses convois.">
 <link rel="canonical" href="https://allianzzz.fr/">
 <link rel="icon" type="image/png" href="/images/icone-96.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Allianzzz, l'extension d'alliance pour Fourmizzz">
-<meta property="og:description" content="Partage du bois, convois suivis par tous, membres sous les yeux : les outils d'alliance directement dans les pages du jeu.">
+<meta property="og:description" content="Partage du bois, place libre de chacun, convois suivis par tous : les outils d'alliance directement dans les pages du jeu.">
 <meta property="og:url" content="https://allianzzz.fr/">
-<meta property="og:image" content="https://allianzzz.fr/images/partage.png">
+<meta property="og:image" content="https://allianzzz.fr/images/partage-alliance.png">
 <meta property="og:locale" content="fr_FR">
 <meta name="theme-color" content="#16391f">
 <link rel="stylesheet" href="/style.css">
@@ -32,21 +32,28 @@
   <section class="accueil cadre">
     <div class="accroche">
       <h1>Votre alliance joue enfin en équipe</h1>
-      <p>Qui a besoin de bois, qui peut en envoyer, quel convoi est en route : avec Allianzzz, chaque membre le voit directement dans Fourmizzz.</p>
+      <p>À qui livrer du bois, combien il peut en stocker, quel convoi est déjà en route : avec Allianzzz, chaque membre le voit directement dans Fourmizzz.</p>
       <div class="boutons" id="installer">
         <a class="bouton" data-navigateur="chrome" href="https://chromewebstore.google.com/detail/allianzzz/amnbplelfmkkjnmncdodblfpgpomnlpl?hl=fr">Installer sur Chrome</a>
         <a class="bouton" data-navigateur="firefox" href="https://addons.mozilla.org/fr/firefox/addon/allianzzz/">Installer sur Firefox</a>
       </div>
       <p class="precision">Gratuit, sans publicité ni compte à créer. Chrome 111 ou Firefox 140 au minimum.</p>
     </div>
-    <div class="vedette"><a class="capture" href="/images/fenetre-convois.png"><img src="/images/fenetre-convois.png" width="680" height="713" fetchpriority="high" alt="Fenêtre Demandes de convois : la part de bois du joueur, puis les 19 membres de l'alliance avec leur part, leurs demandes et un convoi en route."></a></div>
+    <div class="vedette"><a class="capture" href="/images/convois-fenetre.png"><img src="/images/convois-fenetre.png" width="684" height="677" fetchpriority="high" alt="Fenêtre Convois de l'alliance : la part de bois du joueur, puis une ligne par membre avec sa part, sa place libre, ce qu'il a reçu, ce qui est en route et un bouton Livrer."></a></div>
   </section>
 </div>
 
 <section class="atouts" id="fonctions">
   <div class="cadre">
     <h2>Ce que votre alliance y gagne</h2>
-    <article class="atout">
+    <ul class="resume">
+      <li><a href="#partage">Un partage juste</a><span>La part de bois de chacun, recalculée chaque jour.</span></li>
+      <li><a href="#place">Rien de gaspillé</a><span>La place libre des entrepôts, tenue à jour.</span></li>
+      <li><a href="#suivi">Tous les convois comptés</a><span>En route, arrivés, jour par jour.</span></li>
+      <li><a href="#membres">Vos alliés sous les yeux</a><span>Activité, terrain et alertes, sur toutes les pages.</span></li>
+      <li><a href="#fourmiliere">Et votre fourmilière</a><span>Armée, terrain et synthèse du compte.</span></li>
+    </ul>
+    <article class="atout" id="partage">
       <div>
         <h3>Un partage juste, sans tableur</h3>
         <p>Les gros terrains produisent plus de bois que les petits. Chaque jour, Allianzzz met la production de l'alliance en commun et calcule ce que chacun envoie ou reçoit.</p>
@@ -67,37 +74,48 @@
       <p class="demo-total" id="demo-total" aria-live="polite">Une part : 18 240 000 bois par jour.</p>
     </div>
     </article>
-    <article class="atout pleine">
+    <article class="atout pleine" id="place">
       <div>
-        <h3>Pas de convoi en double</h3>
-        <p>Un convoi envoyé avec Allianzzz est visible par toute l'alliance : chargement, expéditeur et heure d'arrivée. Une part déjà couverte n'est plus proposée à la livraison.</p>
-        <p>L'historique garde chaque journée : qui a envoyé, à qui, et combien.</p>
+        <h3>Livrer ce qui peut être stocké</h3>
+        <p>Chaque joueur équipé partage la place libre de ses entrepôts. Elle se met à jour d'elle-même pendant qu'il joue, sans rien saisir.</p>
+        <p>La quantité à livrer en tient compte, et déduit les convois déjà en route. Pas d'entrepôt qui déborde, pas de convoi en double.</p>
       </div>
-      <a class="capture" href="/images/historique-convois.png"><img src="/images/historique-convois.png" width="1073" height="453" loading="lazy" alt="Historique détaillé des convois : trois journées, avec un convoi en route aujourd'hui et deux convois arrivés."></a>
+      <a class="capture" href="/images/convois-chaine.png"><img src="/images/convois-chaine.png" width="1058" height="757" loading="lazy" alt="Tableau de la chaîne : 22 membres avec leur part du jour, leur place libre, le bois reçu, les convois en route et la quantité à livrer."></a>
     </article>
-    <article class="atout pleine">
+    <article class="atout pleine" id="suivi">
       <div>
-        <h3>Personne n'est laissé de côté</h3>
-        <p>Le suivi s'écrit dans le forum de votre alliance, en phrases lisibles par tous. Un membre sans l'extension peut le consulter, et recevoir du bois comme les autres.</p>
-        <p>Rien à saisir : les convois sont notés tout seuls. Rien ne quitte le jeu.</p>
+        <h3>Chaque convoi compté, le bon jour</h3>
+        <p>Il suffit que l'expéditeur ou le destinataire ait l'extension : le convoi est repéré, puis compté au jour de son arrivée avec son chargement réel.</p>
+        <p>L'historique présente un tableau par jour : qui a envoyé, à qui, combien, et les totaux. Sur 7, 14 ou 30 jours.</p>
       </div>
-      <a class="capture" href="/images/suivi-forum.png"><img src="/images/suivi-forum.png" width="1088" height="328" loading="lazy" alt="Sujet du forum d'alliance : une demande de 9 406 952 bois, le convoi reçu de Cuivrée, puis la clôture automatique."></a>
+      <a class="capture" href="/images/convois-historique.png"><img src="/images/convois-historique.png" width="1058" height="550" loading="lazy" alt="Historique des convois : aujourd'hui avec quatre convois arrivés et un en route, puis les deux journées précédentes."></a>
     </article>
-    <article class="atout inverse atout-boites">
+    <article class="atout pleine" id="forum">
+      <div>
+        <h3>Lisible par tous, même sans l'extension</h3>
+        <p>Le suivi s'écrit tout seul sur le forum de votre alliance. Un sujet épinglé, « *** STOCKAGE *** », donne la capacité et la place libre de chacun, en bois et en pommes.</p>
+        <p>Les convois sont notés dans un sujet par semaine, un message par convoi. Rien ne quitte le jeu.</p>
+      </div>
+      <div class="pile">
+        <a class="capture" href="/images/forum-stockage.png"><img src="/images/forum-stockage.png" width="1089" height="134" loading="lazy" alt="Sujet STOCKAGE du forum : capacité et place libre des entrepôts de bois et de pommes d'un joueur, avec l'heure de mise à jour."></a>
+        <a class="capture" href="/images/forum-livraisons.png"><img src="/images/forum-livraisons.png" width="1067" height="367" loading="lazy" alt="Sujet des livraisons de la semaine : cinq convois avec expéditeur, destinataire, quantité et heure d'arrivée."></a>
+      </div>
+    </article>
+    <article class="atout inverse atout-boites" id="membres">
       <div>
         <h3>Vos alliés toujours sous les yeux</h3>
         <p>La liste des membres reste affichée à gauche, sur toutes les pages du jeu : activité, terrain et niveaux.</p>
         <p>Des icônes signalent un allié colonisé, un membre à votre portée ou qui peut vous attaquer. Un rappel indique les membres à livrer et les convois en route vers vous.</p>
         <p>Vous n'avez pas Compte+ ? Une boîte équivalente affiche vos pontes, constructions, recherches, chasses, attaques et convois.</p>
       </div>
-      <a class="capture" href="/images/boites.png"><img src="/images/boites.png" width="225" height="565" loading="lazy" alt="Colonne de gauche du jeu : boîte des activités en cours et liste de quatre membres de l'alliance."></a>
+      <a class="capture" href="/images/boites-jeu.png"><img src="/images/boites-jeu.png" width="223" height="571" loading="lazy" alt="Colonne de gauche du jeu : la boîte des activités en cours, la liste des membres de l'alliance et le rappel des convois à livrer."></a>
     </article>
   </div>
 </section>
 
 <section class="chaine">
   <div class="cadre">
-    <h2>Du besoin au convoi, sans rien demander</h2>
+    <h2>Un convoi en trois étapes</h2>
     <ol class="etapes">
       <li><h3>Voir qui a de la place</h3><p>La part de chacun et la place libre de son entrepôt s'affichent d'elles-mêmes.</p></li>
       <li><h3>Livrer</h3><p>Le formulaire de convoi du jeu se remplit pour vous. Vous vérifiez et vous envoyez.</p></li>
@@ -107,7 +125,7 @@
   </div>
 </section>
 
-<section class="apercus cadre">
+<section class="apercus cadre" id="fourmiliere">
   <h2>Et pour votre fourmilière</h2>
   <article class="apercu apercu-grand">
     <div>
@@ -123,8 +141,8 @@
       <a class="capture" href="/images/fenetre-terrain.png"><img src="/images/fenetre-terrain.png" width="422" height="421" loading="lazy" alt="Fenêtre Historique TDC : terrain actuel, variations sur trois périodes et derniers événements."></a>
     </article>
     <article class="apercu">
-      <h3>L'évolution de votre armée</h3>
-      <p>La Synthèse, ajoutée au menu du jeu, réunit en une page vos ressources, votre reine, vos constructions, votre armée et la chaîne de l'alliance.</p>
+      <h3>La Synthèse de votre compte</h3>
+      <p>La Synthèse, ajoutée au menu du jeu, réunit en une page vos ressources, votre reine, vos constructions, votre armée jour par jour et les convois de l'alliance.</p>
       <a class="capture" href="/images/evolution-armee.png"><img src="/images/evolution-armee.png" width="843" height="516" loading="lazy" alt="Graphique de la Synthèse : nombre d'unités, vie, attaque et défense de l'armée du 20 au 27 décembre."></a>
     </article>
   </div>
@@ -135,7 +153,8 @@
 <section class="questions cadre" id="questions">
   <h2>Questions fréquentes</h2>
   <details><summary>Que deviennent mes données ?</summary><p>Elles restent dans votre navigateur. Seuls en sortent le suivi des convois et la place libre de vos entrepôts, écrits sur le forum de votre alliance, dans le jeu. Rien n'est envoyé à l'auteur ni à un tiers. Le détail est dans la <a href="/confidentialite">politique de confidentialité</a>.</p></details>
-  <details><summary>Faut-il que toute l'alliance l'installe ?</summary><p>Non. Un membre sans l'extension peut recevoir sa part, et les convois qu'il envoie sont relevés par l'extension de celui qui les reçoit. Plus vous êtes nombreux à l'avoir, plus le suivi est complet.</p></details>
+  <details><summary>Faut-il que toute l'alliance l'installe ?</summary><p>Non. Un membre sans l'extension peut recevoir sa part, et les convois qu'il envoie sont relevés par l'extension de celui qui les reçoit. Seuls manquent sa place libre, affichée « inconnue », et les convois entre deux joueurs non équipés.</p></details>
+  <details><summary>Faut-il tous avoir la même version ?</summary><p>Oui, à partir de la 1.0.2 : les versions plus anciennes ne lisent pas le nouveau suivi. Votre navigateur installe normalement les mises à jour tout seul. Le numéro de version est affiché en bas des Préférences.</p></details>
   <details><summary>Que faire la première fois dans une alliance ?</summary><p>Un administrateur du forum de l'alliance installe l'extension et ouvre le forum. La section « Convois Allianzzz » est créée à ce moment-là, une seule fois.</p></details>
   <details><summary>Est-ce que l'extension joue à ma place ?</summary><p>Non. Elle n'envoie ni attaque, ni chasse, ni convoi : c'est toujours vous qui validez. Elle lit les pages du jeu, avec au moins 2 secondes entre deux lectures, et tient à jour le suivi des convois sur le forum.</p></details>
   <details><summary>Comment garder mon historique en changeant d'ordinateur ?</summary><p>Ouvrez Préférences, puis Mes données, et choisissez Exporter. Importez ensuite le fichier dans la nouvelle installation.</p></details>

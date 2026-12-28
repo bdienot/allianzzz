@@ -181,3 +181,13 @@ details p {margin:0 0 1.2rem;}
   .atout.inverse > div {order:0;}
   .atout.pleine > div {grid-template-columns:minmax(0, 1fr);}
 }
+
+/* Accueil : résumé des fonctions, captures du forum l'une sous l'autre */
+.resume {display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:1.6rem; margin:2rem 0 4rem; padding:0; list-style:none;}
+.resume li {padding-top:0.8rem; border-top:3px solid var(--or);}
+.resume a {display:block; font-weight:600; line-height:1.3;}
+.resume span {display:block; margin-top:0.35rem; font-size:0.98rem; line-height:1.45;}
+.pile {display:grid; gap:1.2rem;}
+.atout, .apercus {scroll-margin-top:1.5rem;}
+.atout.pleine > .pile {display:grid; grid-template-columns:minmax(0, 1fr); gap:1.2rem;}
+@media (max-width:860px) {.resume {grid-template-columns:minmax(0, 1fr); gap:1rem; margin-bottom:2.5rem;}}
