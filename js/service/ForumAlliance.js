@@ -170,9 +170,7 @@ class ForumAlliance
                 localStorage.setItem(ForumAlliance.CLE_DERNIERE_ECRITURE, String(Date.now()));
             }
         };
-        const verrou = () => typeof navigator !== "undefined" && navigator.locks && navigator.locks.request
-            ? navigator.locks.request("allianzzz_forum_ecriture", envoyer) : envoyer();
-        const tour = ForumAlliance._file.then(verrou);
+        const tour = ForumAlliance._file.then(() => Donnees.verrouiller("allianzzz_forum_ecriture", envoyer));
         ForumAlliance._file = tour.catch(() => {});
         return tour;
     }

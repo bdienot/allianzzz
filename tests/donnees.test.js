@@ -158,6 +158,36 @@ const ext = (w, cle) => JSON.parse(w.localStorage.getItem("chrome:" + cle));
         verifier("neutraliser : clés __proto__, constructor et prototype écartées", JSON.stringify(n) === '{"a":1,"b":{"c":4}}' && ({}).x === undefined, JSON.stringify(n));
     }
 
+    /* ---- verrous sur Firefox : navigator.locks appartient à la page ---- */
+    {
+        // comme Firefox : une fonction non exportée est appelée, mais son résultat est perdu ; une promesse qui ne vient pas de
+        // la page ne peut pas être attendue ; les demandes du même nom passent l'une après l'autre
+        const w7 = fenetre("s5"), exportees = new WeakSet(), refus = () => new Error('Permission denied to access property "then"'), files = {};
+        class PromessePage extends Promise {}
+        w7.exportFunction = (f) => { exportees.add(f); return f; };
+        w7.wrappedJSObject = {Promise : class extends PromessePage { constructor(f){ if(!exportees.has(f)) throw refus(); super(f); } static get [Symbol.species](){ return Promise; } }};
+        Object.defineProperty(w7.navigator, "locks", {configurable : true, value : {request(nom, f){
+            const tour = (files[nom] || Promise.resolve()).then(async () => {
+                const r = f();
+                if(!exportees.has(f) || !(r instanceof PromessePage)) throw refus();
+                await r;
+            });
+            files[nom] = tour.catch(() => {});
+            return tour;
+        }}});
+        const D7 = w7.Donnees, ordre = [], attendre = () => new Promise((r) => setTimeout(r, 5));
+        const lu = await D7.avecVerrou("a", async () => ({x : 1})).catch((e) => e.message);
+        verifier("verrou sur Firefox : le résultat de l'action revient", lu && lu.x === 1, JSON.stringify(lu));
+        const deux = await D7.avecVerrou(["b", "a"], async () => 7).catch((e) => e.message);
+        verifier("verrou sur Firefox : plusieurs clés", deux === 7, String(deux));
+        const echec = await D7.avecVerrou("a", async () => { throw new Error("voulue"); }).catch((e) => e.message);
+        verifier("verrou sur Firefox : l'erreur de l'action est transmise, le verrou est rendu", echec === "voulue" && await D7.avecVerrou("a", async () => 3) === 3, echec);
+        await Promise.all([1, 2, 3].map((i) => D7.avecVerrou("c", async () => { ordre.push("d" + i); await attendre(); ordre.push("f" + i); })));
+        verifier("verrou sur Firefox : une action à la fois", ordre.join(" ") === "d1 f1 d2 f2 d3 f3", ordre.join(" "));
+        const directs = lister(path.join(repo, "js")).filter((f) => f.endsWith(".js") && !f.endsWith("Donnees.js") && /locks\.request/.test(fs.readFileSync(f, "utf8")));
+        verifier("verrous : posés seulement par Donnees.verrouiller", !directs.length, directs.join());
+    }
+
     console.log(`\n${ok} OK, ${ko} KO`);
     process.exit(ko ? 1 : 0);
 })().catch((e) => { console.log("KO  exception : " + (e.stack || e)); process.exit(1); });

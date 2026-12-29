@@ -108,6 +108,8 @@ class Alliance
         if (!page) throw new Error("Aucune page trouvée");
 
         const membres = Alliance.analyserMembres(page);
+        // page sans tableau des membres : la liste connue n'est pas remplacée par une liste vide
+        if (!Object.keys(membres).length) throw new Error("Aucun membre lu");
         Donnees.ecrireStockage(STOCKAGE.ALLIANCE, {
             membres: membres,
             timestamp: new Date().toISOString(),

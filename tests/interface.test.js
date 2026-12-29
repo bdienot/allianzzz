@@ -9,6 +9,7 @@ const attendre = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 const fenetre = () => {
     const w = new JSDOM("<!DOCTYPE html><body></body>", {runScripts : "outside-only", url : "https://s1.fourmizzz.fr/Reine.php", pretendToBeVisual : true}).window;
+    w.matchMedia = () => ({matches : !!w.telephone, addEventListener(){}});
     w.eval(lire("js/lib/jquery.min.js"));
     w.eval(lire("js/donnees/constantes.js").replace(/chrome\.runtime\.getURL\([^)]*\)/g, '""') + lire("js/commun/Interface.js")
         + "\nwindow.Toast = Toast; window.Infobulle = Infobulle; window.Autocompletion = Autocompletion; window.Onglets = Onglets; window.Deplacement = Deplacement; window.Effet = Effet; window.EFFET = EFFET; window.TOAST_SUCCESS = TOAST_SUCCESS; window.TOAST_ERROR = TOAST_ERROR;");
@@ -126,6 +127,12 @@ const fenetre = () => {
         pointeur("pointerup", w.document, 80, 130);
         pointeur("pointermove", w.document, 300, 300);
         verifier("déplacement : suit le pointeur, s'arrête au relâchement, passe devant les autres boîtes", $("#d1")[0].style.left === "70px" && $("#d1")[0].style.top === "120px" && parti === 1 && $("#d1")[0].style.zIndex === "30013");
+        w.telephone = true;
+        pointeur("pointerdown", $("#d1 .o_titre")[0], 20, 20);
+        pointeur("pointermove", w.document, 200, 200);
+        pointeur("pointerup", w.document, 200, 200);
+        verifier("déplacement : aucun sur téléphone, où la boîte prend la largeur de l'écran", $("#d1")[0].style.left === "70px" && parti === 1);
+        w.telephone = false;
         let fin = 0;
         w.Effet.afficher($("#d2").hide(), 6, () => fin++);
         verifier("effet sans animation du navigateur (jsdom) : affiché tout de suite, fin appelée", $("#d2").css("display") !== "none" && fin === 1);

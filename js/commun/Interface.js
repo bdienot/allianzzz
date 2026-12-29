@@ -330,7 +330,8 @@ class Deplacement
     static activer(boite, poignee, debut = null)
     {
         $(boite).on("pointerdown.o_deplacement", poignee, (e) => {
-            if(e.button !== 0) return;
+            // téléphone : la boîte occupe la largeur de l'écran (css/mobile.css), rien à déplacer
+            if(e.button !== 0 || window.matchMedia("(max-width: 41em)").matches) return;
             const el = $(boite)[0], rect = el.getBoundingClientRect(), depart = {x : e.clientX, y : e.clientY, left : rect.left, top : rect.top};
             let parti = false;
             e.preventDefault();

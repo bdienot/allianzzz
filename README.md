@@ -6,7 +6,7 @@ Elle ajoute au jeu des outils pour jouer en alliance : membres de l'alliance sou
 
 Elle ajoute également des fonctionnalités pratiques pour le joueur : suivi de l'armée en chasse et en attaque, historique du terrain de chasse (TDC), synthèse de la fourmilière. 
 
-Version actuelle : **1.0.2**.
+Version actuelle : **1.0.3**.
 
 Site officiel : <https://allianzzz.fr>
 
@@ -125,6 +125,10 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
   indépendamment, est appelée au plus une fois par heure conformément aux recommandations officielles.
 - **Avancement réel** : pendant un chargement, les fenêtres Convois, Armée et Historique TDC affichent le nombre de
   requêtes terminées sur celles prévues (`Progression`), sans aucune requête de plus.
+- **Téléphone** : sous 656 px de large (seuil du jeu), les fenêtres prennent la largeur de l'écran et les tableaux s'empilent
+  (`css/mobile.css`). Sur téléphone, l'extension ne s'installe que dans Firefox pour Android.
+- **Affichage immédiat** : les fenêtres Convois et Armée et la page Commerce montrent dès l'ouverture les derniers chiffres
+  connus du navigateur, signalés comme tels, puis les corrigent sur place une fois le jeu et le forum lus.
 
 ## Organisation du code ##
 

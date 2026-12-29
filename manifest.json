@@ -2,7 +2,7 @@
     "manifest_version" : 3,
     "minimum_chrome_version" : "111",
     "name" : "Allianzzz",
-    "version" : "1.0.2",
+    "version" : "1.0.3",
     "description" : "Outils d'alliance pour Fourmizzz : suivi des convois de bois, suivi de l'armée, historique du terrain, synthèse de la fourmilière.",
     "homepage_url" : "https://github.com/bdienot/allianzzz",
     "icons" : {"48" : "images/icons/icon48.png", "96" : "images/icons/icon96.png", "128" : "images/icons/icon128.png"},
@@ -13,7 +13,7 @@
     "content_scripts" : [{
         "matches" : ["https://*.fourmizzz.fr/*"],
         "css" : ["css/allianzzz.css", "css/historique.css",
-            "css/armee.css"],
+            "css/armee.css", "css/mobile.css"],
         "js" : [
             "js/lib/jquery.min.js",
             "js/compat.js",

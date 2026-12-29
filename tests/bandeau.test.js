@@ -13,7 +13,7 @@ w.HTMLElement.prototype.scrollIntoView = function(){ w.defile = (w.defile || 0) 
 w.confirm = () => true;
 require("./outils/faux_chrome_storage")(w);
 const lancer = (f, src) => vm.runInContext(src, ctx, {filename : f});
-for(const f of ["jquery.min.js", "../compat.js", "numeral.js", "numeral-locale-fr.js", "moment.min.js", "moment-locale-fr.js"])
+for(const f of ["jquery.min.js", "../compat.js", "numeral.js", "numeral-locale-fr.js", "moment.min.js", "moment-locale-fr.js", "moment-duration-format.js"])
     lancer(f, fs.readFileSync(path.join(repo, "js/lib", f), "utf8"));
 const exposer = (src) => src + "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/gm)].map((m) => `globalThis.${m[1]} = ${m[1]};`).join("");
 lancer("init0", `numeral.locale("fr"); moment.locale("fr"); var VERSION = "2.6.0"; $.fx.off = true;
@@ -36,6 +36,16 @@ const $ = w.jQuery;
     const items = $("#o_bandeau .o_toolbarItem").map((i, e) => $(e).attr("data-boite")).get();
     verifier("bandeau : Convois, Armée, Historique TDC, Préférences", items.join() === "convois,armee,tdc,parametre", items.join());
     verifier("bandeau : pastille des membres à livrer et convois en route (dernier résumé)", $("#o_badgeConvois").text() === "3" && $("#o_badgeConvois").css("display") !== "none");
+    // préférence « barre masquée » : appelée par la souris, donc toujours visible sur écran tactile
+    {
+        w.monProfil.parametre.dockVisible.valeur = 0;
+        const souris = /display:none/.test(new Dock()._html.split(">")[0]);
+        Dock._tactile = {matches : true};
+        const tactile = /display:none/.test(new Dock()._html.split(">")[0]);
+        Dock._tactile = {matches : false};
+        w.monProfil.parametre.dockVisible.valeur = 1;
+        verifier("bandeau : masqué par la préférence avec une souris, toujours visible sur écran tactile", souris && !tactile);
+    }
     CC.dessinerResume({date : Date.now(), aLivrer : 0, enRoute : 0});
     verifier("bandeau : pastille cachée sans convoi", $("#o_badgeConvois").css("display") === "none");
     verifier("bandeau : plus de Ponte, Bestiaire ni Combat", w.eval("typeof BoitePonte") === "undefined" && w.eval("typeof BoiteChasse") === "undefined" && w.eval("typeof BoiteCombat") === "undefined");
@@ -79,6 +89,28 @@ const $ = w.jQuery;
     $("#o_boiteArmeeActualiser").click();
     await attendre(5);
     verifier("Armée : Actualiser relit les pages du jeu", forcees.join() === "false,true", forcees.join());
+    // affichage immédiat : dernière armée connue, puis corrigée sur place
+    {
+        const zone = () => $("#o_boiteArmeeContenu").text().replace(/\s+/g, " "), compteDe = (n) => ({garnison : unite(n), lieux : [unite(n), unite(0), unite(0)], chasse : unite(0), attaque : unite(0), dehors : unite(0), sorties : [{type : "chasse", id : 5, retour : Date.now() + h, unite : null}], lu : Date.now() - 2 * h}),
+            apercu = TroupesDehors.apercu;
+        let repondre;
+        TroupesDehors.apercu = async () => compteDe(4444);
+        TroupesDehors.compter = () => new Promise((r, x) => { repondre = {r, x}; });
+        armee.afficher(); await attendre(5);
+        verifier("Armée : dernière armée connue affichée avant la lecture du jeu, saisie et Actualiser en attente", /4 444/.test(zone()) && /il y a 2 heures, mise à jour en cours/.test(zone()) && $("#o_boiteArmee .o_ar_saisir").prop("disabled") && $("#o_boiteArmeeActualiser").prop("disabled"), zone());
+        repondre.r({...compteDe(5000), lu : Date.now()}); await attendre(5);
+        verifier("Armée : corrigée sur place une fois le jeu lu", /5 000/.test(zone()) && !/4 444|en cours…/.test(zone()) && !$("#o_boiteArmee .o_ar_saisir").prop("disabled"), zone());
+        armee.afficher(); await attendre(5);
+        const ancienne = repondre;
+        armee.afficher(); await attendre(5);
+        repondre.r({...compteDe(6666), lu : Date.now()}); await attendre(5);
+        ancienne.r({...compteDe(7777), lu : Date.now()}); await attendre(5);
+        verifier("Armée : une lecture dépassée n'écrase pas la plus récente", /6 666/.test(zone()), zone());
+        armee.afficher(); await attendre(5);
+        repondre.r({...compteDe(0), garnison : null}); await attendre(5);
+        verifier("Armée : jeu illisible, dernière armée connue gardée et signalée", /4 444/.test(zone()) && /n'a pas pu être lue/.test(zone()) && !$("#o_boiteArmeeActualiser").prop("disabled"), zone());
+        TroupesDehors.apercu = apercu;
+    }
     TroupesDehors.compter = () => Promise.reject(new Error("panne"));
     await armee.charger();
     verifier("Armée : erreur de lecture signalée", /n'a pas pu être lue/.test($("#o_boiteArmeeContenu").text()));

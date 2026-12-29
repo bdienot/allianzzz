@@ -103,6 +103,13 @@ forum de l'alliance du joueur, dans le jeu. Rien n'est envoyé à l'auteur ni à
 > only runs on *.fourmizzz.fr and requires a game account. It reads game pages and posts convoy tracking messages on the
 > player's own alliance forum; nothing is sent to third parties.
 
+**Notes de la version 1.0.3** :
+
+> - Firefox : l'armée s'affiche de nouveau, et les historiques et les convois reçus sont bien enregistrés.
+> - Convois annulés : l'annulation n'est publiée qu'une fois sur le forum, et un convoi renvoyé aussitôt est bien noté.
+> - Fenêtres Convois et Armée : les derniers chiffres connus s'affichent dès l'ouverture, puis se mettent à jour sur place.
+> - Téléphone (Firefox pour Android) : fenêtres et tableaux adaptés à l'écran.
+
 **Notes de la version 1.0.2** :
 
 > - Convois simplifiés : plus de demandes. Chaque joueur équipé affiche la place libre de son entrepôt, et le tableau indique

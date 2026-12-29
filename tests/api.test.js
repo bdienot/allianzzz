@@ -23,6 +23,7 @@ const ctx = {console, setTimeout, clearTimeout, Date, Promise, Map, Set, JSON, M
 ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(repo, "js/lib/moment.min.js"), "utf8"), ctx);
+vm.runInContext(fs.readFileSync(path.join(repo, "js/commun/Donnees.js"), "utf8"), ctx);
 vm.runInContext(fs.readFileSync(path.join(repo, "js/service/ApiFourmizzz.js"), "utf8") + "\nthis.A = ApiFourmizzz;", ctx);
 const A = ctx.A;
 const ok = (cond, msg) => { console.log((cond ? "OK  " : "ÉCHEC ") + msg); if(!cond) process.exitCode = 1; };

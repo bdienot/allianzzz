@@ -1,0 +1,102 @@
+/*
+ * mobile.css
+ * Affichage sur téléphone : même seuil que le jeu (41em, 656 px ; feuille de style design7.css), chargé en dernier.
+ * Les tableaux larges deviennent des blocs empilés ; le libellé de chaque valeur vient de l'attribut data-t de sa cellule.
+ **********************************************************************/
+
+/* barre d'outils en bas (seuil de Dock._ecranEtroit) : le bas de la page reste lisible au-dessus d'elle */
+@media (max-width:768px)
+{
+    body:has(> #o_bandeau) {padding-bottom:calc(60px + env(safe-area-inset-bottom));}
+    #o_bandeau.o_toolbarBas {display:flex;justify-content:space-around;box-sizing:border-box;height:auto;padding:3px 3px calc(3px + env(safe-area-inset-bottom));background-color:rgba(82, 85, 57, 0.92);}
+}
+/* titre des boîtes : saisi au doigt, il déplace la boîte au lieu de faire défiler la page (tablettes) */
+.o_titre {touch-action:none;}
+/* croix de fermeture : zone de toucher élargie */
+@media (pointer:coarse) {.o_close::after {content:"";position:absolute;inset:-12px;}}
+
+@media (max-width:41em)
+{
+    /* boîtes : presque toute la largeur, contenu qui défile à l'intérieur */
+    .o_content, #o_boiteConvois, #o_boiteArmee, #o_boiteTdc, #o_boiteParametre {left:6px !important;right:6px;width:auto;min-width:0;}
+    .o_titre {font-size:1.25em;touch-action:auto;}
+    .o_boiteConvoisContenu, #o_boiteArmeeContenu, #o_boiteTdcContenu {max-height:calc(100vh - 130px);max-height:calc(100dvh - 130px);overflow-x:auto;overscroll-behavior:contain;}
+    #o_tabsParametre2, #o_tabsParametre3, #o_tabsParametre4 {height:min(470px, calc(100vh - 170px));height:min(470px, calc(100dvh - 170px));}
+    .o_prefSelect {min-width:0;max-width:48vw;}
+    /* boutons assez hauts pour le doigt */
+    .o_button {min-height:34px !important;}
+    .o_chaineAlliance table button {min-height:32px !important;padding:0 14px !important;font-size:13px !important;}
+
+    /* chaîne de l'alliance : un bloc par membre, pseudo et part sur la première ligne, valeurs présentes ensuite */
+    .o_chaine {padding:10px;}
+    .o_chaineAlliance table, .o_chaineAlliance tbody, .o_chaineAlliance tfoot {display:block;font-size:12.5px;}
+    .o_chaineAlliance thead {display:none;}
+    .o_chaineAlliance tr {display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;padding:6px 0;border-top:1px solid rgba(189, 141, 70, 0.45);}
+    .o_chaineAlliance td, .o_chaineAlliance tfoot td {display:block;padding:1px 0;border-top:0;}
+    .o_chaineAlliance tbody td:first-child, .o_chaineAlliance tfoot td:first-child {flex:1 1 40%;font-weight:bold;overflow-wrap:anywhere;}
+    .o_chaineAlliance tfoot td:first-child {flex-basis:100%;}
+    .o_chaineAlliance td[data-t] {flex:0 1 auto;}
+    .o_chaineAlliance td.o_cVide {display:none;}
+    .o_chaineAlliance td.o_cALivrer {flex-basis:100%;text-align:left;}
+    .o_chaineAlliance td.o_cALivrer .o_chaineAction {float:right;}
+    :is(.o_chaineAlliance, .o_histoTable, .o_ar_sorties) [data-t]::before {content:attr(data-t) " ";font-weight:normal;opacity:0.75;}
+
+    /* historique des convois : destinataire, puis une ligne par convoi */
+    .o_histoTable, .o_histoTable caption, .o_histoTable tbody, .o_histoTable tfoot {display:block;}
+    .o_histoTable thead {display:none;}
+    .o_histoTable tr {display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;padding:3px 8px;}
+    .o_histoTable tbody tr.o_histoGroupe {padding-top:6px;}
+    .o_histoTable tbody tr.o_histoGroupe:not(:first-child) {border-top:1px solid rgba(189, 141, 70, 0.45);}
+    .o_histoTable tfoot tr:first-child {border-top:1px solid var(--o-couleur3, #bd8d46);}
+    .o_histoTable td, .o_histoTable tbody tr.o_histoGroupe:not(:first-child) td, .o_histoTable tfoot td {display:block;padding:1px 0;border-top:0;}
+    .o_histoTable td.o_histoQui {flex:0 0 100%;}
+    .o_histoTable td.o_histoQui br {display:none;}
+    .o_histoTable td.o_histoDe {flex:1 1 30%;}
+    .o_histoTable td.o_cVide {display:none;}
+
+    /* tableau de l'armée : colonnes vides masquées, noms des unités fixes pendant le défilement */
+    .o_ar_tableau .o_ar_colVide {display:none;}
+    .o_ar_defile {overflow-x:auto;}
+    .o_ar_tableau {font-size:12px;}
+    .o_ar_tableau td {padding:4px 5px;}
+    .o_ar_tableau td:first-child {position:sticky;left:0;z-index:1;max-width:36vw;white-space:normal;background:var(--o-couleur1, #d7c384);}
+    .o_ar_tableau tr:nth-child(even) td:first-child {background:linear-gradient(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.05)), var(--o-couleur1, #d7c384);}
+    /* sorties, bilan et journal : un bloc par ligne */
+    .o_ar_sorties, .o_ar_sorties tbody {display:block;}
+    .o_ar_sorties tr {display:flex;flex-wrap:wrap;gap:0 12px;padding:5px 6px;}
+    .o_ar_sorties td, .o_ar_journal td:last-child {display:block;padding:1px 0;white-space:normal;}
+    .o_ar_sorties td:first-child {flex:0 0 100%;font-weight:bold;}
+    .o_ar_sorties tr.o_ar_entete {display:none;}
+    .o_ar_sorties td:empty {display:none;}
+    .o_ar_saisie {display:flex;gap:6px;}
+    .o_ar_saisie input {flex:1 1 auto;min-width:0;width:100%;}
+    /* page Armée : seul le total s'ajoute au tableau du jeu (le détail est dans « Sorties en cours ») */
+    .o_ar_detail {display:none;}
+    .o_ar_col {width:auto;white-space:normal;}
+    #o_ar_bloc {width:auto !important;}
+
+    /* synthèse : onglets sur toute la largeur, cadres l'un sous l'autre */
+    .o_fm_onglet {flex:1 1 0;min-width:0;padding:8px 3px;font-size:12px;}
+    .o_fm_contenu {padding:8px 5px;}
+    .o_fm_bloc {margin:10px auto;padding:10px 8px;overflow-x:auto;}
+    .o_fm_grille {grid-template-columns:minmax(0, 1fr);}
+    .o_fm_ressources thead td:first-child {width:auto;}
+    .o_livraisonsDirectes {font-size:11.5px;}
+    .o_livraisonsDirectes th + th, .o_livraisonsDirectes td + td {padding-left:6px;}
+    .o_livraisonsDirectes td.o_right {white-space:nowrap;}
+
+    /* historique du terrain */
+    #o_histo {padding:8px;}
+    #o_histo .o_titreCadre {margin:-8px -8px 0;}
+    #o_histo .o_histo_graphe {padding:10px 6px;}
+    #o_histo #o_histo_graphique {height:300px;}
+    #o_histo .o_histo_filtres select {font-size:13px;}
+    #o_histo .o_histo_tableau, #o_histo .o_histo_tableau tbody {display:block;}
+    #o_histo .o_histo_tableau thead {display:none;}
+    #o_histo .o_histo_ligne {display:grid;grid-template-columns:minmax(0, 1fr) auto;gap:2px 10px;padding:8px;}
+    #o_histo .o_histo_tableau td {display:block;padding:0;font-size:12px;}
+    #o_histo .o_histo_tableau td.o_histo_col_qte {grid-column:2;grid-row:1;}
+    #o_histo .o_histo_tableau td.o_histo_col_lieu {text-align:right;}
+    #o_histo .o_histo_tableau td.o_histo_col_details {grid-column:1 / -1;font-size:11px;overflow-wrap:anywhere;}
+    #o_histo .o_histo_date, #o_histo .o_histo_resultat {font-size:11px;}
+}

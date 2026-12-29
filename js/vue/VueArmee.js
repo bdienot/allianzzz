@@ -74,19 +74,21 @@ class VueArmee
             armees = colonnes.map((c) => VueArmee.armee(c.unite)), armeeTotale = VueArmee.armee(total),
             armes = monProfil.niveauRecherche[RECH.ARMES], bouclier = monProfil.niveauRecherche[RECH.BOUCLIER],
             nombre = (n) => n ? numeral(n).format() : "",
-            ligne = (libelle, valeurs, somme, classe = "") => `<tr class="${classe}"><td class="o_left">${libelle}</td>${valeurs.map((v) => `<td class="o_right">${nombre(v)}</td>`).join("")}<td class="o_right o_gras">${nombre(somme)}</td></tr>`,
+            // colonne sans aucune unité : masquée sur téléphone (css/mobile.css)
+            vides = armees.map((a) => a.getSommeUnite() ? "" : " o_ar_colVide"),
+            ligne = (libelle, valeurs, somme, classe = "") => `<tr class="${classe}"><td class="o_left">${libelle}</td>${valeurs.map((v, i) => `<td class="o_right${vides[i]}">${nombre(v)}</td>`).join("")}<td class="o_right o_gras">${nombre(somme)}</td></tr>`,
             unites = total.map((nb, i) => nb ? ligne(Texte.echapper(NOM_UNITE[i + 1]), colonnes.map((c) => c.unite[i]), nb) : "").join(""),
             stat = (libelle, valeur) => ligne(libelle, armees.map(valeur), valeur(armeeTotale), "o_ar_stat"),
             consommations = armees.map((a, i) => Math.round(a.getConsommation(colonnes[i].lieu)));
-        return `<table class="o_ar_tableau" cellspacing="0">
-            <tr class="o_gras"><td class="o_left">Unités</td>${colonnes.map((c) => `<td class="o_right">${c.titre}</td>`).join("")}<td class="o_right">Total</td></tr>
+        return `<div class="o_ar_defile"><table class="o_ar_tableau" cellspacing="0">
+            <tr class="o_gras"><td class="o_left">Unités</td>${colonnes.map((c, i) => `<td class="o_right${vides[i]}">${c.titre}</td>`).join("")}<td class="o_right">Total</td></tr>
             ${unites || `<tr><td colspan="${colonnes.length + 2}">Aucune unité.</td></tr>`}
             ${stat("Nombre d'unités", (a) => a.getSommeUnite())}
             ${stat(`${IMG_VIE} Vie (bouclier ${bouclier})`, (a) => a.getTotalVie(bouclier))}
             ${stat(`${IMG_ATT} Attaque (armes ${armes})`, (a) => a.getTotalAtt(armes))}
             ${stat(`${IMG_DEF} Défense (armes ${armes})`, (a) => a.getTotalDef(armes))}
             ${ligne(`${IMG_POMME} Consommation par jour`, consommations, consommations.reduce((s, v) => s + v, 0), "o_ar_stat")}
-            </table>`;
+            </table></div>`;
     }
     /**
     * Libellé d'une sortie : « Chasse de 2 000 000 cm² » ou « Attaque de Pseudo (Loge Impériale) ».
@@ -184,10 +186,10 @@ class VueArmee
             const duType = lus.filter((s) => s.type === type);
             if(!duType.length) return "";
             const pertes = VueArmee.armee(VueArmee.somme(duType.map((s) => s.pertes)));
-            return `<tr><td class="o_left">${libelle} (${duType.length} rapport${duType.length > 1 ? "s" : ""})</td><td class="o_right o_gras">${numeral(pertes.getSommeUnite()).format()}</td><td class="o_left">${pertes.getSommeUnite() ? VueArmee.composition(pertes.unite) : ""}</td><td class="o_right" title="Temps de ponte des unités perdues, sans Technique de ponte">${pertes.getSommeUnite() ? Temps.intToTime(pertes.getTemps(0)) : ""}</td></tr>`;
+            return `<tr><td class="o_left">${libelle} (${duType.length} rapport${duType.length > 1 ? "s" : ""})</td><td class="o_right o_gras" data-t="Unités perdues">${numeral(pertes.getSommeUnite()).format()}</td><td class="o_left">${pertes.getSommeUnite() ? VueArmee.composition(pertes.unite) : ""}</td><td class="o_right" data-t="Temps HOF" title="Temps de ponte des unités perdues, sans Technique de ponte">${pertes.getSommeUnite() ? Temps.intToTime(pertes.getTemps(0)) : ""}</td></tr>`;
         };
         return `<table class="o_ar_sorties o_ar_bilan" cellspacing="0">
-            <tr class="o_gras"><td class="o_left">Pertes lues dans les rapports</td><td class="o_right">Unités</td><td class="o_left">Détail</td><td class="o_right">Temps HOF</td></tr>
+            <tr class="o_gras o_ar_entete"><td class="o_left">Pertes lues dans les rapports</td><td class="o_right">Unités</td><td class="o_left">Détail</td><td class="o_right">Temps HOF</td></tr>
             ${partie("chasse", "Chasses")}${partie("attaque", "Attaques")}</table>`;
     }
     /**
@@ -206,14 +208,14 @@ class VueArmee
         // dates courtes (JJ/MM/AA) ; seules les colonnes Sortie et Composition passent à la ligne : le tableau tient dans son cadre
         const date = (instant) => moment(instant).format("DD/MM/YY HH[h]mm");
         return `<table class="o_ar_sorties o_ar_journal" cellspacing="0">
-            <tr class="o_gras"><td class="o_left">Sortie</td><td class="o_left">Départ</td><td class="o_left">Fin</td><td class="o_right">Durée</td><td class="o_left">Composition</td><td class="o_left">Pertes</td></tr>
+            <tr class="o_gras o_ar_entete"><td class="o_left">Sortie</td><td class="o_left">Départ</td><td class="o_left">Fin</td><td class="o_right">Durée</td><td class="o_left">Composition</td><td class="o_left">Pertes</td></tr>
             ${lignes.slice(0, limite).map((s) => `<tr>
                 <td class="o_left">${VueArmee.libelleSortie(s)}${s.fin === "annulee" ? " <small class='o_ar_annulee'>annulée</small>" : ""}</td>
-                <td class="o_left">${s.lancee ? date(s.lancee) : ""}</td>
-                <td class="o_left">${date(s.retour)}</td>
-                <td class="o_right">${duree(s)}</td>
+                <td class="o_left"${s.lancee ? ` data-t="Départ"` : ""}>${s.lancee ? date(s.lancee) : ""}</td>
+                <td class="o_left" data-t="Fin">${date(s.retour)}</td>
+                <td class="o_right"${duree(s) ? ` data-t="Durée"` : ""}>${duree(s)}</td>
                 <td class="o_left">${VueArmee.composition(s.unite)}</td>
-                <td class="o_left">${s.fin === "annulee" ? "" : VueArmee.pertes(s)}</td>
+                <td class="o_left"${s.fin === "annulee" ? "" : ` data-t="Pertes"`}>${s.fin === "annulee" ? "" : VueArmee.pertes(s)}</td>
                 </tr>`).join("")}
             </table>${lignes.length > limite ? `<p class="o_ar_vide">${numeral(lignes.length - limite).format()} sorties plus anciennes ne sont pas affichées.</p>` : ""}`;
     }

@@ -131,8 +131,8 @@ class VueChaine
             const pourMoi = VueChaine.estMoi(g.pseudo, moi);
             return g.convois.sort((a, b) => (a.arrivee || 0) - (b.arrivee || 0)).map((c, i) => {
                 const parMoi = VueChaine.estMoi(c.donneur, moi), classes = [i ? "" : "o_histoGroupe", pourMoi || parMoi ? "o_mienne" : ""].filter(Boolean).join(" ");
-                return `<tr class="${classes}">${i ? "" : `<td rowspan="${g.convois.length}" class="o_histoQui${pourMoi ? " o_histoMoi" : ""}">${Texte.echapper(g.pseudo)}${g.convois.length > 1 ? `<br/><span class="o_histoTotal">total ${nb(somme(g.convois))}</span>` : ""}</td>`}
-                    <td${parMoi ? ` class="o_histoMoi"` : ""}>${Texte.echapper(c.donneur)}</td><td class="o_right">${c.bois ? nb(c.bois) : "-"}</td><td class="o_right">${c.nourriture ? nb(c.nourriture) : "-"}</td>
+                return `<tr class="${classes}">${i ? "" : `<td rowspan="${g.convois.length}" data-t="Pour" class="o_histoQui${pourMoi ? " o_histoMoi" : ""}">${Texte.echapper(g.pseudo)}${g.convois.length > 1 ? `<br/><span class="o_histoTotal">total ${nb(somme(g.convois))}</span>` : ""}</td>`}
+                    <td data-t="de" class="o_histoDe${parMoi ? " o_histoMoi" : ""}">${Texte.echapper(c.donneur)}</td><td class="o_right${c.bois ? "" : " o_cVide"}">${c.bois ? nb(c.bois) : "-"}</td><td data-t="Nourriture" class="o_right${c.nourriture ? "" : " o_cVide"}">${c.nourriture ? nb(c.nourriture) : "-"}</td>
                     <td class="o_histoHeure">${c.arrivee ? Chaine.heureParis(c.arrivee, c.arrivee) : "inconnue"}</td>
                     <td><span class="o_histoBadge ${enRoute(c) ? "o_histoRoute" : "o_histoArrive"}">${enRoute(c) ? "En route" : "Arrivé"}</span></td></tr>`;
             }).join("");

@@ -282,6 +282,11 @@
 .o_progressionBarre {height:8px;overflow:hidden;border:1px solid var(--o-couleur3, #bd8d46);border-radius:5px;background:rgba(255, 255, 255, 0.5);}
 .o_progressionBarre > div {width:0;height:100%;background:var(--o-couleur3, #bd8d46);transition:width 0.3s;}
 .o_progressionTexte {margin-top:4px;font-size:12px;}
+/* contenu déjà affiché : l'avancement tient entre le titre et le contenu, qui ne bougent pas à la fin */
+.o_content:has(.o_chaineAlliance, .o_ar_tableau) .o_progression {position:absolute;top:30px;left:0;right:0;margin:0 auto;}
+.o_content:has(.o_chaineAlliance, .o_ar_tableau) .o_progressionBarre {height:4px;}
+.o_content:has(.o_chaineAlliance, .o_ar_tableau) .o_progressionTexte {margin:0;font-size:10px;line-height:12px;}
+.o_chaineApercu {font-weight:normal;}
 @media (prefers-reduced-motion: reduce) {.o_progressionBarre > div {transition:none;}}
 
 /* part du jour (chaîne de l'alliance), en tête des convois */

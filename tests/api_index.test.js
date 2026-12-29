@@ -34,6 +34,7 @@ function onglet(idb)
     ctx.window = ctx;
     vm.createContext(ctx);
     vm.runInContext(sourceMoment, ctx);
+    vm.runInContext(fs.readFileSync(path.join(repo, "js/commun/Donnees.js"), "utf8"), ctx);
     vm.runInContext(sourceApi + "\nthis.A = ApiFourmizzz;", ctx);
     const A = ctx.A;
     // espion des lectures (lire passe par _operation, _lireSur passe par lire)

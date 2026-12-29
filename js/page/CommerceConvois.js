@@ -9,7 +9,8 @@
 * - de son expéditeur, au chargement de la page qui suit son envoi (avec ou sans « Livrer ») ;
 * - de son destinataire, en route sur la page Commerce, ou reçu dans les messages du jeu.
 * Il est noté une fois sur le forum (ForumConvois.noter), s'il n'y est pas déjà. L'affichage n'attend pas : un convoi relevé
-* mais pas encore noté est montré tout de suite.
+* mais pas encore noté est montré tout de suite. Les derniers chiffres connus sont montrés dès l'ouverture (apercu), puis
+* corrigés sur place une fois le forum lu.
 *
 * @class CommerceConvois
 * @constructor
@@ -159,6 +160,7 @@ class CommerceConvois
     */
     async charger()
     {
+        if(!this._affiche) this.apercu();
         const progression = this._forum.progression = new Progression();
         Progression.afficher(progression, "#o_convoisEtat");
         let lu;
@@ -168,10 +170,37 @@ class CommerceConvois
             progression.terminer();
             if(this._forum.progression === progression) this._forum.progression = null;
         }
-        if(!lu) return this;
+        if(!lu){
+            // les chiffres montrés à l'ouverture restent, sans laisser croire qu'ils vont encore changer
+            $("#o_convoisListes .o_chaineApercu").text("Derniers chiffres connus : ils n'ont pas pu être actualisés.");
+            $("#o_histoActualiser").prop("disabled", false);
+            return this;
+        }
         this.afficher();
         // après l'affichage : une écriture lente ou refusée n'empêche rien
         this.enregistrement = this._enregistrer();
+        return this;
+    }
+    /**
+    * Affiche tout de suite les derniers chiffres connus de ce navigateur, sans requête. « Livrer » attend la lecture du forum :
+    * un autre membre a pu livrer entre-temps.
+    */
+    apercu()
+    {
+        try{
+            const jour = Chaine.jour();
+            this._notes = ForumConvois.convoisEnCache(ForumConvois.jourAvant(jour, CommerceConvois.JOURS - 1));
+            this._recus = ConvoisRecus.gardes(Chaine.instantParis(ForumConvois.jourAvant(jour, ForumConvois.JOURS_RELEVE), 0, 0));
+            this._forum.fiches = ForumConvois.fichesEnCache();
+            this._lu = false;
+            this._apercu = true;
+            this._dessiner(this.etats());
+        }catch(erreur){
+            // la lecture du forum affichera la suite
+            console.warn("Allianzzz : derniers convois connus non affichés", erreur);
+        }finally{
+            this._apercu = false;
+        }
         return this;
     }
     /**
@@ -235,12 +264,17 @@ class CommerceConvois
     afficher()
     {
         const etats = this.etats();
+        this._affiche = true;
         $("#o_convoisEtat").empty();
+        this._dessiner(etats);
+        CommerceConvois.memoriserResume(CommerceConvois.resume(etats));
+        return this;
+    }
+    _dessiner(etats)
+    {
         $("#o_convoisListes").html(this.blocChaine(etats) + (this._horsCommerce ? "" : `<div id="o_convoisHistorique" class="o_chaineHistorique"></div>`));
         $("#o_convoisListes .o_livrerPart").click((e) => this.livrer($(e.currentTarget).attr("data-pseudo"), true, $(e.currentTarget)));
-        CommerceConvois.memoriserResume(CommerceConvois.resume(etats));
         if(!this._horsCommerce) this.chargerHistorique();
-        return this;
     }
     /* ------------------------------------------------------------------ */
     /* ---- Tableau de la chaîne ---------------------------------------- */
@@ -268,19 +302,19 @@ class CommerceConvois
         }
         const lignes = etats.map((e) => {
             const route = e.enRoute.map((c) => `<span>${c.bois ? nb(c.bois) : nb(c.nourriture) + " pommes"} · ${Chaine.heureParis(c.arrivee, maintenant)}</span> <small>(${Texte.echapper(c.donneur)})</small>`).join("<br/>") || "-",
-                action = e.mien || !(e.aLivrer > 0) || !this._lu ? "" : `<span class="o_chaineAction"><button type="button" class="o_livrerPart" data-pseudo="${Texte.echapper(e.pseudo)}">Livrer</button></span>`;
+                action = e.mien || !(e.aLivrer > 0) || !(this._lu || this._apercu) ? "" : `<span class="o_chaineAction"><button type="button" class="o_livrerPart" ${this._lu ? "" : `disabled title="Lecture du forum en cours"`} data-pseudo="${Texte.echapper(e.pseudo)}">Livrer</button></span>`;
             return `<tr class="${e.mien ? "o_mienne" : ""}"><td>${Texte.echapper(e.pseudo)}</td><td class="o_right ${e.part > 0 ? "o_green" : e.part < 0 ? "o_red" : ""}">${signe(e.part)}</td>
-                <td class="o_right">${e.libre !== null ? nb(e.libre) : e.part > 0 ? `<small title="${e.equipe ? "Dernière mise à jour il y a plus de 24 h" : "Joueur sans l'extension Allianzzz"}">${e.equipe ? "ancienne" : "inconnue"}</small>` : "-"}</td>
-                <td class="o_right o_chaineRoute">${e.recu > 0 ? `<span>${nb(e.recu)}</span>` + pourcent(e.recu, e.part) : "-"}</td><td class="o_right o_chaineRoute">${route}</td>
-                <td class="o_right">${e.part < 0 ? (e.envoye ? `<small>envoyé</small> ${nb(e.envoye)}` : "-") : e.aLivrer > 0 ? nb(e.aLivrer) + action : `<small>${e.libre !== null && e.libre <= e.route && e.recu + e.route < e.part ? "entrepôt plein" : "complet"}</small>`}</td></tr>`;
+                <td class="o_right${e.libre === null && !(e.part > 0) ? " o_cVide" : ""}" data-t="Place libre">${e.libre !== null ? nb(e.libre) : e.part > 0 ? `<small title="${e.equipe ? "Dernière mise à jour il y a plus de 24 h" : "Joueur sans l'extension Allianzzz"}">${e.equipe ? "ancienne" : "inconnue"}</small>` : "-"}</td>
+                <td class="o_right o_chaineRoute${e.recu > 0 ? "" : " o_cVide"}" data-t="Reçu">${e.recu > 0 ? `<span>${nb(e.recu)}</span>` + pourcent(e.recu, e.part) : "-"}</td><td class="o_right o_chaineRoute${e.route > 0 ? "" : " o_cVide"}" data-t="En route">${route}</td>
+                <td class="o_right o_cALivrer${e.part < 0 && !e.envoye ? " o_cVide" : ""}"${e.part >= 0 && e.aLivrer > 0 ? ` data-t="À livrer"` : ""}>${e.part < 0 ? (e.envoye ? `<small>envoyé</small> ${nb(e.envoye)}` : "-") : e.aLivrer > 0 ? nb(e.aLivrer) + action : `<small>${e.libre !== null && e.libre <= e.route && e.recu + e.route < e.part ? "entrepôt plein" : "complet"}</small>`}</td></tr>`;
         }).join("");
         const total = (cle) => { const t = etats.reduce((s, e) => s + (e[cle] || 0), 0); return t ? nb(t) : "-"; };
         return `<div class="o_chaine"><p class="o_chaineTitre">Votre part du jour</p>${bloc}
-            ${this._lu ? "" : `<p class="o_chaineDetail o_red">Le forum n'a été lu qu'en partie : rechargez la page avant de livrer.</p>`}
-            <div class="o_chaineAlliance"><p class="o_chaineTitre">Chaîne de l'alliance (${etats.length} membres)</p>
+            ${this._lu ? "" : this._apercu ? "" : `<p class="o_chaineDetail o_red">Le forum n'a été lu qu'en partie : rechargez la page avant de livrer.</p>`}
+            <div class="o_chaineAlliance"><p class="o_chaineTitre">Chaîne de l'alliance (${etats.length} membres)${this._apercu ? ` <small class="o_chaineApercu">Derniers chiffres connus, mise à jour en cours…</small>` : ""}</p>
             <table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Membre</th><th class="o_right">Part du jour</th><th class="o_right">Place libre</th><th class="o_right">Reçu aujourd'hui</th><th class="o_right">En route (arrivée)</th><th class="o_right">À livrer</th></tr></thead>
             <tbody>${lignes}</tbody>
-            <tfoot><tr><td colspan="3">Total de l'alliance</td><td class="o_right">${total("recu")}</td><td class="o_right">${total("route")}</td><td class="o_right">${total("aLivrer")}</td></tr></tfoot></table>
+            <tfoot><tr><td colspan="3">Total de l'alliance</td><td class="o_right" data-t="Reçu">${total("recu")}</td><td class="o_right" data-t="En route">${total("route")}</td><td class="o_right" data-t="À livrer">${total("aLivrer")}</td></tr></tfoot></table>
             <p class="o_chaineNote">Part : terrain de chasse × ${Chaine.BOIS_PAR_CM2} bois par jour, partagé en parts égales (« + » à recevoir, « − » à envoyer). À livrer : ce qui manque à la part, sans dépasser la place libre, une fois déduit tout ce qui est en route.
             Un convoi compte le jour de son arrivée. Place libre « inconnue » : joueur sans l'extension, sa part entière est prise. Seuls les convois dont l'expéditeur ou le destinataire a l'extension sont vus.</p></div></div>`;
     }
@@ -294,12 +328,13 @@ class CommerceConvois
     async chargerHistorique(jours = this._joursHistorique || CommerceConvois.JOURS)
     {
         this._joursHistorique = jours;
+        const enCours = this._apercu;
         const jeton = this._jetonHistorique = (this._jetonHistorique || 0) + 1, maintenant = Date.now(), debut = ForumConvois.jourAvant(Chaine.jour(maintenant), jours - 1),
             periode = (n) => `<button type="button" class="o_button o_ar_filtre o_histo_periode${jours === n ? " o_ar_filtreActif" : ""}" aria-pressed="${jours === n}" data-jours="${n}">${n} jours</button>`,
             dessiner = (notes, attente = "") => {
                 const convois = this.convois(notes, maintenant).filter((c) => c.jour >= debut);
                 $("#o_convoisHistorique").html(`<p class="o_chaineTitre">Historique des convois</p><p class="o_ar_filtres"><span class="o_segments">${periode(7)}${periode(14)}${periode(30)}</span>
-                    <button type="button" id="o_histoActualiser" class="o_button">Actualiser</button></p><div id="o_histoEtat">${attente}</div>${VueChaine.historiqueDetaille(convois, CommerceConvois.moi(), maintenant)}
+                    <button type="button" id="o_histoActualiser" class="o_button" ${enCours ? "disabled" : ""}>Actualiser</button></p><div id="o_histoEtat">${attente}</div>${VueChaine.historiqueDetaille(convois, CommerceConvois.moi(), maintenant)}
                     <p class="o_chaineNote">Tous les convois entre membres repérés grâce à l'extension, au jour de leur arrivée et avec leur chargement réel. Votre nom est en gras.</p>`);
                 $("#o_convoisHistorique .o_histo_periode").click((e) => this.chargerHistorique(Number($(e.currentTarget).attr("data-jours"))));
                 $("#o_histoActualiser").click(() => {
@@ -425,7 +460,10 @@ class CommerceConvois
         return this;
     }
     /**
-    * Retire du forum les convois du joueur annulés dans le jeu, et oublie ceux qui sont rentrés.
+    * Retire du forum les convois du joueur annulés dans le jeu, et oublie ceux qui sont rentrés. L'annulation n'est publiée
+    * que si le convoi figure encore dans les journaux qui viennent d'être lus : publiée lors d'un chargement interrompu
+    * (page quittée, relecture ratée), elle ne l'est pas à nouveau. Un convoi que son destinataire a noté avant le joueur est
+    * retiré aussi.
     *
     * @return {Promise<Boolean>} vrai si un message a été posté
     */
@@ -437,8 +475,12 @@ class CommerceConvois
         Donnees.ecrireStockage(CommerceConvois.CLE_ENVOYES, envoyes);
         let poste = false;
         for(const e of annules){
-            if(e.sujet){
-                await this._forum.ajouter({sujet : e.sujet}, DemandeConvoi.messageAnnulation(e.id));
+            const moi = CommerceConvois.moi(), convoi = {donneur : moi, destinataire : e.joueur, bois : e.m, nourriture : e.n, arrivee : e.arrivee, jour : ForumConvois.jour(e.arrivee)},
+                note = this._notes.find((c) => c.id === e.id && (c.ancien || ForumConvois.egal(c.auteur, moi)))
+                    || (!e.sujet && this._notes.find((c) => !c.ancien && c.arrivee > maintenant && ForumConvois.egal(c.auteur, e.joueur) && ForumConvois.memeConvoi(c, convoi)));
+            Donnees.ecrireStockage(CommerceConvois.CLE_ANNONCES, CommerceConvois.sansAnnonce(Donnees.lireStockage(CommerceConvois.CLE_ANNONCES, []), convoi));
+            if(note){
+                await (note.ancien ? this._forum.ajouter({sujet : note.sujet}, DemandeConvoi.messageAnnulation(e.id)) : this._forum.retirer(note));
                 poste = true;
                 Toast.afficher({...TOAST_INFO, text : `Convoi pour ${Texte.echapper(e.joueur)} annulé : retiré du suivi.`});
             }
@@ -446,6 +488,15 @@ class CommerceConvois
             Donnees.ecrireStockage(CommerceConvois.CLE_ENVOYES, Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []).filter((x) => x.id !== e.id));
         }
         return poste;
+    }
+    /**
+    * Convois notés par cet appareil, sans celui qui vient d'être annulé : renvoyé à l'identique dans les minutes qui suivent,
+    * il serait pris pour celui déjà noté.
+    */
+    static sansAnnonce(notes, convoi)
+    {
+        const i = notes.findIndex((a) => a.donneur && !a.retire && ForumConvois.memeConvoi(a, convoi));
+        return i < 0 ? notes : notes.filter((a, k) => k !== i);
     }
     /* ------------------------------------------------------------------ */
     /* ---- Écriture sur le forum --------------------------------------- */
@@ -516,8 +567,10 @@ class CommerceConvois
     async retirerAnnules(maintenant = Date.now())
     {
         if(!this._entrantsLisibles) return false;
-        const moi = CommerceConvois.moi(), page = this.releves(maintenant)[0], libres = [...page], notes = Donnees.lireStockage(CommerceConvois.CLE_ANNONCES, []);
-        let poste = false;
+        const moi = CommerceConvois.moi(), [page, recus] = this.releves(maintenant),
+            // déjà reçu d'après les messages du jeu : arrivé un peu avant l'heure notée, pas annulé
+            libres = [...page, ...recus];
+        let notes = Donnees.lireStockage(CommerceConvois.CLE_ANNONCES, []), poste = false;
         for(const c of this._notes.filter((x) => !x.ancien && ForumConvois.egal(x.destinataire, moi) && x.arrivee > maintenant + DemandeConvoi.ECART_RECU)){
             const i = libres.findIndex((p) => ForumConvois.memeConvoi(p, c));
             if(i >= 0){
@@ -526,6 +579,7 @@ class CommerceConvois
             }
             if((!ForumConvois.egal(c.auteur, moi) && !page.length) || notes.some((a) => a.retire === c.id)) continue;
             await this._forum.retirer(c);
+            notes = CommerceConvois.sansAnnonce(notes, c);
             notes.push({retire : c.id, donneur : c.donneur, destinataire : moi, bois : c.bois, nourriture : c.nourriture, arrivee : c.arrivee, jour : c.jour});
             Donnees.ecrireStockage(CommerceConvois.CLE_ANNONCES, notes);
             this._notes = this._notes.filter((x) => x !== c);

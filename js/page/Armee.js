@@ -53,12 +53,12 @@ class PageArmee
             // trois colonnes de plus dans le tableau du jeu, quatre avec une armée en colonie
             const enColonie = compte.colonie.some((nb) => nb > 0), colonnes = enColonie ? 4 : 3;
             table.find("td[colspan=10], td[data-o-colspan]").attr({colspan : 10 + colonnes, "data-o-colspan" : 1});
-            table.find("strong.pas_sur_telephone").first().closest("tr").append(`<td class="o_ar_ajout o_ar_col o_gras" title="Troupes parties en chasse">En chasse</td><td class="o_ar_ajout o_ar_col o_gras" title="Troupes parties en attaque, et renforts qui en reviennent">En attaque</td>${enColonie ? `<td class="o_ar_ajout o_ar_col o_gras" title="Troupes stationnées dans vos colonies">En colonie</td>` : ""}<td class="o_ar_ajout o_ar_col o_gras" title="Garnison, chasses, attaques, renforts et colonies">Total</td>`);
+            table.find("strong.pas_sur_telephone").first().closest("tr").append(`<td class="o_ar_ajout o_ar_col o_ar_detail o_gras" title="Troupes parties en chasse">En chasse</td><td class="o_ar_ajout o_ar_col o_ar_detail o_gras" title="Troupes parties en attaque, et renforts qui en reviennent">En attaque</td>${enColonie ? `<td class="o_ar_ajout o_ar_col o_ar_detail o_gras" title="Troupes stationnées dans vos colonies">En colonie</td>` : ""}<td class="o_ar_ajout o_ar_col o_gras" title="Garnison, chasses, attaques, renforts et colonies">Total</td>`);
             table.find("tr[align=center]").each((i, tr) => {
                 const indice = i < NB_UNITES ? TroupesDehors.indiceUnite($(tr).find(".pas_sur_telephone").text()) : -1;
                 if(indice < 0) return $(tr).append(`<td class="o_ar_ajout" colspan="${colonnes}"></td>`);
                 const chasse = compte.chasse[indice], attaque = compte.attaque[indice], colonie = compte.colonie[indice], total = garnison.reduce((s, unite) => s + unite[indice], 0) + chasse + attaque + colonie;
-                $(tr).append(`<td class="o_ar_ajout o_ar_col">${nombre(chasse)}</td><td class="o_ar_ajout o_ar_col">${nombre(attaque)}</td>${enColonie ? `<td class="o_ar_ajout o_ar_col">${nombre(colonie)}</td>` : ""}<td class="o_ar_ajout o_ar_col o_gras">${nombre(total)}</td>`);
+                $(tr).append(`<td class="o_ar_ajout o_ar_col o_ar_detail">${nombre(chasse)}</td><td class="o_ar_ajout o_ar_col o_ar_detail">${nombre(attaque)}</td>${enColonie ? `<td class="o_ar_ajout o_ar_col o_ar_detail">${nombre(colonie)}</td>` : ""}<td class="o_ar_ajout o_ar_col o_gras">${nombre(total)}</td>`);
             });
             // sorties en cours, sous le tableau
             const dehors = VueArmee.armee(compte.dehors), inconnues = compte.sorties.filter((s) => !s.unite).length,

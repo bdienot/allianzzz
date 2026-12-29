@@ -89,6 +89,38 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     verifier("boîte Convois : le même tableau, sans l'historique", w.$("#o_convoisListes .o_chaineAlliance").length === 1 && !w.$("#o_convoisHistorique").length);
     w.$("body > #o_convoisEtat, body > #o_convoisListes").remove();
 
+    // ---- 3 bis. Affichage immédiat : derniers chiffres connus, corrigés une fois le forum lu ----
+    w.monProfil.pseudo = "Alice";
+    await new F(forum.client).noter(Date.now() + H, D.messageLivraison({id : "vol1", materiaux : 111, arrivee : Date.now() + H}, "Bob"));
+    await page("Gros", convois, {horsCommerce : true});
+    w.$("body").append('<div id="o_convoisEtat"></div><div id="o_convoisListes"></div>');
+    await page("Gros", convois, {horsCommerce : true});
+    w.monProfil.pseudo = "Alice";
+    await new F(forum.client).noter(Date.now() + H, D.messageLivraison({id : "vol2", materiaux : 222, arrivee : Date.now() + H}, "Bob"));
+    w.monProfil.pseudo = "Gros";
+    {
+        const lire = F.prototype._sujets;
+        let ouvrir;
+        const porte = new Promise((r) => { ouvrir = r; }), route = () => w.$("#o_convoisListes tr").filter((i, tr) => w.$(tr).find("td").first().text() === "Bob").text();
+        F.prototype._sujets = async function(){ await porte; return lire.call(this); };
+        w.$("#o_convoisListes").empty();
+        const resume = w.localStorage.getItem(CC.CLE_RESUME), boite = new CC([], new F(forum.client), {horsCommerce : true}), fini = boite.charger();
+        verifier("ouverture : tableau affiché avant toute réponse du forum, convois connus compris", w.$("#o_convoisListes .o_chaineAlliance tbody tr").length === 4 && /111 ·/.test(route()) && /mise à jour en cours/.test(w.$(".o_chaineApercu").text()), route());
+        verifier("ouverture : « Livrer » attend la lecture du forum, résumé inchangé", w.$("#o_convoisListes .o_livrerPart").length > 0 && !w.$("#o_convoisListes .o_livrerPart:not(:disabled)").length && w.localStorage.getItem(CC.CLE_RESUME) === resume);
+        ouvrir(); await fini; await boite.enregistrement;
+        verifier("forum lu : chiffres corrigés sur place, « Livrer » actif", /222 ·/.test(route()) && !w.$(".o_chaineApercu").length && w.$("#o_convoisListes .o_livrerPart:not(:disabled)").length > 0, route());
+        F.prototype._sujets = () => Promise.reject(new Error("réseau"));
+        const alerte = console.warn; console.warn = () => {};
+        await new CC([], new F(forum.client), {horsCommerce : true}).charger();
+        console.warn = alerte;
+        F.prototype._sujets = lire;
+        verifier("forum injoignable : derniers chiffres gardés, dits non actualisés, « Livrer » inactif", /222 ·/.test(route()) && /n'ont pas pu être actualisés/.test(w.$(".o_chaineApercu").text()) && /n'ont pas pu être lus/.test(w.$("#o_convoisEtat").text()) && !w.$("#o_convoisListes .o_livrerPart:not(:disabled)").length);
+        for(const s of forum.sujets) s.messages = s.messages.filter((m) => !/i=vol[12]/.test(m.texte));
+        forum.sujets = forum.sujets.filter((s) => s.messages.length);
+        w.localStorage.removeItem(F.CLE_CACHE);
+    }
+    w.$("body > #o_convoisEtat, body > #o_convoisListes").remove();
+
     // ---- 4. Livrer ----
     vue = await page("Gros", convois);
     const du = etat(vue, "Bob").aLivrer;
@@ -139,6 +171,29 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     verifier("convoi annulé dans le jeu : retiré du forum", postes().length === 1 && /ALZ1;x/.test(postes()[0]) && !ids().length, postes().join(" | "));
     vue = await page("Bob", []);
     verifier("annulation vue par les autres", etat(vue, "Alice").route === 0);
+    // annulation publiée, mais page quittée (ou relecture ratée) avant que l'extension oublie le convoi : publiée une seule fois
+    const quittee = c("Alice", 0, 4321, 5 * 3600), idQuittee = "quit1";
+    w.monProfil.pseudo = "Gros";
+    const sujetQuittee = await new F(forum.client).noter(Date.now() + 2.5 * H, D.messageLivraison({id : idQuittee, materiaux : 4321, arrivee : Date.now() + 2.5 * H}, "Alice")),
+        suivi = {id : idQuittee, sujet : sujetQuittee, joueur : "Alice", n : 0, m : 4321, fin : quittee.fin.valueOf(), arrivee : Date.now() + 2.5 * H};
+    navigateurs.Gros[CC.CLE_ENVOYES] = JSON.stringify([suivi]);
+    forum.ecritures.length = 0;
+    const lireSujet = F.prototype._lire, alerteAvant = console.warn;
+    let ratees = 0;
+    console.warn = () => {};
+    F.prototype._lire = function(id){ return postes().length && !ratees++ ? Promise.reject(new Error("page quittée")) : lireSujet.call(this, id); };
+    await page("Gros", [...convois, horsAlliance]);
+    F.prototype._lire = lireSujet;
+    console.warn = alerteAvant;
+    verifier("annulation publiée, suite interrompue : convoi encore suivi ici", ratees === 1 && postes().length === 1 && ids().length === 1, postes().join(" | ") + ids().length);
+    for(let i = 0; i < 3; i++) await page("Gros", [...convois, horsAlliance]);
+    verifier("aux chargements suivants : annulation pas republiée, convoi oublié", postes().length === 1 && !ids().length, postes().join(" | "));
+    // convoi noté, page quittée avant de retenir son sujet, puis annulé : retiré quand même
+    await new F(forum.client).noter(Date.now() + 2.5 * H, D.messageLivraison({id : "quit2", materiaux : 4322, arrivee : Date.now() + 2.5 * H}, "Alice"));
+    navigateurs.Gros[CC.CLE_ENVOYES] = JSON.stringify([{...suivi, id : "quit2", sujet : null, m : 4322}]);
+    forum.ecritures.length = 0;
+    vue = await page("Gros", [...convois, horsAlliance]);
+    verifier("convoi noté mais sujet pas encore retenu, puis annulé : retiré du forum", postes().length === 1 && /ALZ1;x;i=quit2/.test(postes()[0]) && etat(vue, "Alice").route === 0, postes().join(" | "));
 
     // ---- 6. Expéditeur sans l'extension : relevé par le destinataire ----
     forum.ecritures.length = 0;
@@ -178,6 +233,36 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     forum.ecritures.length = 0;
     await o1._enregistrer(); await o2._enregistrer();
     verifier("deux onglets : noté une seule fois", postes().length === 1, postes().join(" | "));
+
+    // ---- 6 bis. Annulé puis renvoyé à l'identique ----
+    {
+        const envoyer = async (de, joueur, m, dans) => {
+            w.sessionStorage.setItem(CC.CLE_PREVU, JSON.stringify({date : Date.now(), avant : []}));
+            const c = {elt : w.document.createElement("strong"), envoi : true, joueur, nourriture : 0, materiaux : m, secondes : dans / 500, fin : w.moment(Date.now() + 2 * dans)};
+            return [c, await page(de, [c])];
+        }, lisibles = CC.lisibles, route = (v, p, m) => etat(v, p).enRoute.filter((c) => c.bois === m).length;
+        CC.lisibles = () => true;
+        await envoyer("Gros", "Alice", 4321, 2 * H);
+        await page("Gros", []);
+        forum.ecritures.length = 0;
+        const [, apres] = await envoyer("Gros", "Alice", 4321, 2 * H + 3 * 60e3);
+        verifier("annulé puis renvoyé à l'identique : le nouveau convoi est noté", postes().filter((t) => /ALZ1;l/.test(t) && /m=4321/.test(t)).length === 1 && route(apres, "Alice", 4321) === 1, postes().join(" | "));
+        const entrant = (dans) => ({elt : w.document.createElement("strong"), envoi : false, joueur : "Alice", nourriture : 0, materiaux : 8765, secondes : dans / 1000, fin : w.moment(Date.now() + dans)});
+        await page("Fourmilion", [entrant(2 * H)]);
+        await page("Fourmilion", []);
+        forum.ecritures.length = 0;
+        const recu = await page("Fourmilion", [entrant(2 * H + 3 * 60e3)]);
+        verifier("même chose pour un convoi relevé par son destinataire", postes().filter((t) => /ALZ1;l/.test(t) && /m=8765/.test(t)).length === 1 && route(recu, "Fourmilion", 8765) === 1, postes().join(" | "));
+        w.localStorage.removeItem(CC.CLE_ENTRANTS);
+        // noté par le destinataire avant que l'expéditeur ne revienne sur la page Commerce
+        await page("Fourmilion", [{...entrant(3 * H), joueur : "Bob", materiaux : 7531}]);
+        await envoyer("Bob", "Fourmilion", 7531, 3 * H);
+        forum.ecritures.length = 0;
+        const annule = await page("Bob", []);
+        verifier("noté par le destinataire, annulé par l'expéditeur : retiré une fois", postes().filter((t) => /ALZ1;x/.test(t)).length === 1 && route(annule, "Fourmilion", 7531) === 0, postes().join(" | "));
+        w.localStorage.removeItem(CC.CLE_ENVOYES); w.localStorage.removeItem(CC.CLE_ENTRANTS);
+        CC.lisibles = lisibles;
+    }
 
     // ---- 7. Pannes ----
     messages = [...messages, {id : "m7", date : Date.now(), de : "Bob", nourriture : 0, materiaux : 123}];

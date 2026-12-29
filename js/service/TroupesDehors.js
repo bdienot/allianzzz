@@ -674,7 +674,35 @@ class TroupesDehors
         if(pages.ressources) TroupesDehors.synchroniserChasses(pages.ressources.chasses, pages.ressources.t);
         // une session expirée se voit à la page Armée : sans elle, une page Colonies vide ne prouve rien
         if(pages.colonies && pages.armee) TroupesDehors.synchroniserColonies(pages.colonies.liste, pages.colonies.t);
-        const renforts = TroupesDehors.total("renfort"), colonies = TroupesDehors.colonies() || [], compte = {
+        const compte = TroupesDehors._assembler(pages);
+        if(compte.lieux && pages.ressources && typeof StockageArmee !== "undefined")
+            StockageArmee.photographier({terrain : compte.lieux[0], dome : compte.lieux[1], loge : compte.lieux[2], chasse : compte.chasse, attaque : compte.attaque, colonie : compte.colonie});
+        return compte;
+    }
+    /**
+    * Dernière armée connue, sans requête ni écriture (affichage immédiat, avant compter) : garnison des pages lues dans cet
+    * onglet, sinon de la dernière photo de l'historique ; troupes dehors du registre.
+    *
+    * @return {Promise<Object|null>} comme compter ; null si aucune garnison n'est connue
+    */
+    static async apercu()
+    {
+        let pages = {};
+        try{ pages = JSON.parse(sessionStorage.getItem(CLE_PAGES_TROUPES)) || {}; }catch(e){}
+        if(pages.armee && pages.armee.garnison) return {...TroupesDehors._assembler(pages), lu : pages.armee.t};
+        if(typeof StockageArmee === "undefined") return null;
+        const photos = Object.values((await StockageArmee.lire()).photos).filter((p) => p && [p.terrain, p.dome, p.loge].every(Array.isArray));
+        if(!photos.length) return null;
+        const {t, terrain, dome, loge} = photos.reduce((a, b) => b.t > a.t ? b : a), lieux = [terrain, dome, loge];
+        return {...TroupesDehors._assembler({armee : {t, garnison : lieux.reduce((total, lieu) => total.map((nb, i) => nb + (lieu[i] || 0)), new Array(NB_UNITES).fill(0)), lieux}}), lu : t};
+    }
+    /**
+    * Armée d'après des pages lues (lirePages) et le registre des troupes dehors.
+    */
+    static _assembler(pages)
+    {
+        const renforts = TroupesDehors.total("renfort"), colonies = TroupesDehors.colonies() || [];
+        return {
             garnison : pages.armee ? pages.armee.garnison : null,
             lieux : pages.armee && pages.armee.lieux ? pages.armee.lieux : null,
             chasse : TroupesDehors.total("chasse"),
@@ -686,9 +714,6 @@ class TroupesDehors
             sorties : TroupesDehors.sorties(),
             lu : Math.min(...["armee", "ressources"].map((cle) => pages[cle] ? pages[cle].t : 0))
         };
-        if(compte.lieux && pages.ressources && typeof StockageArmee !== "undefined")
-            StockageArmee.photographier({terrain : compte.lieux[0], dome : compte.lieux[1], loge : compte.lieux[2], chasse : compte.chasse, attaque : compte.attaque, colonie : compte.colonie});
-        return compte;
     }
     /* ------------------------------------------------------------------ */
     /* ---- Suivi sur les pages du jeu ---------------------------------- */

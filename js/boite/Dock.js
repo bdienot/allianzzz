@@ -21,7 +21,7 @@ class Dock
         * [data-boite, icône, infobulle]
         */
         const items = [["convois", "📦", "Convois de l'alliance"], ["armee", "⚔️", "Armée"], ["tdc", "📈", "Historique TDC"], ["parametre", "⚙️", "Préférences"]];
-        this._html = `<div id="o_bandeau" class="${Dock.estEnBas() ? "o_toolbarBas" : "o_toolbarDroite"}" ${Number(monProfil.parametre["dockVisible"].valeur) === 1 ? "" : "style='display:none'"}>
+        this._html = `<div id="o_bandeau" class="${Dock.estEnBas() ? "o_toolbarBas" : "o_toolbarDroite"}" ${Dock.estMasquee() ? "style='display:none'" : ""}>
             ${items.map(([boite, icone, titre], i) => `<div id="o_toolbarItem${i + 1}" class="o_toolbarItem" data-boite="${boite}" title="${titre}"><span class="o_toolbarIcone">${icone}</span>${boite === "convois" ? "<span id='o_badgeConvois' class='o_toolbarBadge' style='display:none'></span>" : ""}</div>`).join("\n            ")}
             </div>`;
     }
@@ -36,13 +36,12 @@ class Dock
         $("body").append(this._html);
         // membres à livrer et convois en route vers le joueur (dernier résumé lu)
         if(typeof CommerceConvois !== "undefined") CommerceConvois.dessinerResume(Donnees.lireStockage(CommerceConvois.CLE_RESUME), $());
-        Infobulle.attacher("#o_bandeau .o_toolbarItem");
         Dock.appliquerPosition();
         // écran étroit : la barre passe en bas, et revient quand on repasse le seuil
         Dock._ecranEtroit.addEventListener("change", () => Dock.appliquerPosition());
         // selon la pref on cache l'element : il apparait quand la souris approche du bord (à moins de 60 px),
         // seulement au franchissement de ce seuil (pas d'animation relancée à chaque mouvement)
-        if(Number(monProfil.parametre["dockVisible"].valeur) === 0){
+        if(Dock.estMasquee()){
             let visible = false;
             $(document).on("mousemove", (e) => {
                 const enBas = Dock.estEnBas(),
@@ -69,8 +68,17 @@ class Dock
     {
         const enBas = Dock.estEnBas(),
             $items = $("#o_bandeau").toggleClass("o_toolbarBas", enBas).toggleClass("o_toolbarDroite", !enBas).find(".o_toolbarItem");
+        // écran tactile : pas de bulle, elle s'ouvrirait au toucher et resterait par-dessus la boîte
+        if(Dock._tactile.matches) return;
         // barre à droite : bulles à gauche des icônes ; barre en bas : au-dessus
         Infobulle.attacher($items, {position : enBas ? "dessus" : "gauche"});
+    }
+    /**
+    * Vrai si la barre n'apparaît qu'à l'approche de la souris (préférence) ; jamais sur écran tactile, où rien ne l'appellerait.
+    */
+    static estMasquee()
+    {
+        return Number(monProfil.parametre["dockVisible"].valeur) === 0 && !Dock._tactile.matches;
     }
     /**
     * Position effective : la préférence, sauf sur écran étroit où la barre est forcée en bas.
@@ -81,5 +89,7 @@ class Dock
     }
 }
 Dock._ecranEtroit = window.matchMedia("(max-width: 768px)");
+// écran tactile sans souris
+Dock._tactile = window.matchMedia("(hover: none)");
 // apparition de la barre à droite : glissement depuis le bord droit
 Dock.GLISSEMENT = [{transform : "translateX(100%)"}, {transform : "translateX(0)"}];

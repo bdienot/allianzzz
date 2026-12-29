@@ -31,6 +31,13 @@ class ConvoisRecus
         return {date, de : m[6].trim(), nourriture : nombre(m[7]), materiaux : nombre(m[8])};
     }
     /**
+    * Convois reçus déjà lus par ce navigateur, sans requête (affichage immédiat).
+    */
+    static gardes(depuis = 0)
+    {
+        return Object.entries(Donnees.lireStockage(ConvoisRecus.CLE, {}).recus || {}).map(([id, c]) => ({id, ...c})).filter((c) => c.date >= depuis);
+    }
+    /**
     * Convois reçus depuis un instant, d'après la messagerie (première page de la liste, la plus récente).
     * À appeler sous le verrou ConvoisRecus.CLE, sans le reprendre ici : un verrou repris par son détenteur l'attend sans fin.
     *

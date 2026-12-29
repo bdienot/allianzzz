@@ -61,9 +61,38 @@ class Donnees
     static avecVerrou(cles, action)
     {
         const liste = [...new Set([].concat(cles))].sort();
-        if(typeof navigator === "undefined" || !navigator.locks || !navigator.locks.request || !liste.length) return Promise.resolve().then(action);
+        if(!liste.length) return Promise.resolve().then(action);
         const [premiere, ...suite] = liste;
-        return navigator.locks.request("allianzzz_verrou_" + premiere, () => suite.length ? Donnees.avecVerrou(suite, action) : action());
+        return Donnees.verrouiller("allianzzz_verrou_" + premiere, () => suite.length ? Donnees.avecVerrou(suite, action) : action());
+    }
+    /**
+    * Exécute une action sous un verrou du navigateur (Web Locks), commun à tous les onglets du serveur. Sans Web Locks,
+    * l'action est exécutée directement.
+    *
+    * Sur Firefox, navigator.locks appartient à la page : il ne peut ni appeler une fonction de l'extension ni attendre sa
+    * promesse (« Permission denied to access property "then" »). L'action était exécutée, mais son résultat perdu et
+    * remplacé par cette erreur. La fonction y est donc exportée vers la page (exportFunction, propre à Firefox), et le
+    * verrou est tenu par une promesse de la page jusqu'à la fin de l'action.
+    *
+    * @param {String} nom nom complet du verrou
+    * @param {Function} action () -> Promise
+    * @return {Promise} résultat de l'action
+    */
+    static verrouiller(nom, action)
+    {
+        if(typeof navigator === "undefined" || !navigator.locks || !navigator.locks.request) return Promise.resolve().then(action);
+        if(typeof exportFunction !== "function" || !window.wrappedJSObject) return navigator.locks.request(nom, () => action());
+        const page = window.wrappedJSObject;
+        return new Promise((resolve, reject) => {
+            let commencee = false;
+            navigator.locks.request(nom, exportFunction(() => {
+                commencee = true;
+                let lacher;
+                const tenue = new page.Promise(exportFunction((fin) => { lacher = fin; }, page));
+                Promise.resolve().then(action).then(resolve, reject).finally(() => lacher());
+                return tenue;
+            }, page)).then(() => {}, (erreur) => { if(!commencee) reject(erreur); });
+        });
     }
     /**
     * Après une réinstallation, le stockage de l'extension repart vide (historique TDC, journal de l'armée) mais le

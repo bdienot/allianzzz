@@ -165,9 +165,7 @@ class ApiFourmizzz
     * ------------------------------------------------------------------ */
     static _avecVerrou(nom, action)
     {
-        if(navigator.locks && navigator.locks.request)
-            return navigator.locks.request("allianzzz_api_" + nom, action);
-        return action();
+        return Donnees.verrouiller("allianzzz_api_" + nom, action);
     }
 
     /* ------------------------------------------------------------------

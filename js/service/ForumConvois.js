@@ -572,6 +572,13 @@ class ForumConvois
         return ForumConvois.assembler(lus, debut, "", maintenant);
     }
     /**
+    * Fiches des joueurs d'après le sujet du stockage gardé dans le navigateur, sans requête.
+    */
+    static fichesEnCache()
+    {
+        return ForumConvois.lireFiches(Donnees.lireStockage(ForumConvois.CLE_STOCKAGE, {}).sujet || null);
+    }
+    /**
     * Convois de sujets lus, chacun une seule fois, du plus récent au plus ancien.
     *
     * @return {Array} [{jour (d'arrivée, YYYY-MM-DD), donneur, destinataire, bois, nourriture, arrivee (ms, 0 : inconnue), id, sujet,
@@ -592,7 +599,7 @@ class ForumConvois
     }
     /**
     * Convois écrits dans les journaux : lignes « l » de l'expéditeur, ou du destinataire quand il nomme l'expéditeur (d) ;
-    * moins ceux retirés (« x ») par leur auteur, ou par le destinataire (d : expéditeur du convoi retiré). Une ligne écrite
+    * moins ceux retirés (« x ») par leur auteur, ou par l'autre joueur du convoi (d : auteur du message retiré). Une ligne écrite
     * par un autre joueur ne compte pas pour lui : son auteur est pris pour l'expéditeur.
     */
     static livraisons(journaux)
@@ -605,7 +612,7 @@ class ForumConvois
             if(ligne.type === "x"){
                 vues.delete(cle(message.auteur, i));
                 const autre = d ? cle(DemandeConvoi.decoderPseudo(d), i) : "";
-                if(vues.has(autre) && ForumConvois.egal(vues.get(autre).destinataire, message.auteur)) vues.delete(autre);
+                if(vues.has(autre) && [vues.get(autre).destinataire, vues.get(autre).donneur].some((p) => ForumConvois.egal(p, message.auteur))) vues.delete(autre);
             }
             if(ligne.type !== "l" || vues.has(cle(message.auteur, i))) continue;
             const destinataire = DemandeConvoi.decoderPseudo(j), bois = entier(m), nourriture = entier(n), lue = ForumConvois.arriveeLivraison(ligne, message.texte),
