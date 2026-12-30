@@ -259,7 +259,7 @@ class CommerceConvois
     }
     etats(maintenant = Date.now())
     {
-        return Chaine.etats({parts : Chaine.partsAlliance(), convois : this.convois(this._notes, maintenant), fiches : this._forum.fiches, moi : CommerceConvois.moi(), placeLibre : Chaine.placeLibre(), releve : Chaine.RELEVE}, maintenant);
+        return Chaine.etats({parts : Chaine.partsAlliance(), convois : this.convois(this._notes, maintenant), fiches : this._forum.fiches, moi : CommerceConvois.moi(), placeLibre : Chaine.placeLibre(), capacite : Chaine.capacite(), releve : Chaine.RELEVE}, maintenant);
     }
     afficher()
     {
@@ -297,26 +297,30 @@ class CommerceConvois
                 <p class="o_chaineDetail">Vous produisez ${nb(ma.production)} bois par jour, la part de chacun est de ${nb(base)}. Elle est indicative : tout ce qui est livré est compté.</p>
                 ${ma.part ? `<p class="o_chaineCompteur"><span>${ma.part < 0 ? `Envoyé, arrivé aujourd'hui ou en route : <span>${nb(ma.envoye)}</span>` : `Reçu aujourd'hui : <span>${nb(ma.recu)}</span>${ma.route ? `, en route : <span>${nb(ma.route)}</span>` : ""}`}</span><span>${avance} %</span></p>
                 <div class="o_chaineBarre" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, avance)}"><div style="width:${Math.min(100, avance)}%"></div></div>` : ""}
-                ${ma.libre === null ? `<p class="o_chaineDetail o_red">Place libre de votre entrepôt de bois inconnue : ouvrez la page Construction. Sans elle, les livreurs s'en tiennent à votre part entière.</p>`
+                ${ma.libre === null ? `<p class="o_chaineDetail o_red">Place libre de votre entrepôt de bois inconnue : ouvrez la page Construction. Sans elle, aucun montant à vous livrer n'est proposé.</p>`
                     : `<p class="o_chaineDetail">Place libre dans votre entrepôt : <b>${nb(ma.libre)}</b>${ma.route > ma.libre ? ` <span class="o_red">(${nb(ma.route)} en route : ${nb(ma.route - ma.libre)} de trop)</span>` : ""}</p>`}`;
         }
+        const court = (v) => numeral(v).format("0[.]0a"),
+            place = (e) => e.capacite ? `<span title="${nb(e.libre)} libre sur ${nb(e.capacite)}">${court(e.libre)} / ${court(e.capacite)}</span>` : nb(e.libre);
         const lignes = etats.map((e) => {
             const route = e.enRoute.map((c) => `<span>${c.bois ? nb(c.bois) : nb(c.nourriture) + " pommes"} · ${Chaine.heureParis(c.arrivee, maintenant)}</span> <small>(${Texte.echapper(c.donneur)})</small>`).join("<br/>") || "-",
                 action = e.mien || !(e.aLivrer > 0) || !(this._lu || this._apercu) ? "" : `<span class="o_chaineAction"><button type="button" class="o_livrerPart" ${this._lu ? "" : `disabled title="Lecture du forum en cours"`} data-pseudo="${Texte.echapper(e.pseudo)}">Livrer</button></span>`;
+            // place inconnue : seule la part, théorique, est affichée
+            const inconnu = e.part >= 0 && e.libre === null && e.recu + e.route < e.part;
             return `<tr class="${e.mien ? "o_mienne" : ""}"><td>${Texte.echapper(e.pseudo)}</td><td class="o_right ${e.part > 0 ? "o_green" : e.part < 0 ? "o_red" : ""}">${signe(e.part)}</td>
-                <td class="o_right${e.libre === null && !(e.part > 0) ? " o_cVide" : ""}" data-t="Place libre">${e.libre !== null ? nb(e.libre) : e.part > 0 ? `<small title="${e.equipe ? "Dernière mise à jour il y a plus de 24 h" : "Joueur sans l'extension Allianzzz"}">${e.equipe ? "ancienne" : "inconnue"}</small>` : "-"}</td>
+                <td class="o_right${e.libre === null && !(e.part > 0) ? " o_cVide" : ""}" data-t="Place libre">${e.libre !== null ? place(e) : e.part > 0 ? `<small title="${e.equipe ? "Dernière mise à jour il y a plus de 24 h" : "Joueur sans l'extension Allianzzz"}">${e.equipe ? "ancienne" : "inconnue"}</small>` : "-"}</td>
                 <td class="o_right o_chaineRoute${e.recu > 0 ? "" : " o_cVide"}" data-t="Reçu">${e.recu > 0 ? `<span>${nb(e.recu)}</span>` + pourcent(e.recu, e.part) : "-"}</td><td class="o_right o_chaineRoute${e.route > 0 ? "" : " o_cVide"}" data-t="En route">${route}</td>
-                <td class="o_right o_cALivrer${e.part < 0 && !e.envoye ? " o_cVide" : ""}"${e.part >= 0 && e.aLivrer > 0 ? ` data-t="À livrer"` : ""}>${e.part < 0 ? (e.envoye ? `<small>envoyé</small> ${nb(e.envoye)}` : "-") : e.aLivrer > 0 ? nb(e.aLivrer) + action : `<small>${e.libre !== null && e.libre <= e.route && e.recu + e.route < e.part ? "entrepôt plein" : "complet"}</small>`}</td></tr>`;
+                <td class="o_right o_cALivrer${inconnu || (e.part < 0 && !e.envoye) ? " o_cVide" : ""}"${e.part >= 0 && e.aLivrer > 0 ? ` data-t="À livrer"` : ""}>${e.part < 0 ? (e.envoye ? `<small>envoyé</small> ${nb(e.envoye)}` : "-") : e.aLivrer > 0 ? nb(e.aLivrer) + action : inconnu ? "-" : `<small>${e.libre !== null && e.libre <= e.route && e.recu + e.route < e.part ? "entrepôt plein" : "complet"}</small>`}</td></tr>`;
         }).join("");
         const total = (cle) => { const t = etats.reduce((s, e) => s + (e[cle] || 0), 0); return t ? nb(t) : "-"; };
         return `<div class="o_chaine"><p class="o_chaineTitre">Votre part du jour</p>${bloc}
             ${this._lu ? "" : this._apercu ? "" : `<p class="o_chaineDetail o_red">Le forum n'a été lu qu'en partie : rechargez la page avant de livrer.</p>`}
             <div class="o_chaineAlliance"><p class="o_chaineTitre">Chaîne de l'alliance (${etats.length} membres)${this._apercu ? ` <small class="o_chaineApercu">Derniers chiffres connus, mise à jour en cours…</small>` : ""}</p>
-            <table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Membre</th><th class="o_right">Part du jour</th><th class="o_right">Place libre</th><th class="o_right">Reçu aujourd'hui</th><th class="o_right">En route (arrivée)</th><th class="o_right">À livrer</th></tr></thead>
+            <table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Membre</th><th class="o_right">Part du jour</th><th class="o_right">Place libre / total</th><th class="o_right">Reçu aujourd'hui</th><th class="o_right">En route (arrivée)</th><th class="o_right">À livrer</th></tr></thead>
             <tbody>${lignes}</tbody>
             <tfoot><tr><td colspan="3">Total de l'alliance</td><td class="o_right" data-t="Reçu">${total("recu")}</td><td class="o_right" data-t="En route">${total("route")}</td><td class="o_right" data-t="À livrer">${total("aLivrer")}</td></tr></tfoot></table>
             <p class="o_chaineNote">Part : terrain de chasse × ${Chaine.BOIS_PAR_CM2} bois par jour, partagé en parts égales (« + » à recevoir, « − » à envoyer). À livrer : ce qui manque à la part, sans dépasser la place libre, une fois déduit tout ce qui est en route.
-            Un convoi compte le jour de son arrivée. Place libre « inconnue » : joueur sans l'extension, sa part entière est prise. Seuls les convois dont l'expéditeur ou le destinataire a l'extension sont vus.</p></div></div>`;
+            Un convoi compte le jour de son arrivée. Place libre « inconnue » : joueur sans l'extension, seule sa part théorique est affichée. Seuls les convois dont l'expéditeur ou le destinataire a l'extension sont vus.</p></div></div>`;
     }
     /* ------------------------------------------------------------------ */
     /* ---- Historique -------------------------------------------------- */
@@ -389,6 +393,11 @@ class CommerceConvois
             return this;
         }
         const etat = this.etats().find((e) => ForumConvois.egal(e.pseudo, pseudo)), ouvrieres = PageCommerce.ouvrieresDisponibles(), stock = PageCommerce.variableScript("max_materiaux");
+        // place devenue inconnue depuis le clic (dernière mise à jour de plus de 24 h)
+        if(etat && etat.libre === null){
+            Toast.afficher({...TOAST_WARNING, text : `La place libre de ${Texte.echapper(pseudo)} n'est pas connue : rien n'est préparé.`});
+            return this;
+        }
         if(!etat || !(etat.aLivrer > 0)){
             Toast.afficher({...TOAST_INFO, text : `${Texte.echapper(pseudo)} n'a plus besoin de bois pour l'instant : rien n'est préparé.`});
             return this;

@@ -103,6 +103,14 @@ forum de l'alliance du joueur, dans le jeu. Rien n'est envoyé à l'auteur ni à
 > only runs on *.fourmizzz.fr and requires a game account. It reads game pages and posts convoy tracking messages on the
 > player's own alliance forum; nothing is sent to third parties.
 
+**Notes de la version 1.0.4** :
+
+> - Convois : plus de montant ni de bouton « Livrer » quand la place libre d'un membre est inconnue, pour ne pas envoyer du
+>   bois qui serait perdu. Seule sa part théorique est affichée.
+> - Tableau des convois : la place libre est affichée avec la taille de l'entrepôt, par exemple 28k / 39k.
+> - Stockage : la place de vos entrepôts est publiée plus vite après l'installation, depuis n'importe quelle page du jeu.
+> - Forum : le message de stockage indique la version de l'extension utilisée.
+
 **Notes de la version 1.0.3** :
 
 > - Firefox : l'armée s'affiche de nouveau, et les historiques et les convois reçus sont bien enregistrés.

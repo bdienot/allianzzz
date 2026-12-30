@@ -6,7 +6,7 @@ Elle ajoute au jeu des outils pour jouer en alliance : membres de l'alliance sou
 
 Elle ajoute également des fonctionnalités pratiques pour le joueur : suivi de l'armée en chasse et en attaque, historique du terrain de chasse (TDC), synthèse de la fourmilière. 
 
-Version actuelle : **1.0.3**.
+Version actuelle : **1.0.4**.
 
 Site officiel : <https://allianzzz.fr>
 
@@ -54,10 +54,10 @@ données → Exporter**, puis **Importer…** dans la nouvelle installation.
 La production de bois de l'alliance (terrain de chasse × 48 par jour) est partagée en parts égales : chaque membre a une
 part du jour à recevoir ou à envoyer. Il n'y a pas de demande : seules les livraisons comptent, au jour de leur arrivée
 (heure de Paris). La part est indicative ; tout ce qui est livré est compté, en dessous ou au-dessus.
-- **Tableau de la chaîne** (page Commerce et boîte Convois) : pour chaque membre, sa part, la place libre de son entrepôt,
+- **Tableau de la chaîne** (page Commerce et boîte Convois) : pour chaque membre, sa part, la place libre et le total de son entrepôt,
   le bois reçu aujourd'hui, les convois en route (bois, heure d'arrivée, expéditeur) et ce qu'il est encore utile de livrer.
 - **À livrer** : ce qui manque à la part, sans dépasser la place libre, une fois déduit tout ce qui est en route, même pour
-  demain. La place est inconnue pour un joueur sans l'extension : sa part entière est prise.
+  demain. La place est inconnue pour un joueur sans l'extension : seule sa part théorique est affichée, sans montant à livrer.
 - **« Livrer »** relit le forum, puis remplit le formulaire du jeu selon votre stock et vos ouvrières ; vous lancez le convoi.
 - **Convois repérés** : avec l'extension, l'expéditeur note chaque convoi envoyé à un membre, avec ou sans « Livrer » ; le
   destinataire note ceux que son expéditeur n'a pas notés, en route (page Commerce, « Vous allez recevoir … ») ou reçus

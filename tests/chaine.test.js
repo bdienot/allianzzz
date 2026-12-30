@@ -60,21 +60,21 @@ verifier("place estimée : moins la production et les convois arrivés depuis ; 
 const petites = Chaine.parts({Gros : {terrain : 3000}, Un : {terrain : 0.0001}, Deux : {terrain : 100}, Moi : {terrain : 100}}), base = petites.base;
 const etatsDe = (convois, plus = {}) => Object.fromEntries(Chaine.etats({parts : petites, convois, moi : "moi", placeLibre : 1e9, ...plus}, T).map((e) => [e.pseudo, e]));
 let e = etatsDe([]);
+const fiche = (libre, age = 0) => new Map([["deux", {pseudo : "Deux", libre, capacite : 1e7, date : T - age}]]);
 const partDeux = e.Deux.part;
-verifier("sans l'extension : place inconnue, part entière à livrer ; donneur : rien", e.Deux.libre === null && !e.Deux.equipe && e.Deux.aLivrer === partDeux && partDeux > 0 && e.Gros.part < 0 && e.Gros.aLivrer === 0);
-e = etatsDe([cv("Gros", "deux", 1000, T - H), cv("Gros", "Deux", 2000, T + 2 * H), cv("Gros", "Deux", 4000, T + 10 * H), cv("Gros", "Deux", 9000, T - 26 * H)]);
+verifier("sans l'extension : place inconnue, part connue mais rien à livrer ; donneur : rien", e.Deux.libre === null && !e.Deux.equipe && e.Deux.aLivrer === 0 && partDeux > 0 && e.Gros.part < 0 && e.Gros.aLivrer === 0);
+e = etatsDe([cv("Gros", "deux", 1000, T - H), cv("Gros", "Deux", 2000, T + 2 * H), cv("Gros", "Deux", 4000, T + 10 * H), cv("Gros", "Deux", 9000, T - 26 * H)], {fiches : fiche(1e6)});
 verifier("reçu : convois arrivés aujourd'hui ; en route : tous, même pour demain ; hier ne compte pas",
     e.Deux.recu === 1000 && e.Deux.route === 6000 && e.Deux.enRoute.length === 2 && e.Deux.aLivrer === partDeux - 7000, JSON.stringify(e.Deux));
 verifier("envoyé par le donneur : arrivé aujourd'hui ou en route", e.Gros.envoye === 7000, e.Gros.envoye);
-e = etatsDe([cv("Gros", "Deux", partDeux * 2, T - H)]);
+e = etatsDe([cv("Gros", "Deux", partDeux * 2, T - H)], {fiches : fiche(1e6)});
 verifier("livré au-dessus de la part : tout est compté, plus rien à livrer", e.Deux.recu === partDeux * 2 && e.Deux.aLivrer === 0);
-const fiche = (libre, age = 0) => new Map([["deux", {pseudo : "Deux", libre, capacite : 1e7, date : T - age}]]);
 e = etatsDe([cv("Gros", "Deux", 300, T + H)], {fiches : fiche(1000)});
 verifier("place libre plus petite que la part : à livrer limité, une fois déduit ce qui est en route", e.Deux.equipe && e.Deux.libre === 1000 && e.Deux.aLivrer === 700, JSON.stringify(e.Deux));
 e = etatsDe([cv("Gros", "Deux", 300, T - H), cv("Gros", "Deux", 50, T - 3 * H)], {fiches : fiche(5000, 2 * H)});
 verifier("convoi arrivé depuis la fiche : pris sur la place, pas celui d'avant", e.Deux.libre === Math.floor(5000 - 100 * 48 * 2 / 24 - 300), e.Deux.libre);
 e = etatsDe([], {fiches : fiche(1000, 30 * H)});
-verifier("fiche trop ancienne : part entière, joueur toujours reconnu équipé", e.Deux.libre === null && e.Deux.equipe && e.Deux.aLivrer === partDeux);
+verifier("fiche trop ancienne : rien à livrer, joueur toujours reconnu équipé", e.Deux.libre === null && e.Deux.equipe && e.Deux.aLivrer === 0);
 verifier("page ouverte depuis une heure : ma place diminue de ma production et des convois arrivés", (() => {
     const moi = etatsDe([{donneur : "Bob", destinataire : "Moi", bois : 1000, nourriture : 0, arrivee : T - 60000, jour : Chaine.jour(T)}], {placeLibre : 1e6, releve : T - 3600000}).Moi;
     return moi.libre === Math.floor(1e6 - moi.production / 24 - 1000);
@@ -97,8 +97,13 @@ let html = bloc(vueDe([cv("Dragonox", "Walk", 500000, dans(2))], new Map([["walk
 verifier("receveur : part, place libre, ni « Demander ma part » ni « Clore »", /\+ 9 214 472 bois/.test(texte(html)) && /Place libre dans votre entrepôt : 1 458 100/.test(texte(html)) && !/Demander ma part|Clore/.test(texte(html)), texte(html).slice(0, 400));
 verifier("tableau : 18 membres, 6 colonnes", w.$(html).find(".o_chaineAlliance tbody tr").length === 18 && ligne(html, "Walk").length === 6);
 const walk = ligne(html, "Walk");
-verifier("ligne d'un membre équipé : place libre, convoi en route avec heure et expéditeur, à livrer limité", walk[2] === "2 000 000" && walk[3] === "-" && /^500 000 · .*\(Dragonox\)$/.test(walk[4]) && /^1 500 000 ?Livrer$/.test(walk[5]), JSON.stringify(walk));
-verifier("ligne d'un membre sans l'extension : place inconnue, part entière", ligne(html, "Lycaon")[2] === "inconnue" && ligne(html, "Lycaon")[5].startsWith(w.numeral(part("Lycaon")).format("0,0")), JSON.stringify(ligne(html, "Lycaon")));
+verifier("ligne d'un membre équipé : place libre, convoi en route avec heure et expéditeur, à livrer limité", walk[2] === "2M / 20M" && html.includes('title="2 000 000 libre sur 20 000 000"') && ligne(html, "Zorgzebu")[2] === "1,5M / 2,5M" && walk[3] === "-" && /^500 000 · .*\(Dragonox\)$/.test(walk[4]) && /^1 500 000 ?Livrer$/.test(walk[5]), JSON.stringify(walk));
+verifier("ligne d'un membre sans l'extension : part théorique en vert, place inconnue, aucun montant à livrer", ligne(html, "Lycaon")[1] === "+ " + w.numeral(part("Lycaon")).format("0,0") && ligne(html, "Lycaon")[2] === "inconnue" && ligne(html, "Lycaon")[5] === "-"
+    && w.$("<div>").html(html).find(".o_chaineAlliance tbody tr").filter((i, tr) => w.$(tr).find("td").first().text() === "Lycaon").find("td").eq(1).hasClass("o_green"), JSON.stringify(ligne(html, "Lycaon")));
+verifier("total à livrer : Walk et ma ligne, sans les places inconnues", texte(w.$("<div>").html(html).find(".o_chaineAlliance tfoot td").last().html()) === "2 958 100", texte(w.$("<div>").html(html).find(".o_chaineAlliance tfoot").html()));
+verifier("place trop ancienne : aucun montant, pas de « Livrer » ; part déjà couverte : « complet »",
+    (() => { const l = ligne(bloc(vueDe([], new Map([["walk", {pseudo : "Walk", libre : 2000000, capacite : 2e7, date : maintenant - 30 * H}]]))), "Walk"); return l[2] === "ancienne" && l[5] === "-"; })()
+    && ligne(bloc(vueDe([cv("Dragonox", "Lycaon", part("Lycaon") + 1, dans(1))])), "Lycaon")[5] === "complet");
 verifier("ni ma ligne ni celle d'un donneur : pas de « Livrer »", !/Livrer/.test(ligne(html, "Zorgzebu")[5]) && /envoyé 500 000/.test(ligne(html, "Dragonox")[5]), JSON.stringify(ligne(html, "Dragonox")));
 html = bloc(vueDe([cv("Bob", "Zorgzebu", 2000000, dans(1))]));
 verifier("trop de bois en route pour ma place : signalé", /2 000 000 en route : 541 900 de trop/.test(texte(html)), texte(html).slice(0, 500));
@@ -114,7 +119,8 @@ w.monProfil.niveauConstruction = {[w.CONSTR.ENTREPOT_MATERIAUX] : 11};
 w.monProfil.pseudo = "Dragonox";
 html = bloc(vueDe([cv("Dragonox", "Walk", 12896744, dans(1))]));
 verifier("donneur : part à envoyer, envoyé et pourcentage", /− 33 498 808 bois à envoyer/.test(texte(html)) && /en route : 12 896 744/.test(texte(html)) && /38 %/.test(texte(html)), texte(html).slice(0, 300));
-verifier("résumé : membres à livrer pour un donneur, convois en route pour un receveur", CC.resume(vueDe().etats()).aLivrer === parts.membres.filter((m) => m.part > 0).length && CC.resume(vueDe([cv("Walk", "Dragonox", 1, dans(1))]).etats()).enRoute === 1);
+verifier("résumé : membres à livrer pour un donneur, sans les places inconnues ; convois en route pour un receveur", CC.resume(vueDe().etats()).aLivrer === 0
+    && CC.resume(vueDe([], new Map([["walk", {pseudo : "Walk", libre : 2000000, capacite : 2e7, date : maintenant}]])).etats()).aLivrer === 1 && CC.resume(vueDe([cv("Walk", "Dragonox", 1, dans(1))]).etats()).enRoute === 1);
 w.monProfil.pseudo = "Zorgzebu";
 verifier("receveur : pas de membres à livrer dans le résumé", CC.resume(vueDe().etats()).aLivrer === 0);
 w.Alliance.membresActuels = () => ({"<b>X</b>" : {pseudo : "<b>X</b>", terrain : 10}, Zorgzebu : {terrain : 5000}});

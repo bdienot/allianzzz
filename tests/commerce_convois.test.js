@@ -143,7 +143,16 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     await new CC([], new F(forum.client), {horsCommerce : true}).livrer("Alice");
     w.Jeu.naviguer = naviguer;
     verifier("Livrer hors de la page Commerce : l'ouvre, membre retenu", ouverte === "commerce.php" && JSON.parse(w.sessionStorage.getItem(CC.CLE_LIVRER)).pseudo === "Alice");
+    // Alice n'a pas publié sa place libre
+    const retenue = w.sessionStorage.getItem(CC.CLE_LIVRER);
+    w.$("#pseudo_convoi").val("");
+    await page("Gros", convois);
+    verifier("place libre inconnue : rien n'est préparé, et c'est dit", w.$("#pseudo_convoi").val() === "" && /n'est pas connue/.test(w.toasts.at(-1)) && w.sessionStorage.getItem(CC.CLE_LIVRER) === null, w.toasts.at(-1));
+    w.sessionStorage.setItem(CC.CLE_LIVRER, retenue);
+    const lireConvois = F.prototype.convois;
+    F.prototype.convois = async function(...p){ const r = await lireConvois.apply(this, p); this.fiches.set("alice", {pseudo : "Alice", libre : 1e6, capacite : 2e6, date : Date.now()}); return r; };
     vue = await page("Gros", convois);
+    F.prototype.convois = lireConvois;
     verifier("à l'arrivée sur la page Commerce : formulaire rempli, une seule fois", w.$("#pseudo_convoi").val() === "Alice" && w.sessionStorage.getItem(CC.CLE_LIVRER) === null);
 
     // ---- 5. Convoi envoyé, avec ou sans « Livrer » ----
@@ -306,11 +315,11 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     verifier("rappel : rien à signaler, rien d'affiché", zone.html() === "");
     dom.reconfigure({url : "https://s4.fourmizzz.fr/Reine.php"});
     let lectures = 0;
-    F.prototype.convois = async function(){ lectures++; this.fiches = new Map(); this.incomplet = false; return []; };
+    F.prototype.convois = async function(){ lectures++; this.fiches = new Map([["bob", {pseudo : "Bob", libre : 1e6, capacite : 2e6, date : Date.now()}]]); this.incomplet = false; return []; };
     w.monProfil.pseudo = "Gros"; w.localStorage.removeItem(CC.CLE_ENVOYES); w.localStorage.removeItem(CC.CLE_ENTRANTS);
     resume({date : Date.now() - 2 * CC.DUREE_RESUME, aLivrer : 9, enRoute : 0}); forum.ecritures.length = 0;
     await CC.afficherRappel(zone); await CC.afficherRappel(zone);
-    verifier("résumé périmé : forum relu une fois, rien d'écrit", lectures === 1 && !forum.ecritures.length && /^Convois : 2 à livrer$/.test(zone.text().trim()), zone.text());
+    verifier("résumé périmé : forum relu une fois, rien d'écrit, place inconnue (Alice) pas comptée", lectures === 1 && !forum.ecritures.length && /^Convois : 1 à livrer$/.test(zone.text().trim()), zone.text());
     F.prototype.convois = async () => null; resume({date : 0, aLivrer : 5});
     await CC.afficherRappel(zone);
     verifier("section absente : pas de rappel", zone.html() === "" && JSON.parse(w.localStorage.getItem(CC.CLE_RESUME)).absente === true);

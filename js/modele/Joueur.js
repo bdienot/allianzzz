@@ -193,7 +193,8 @@ class Joueur
         const data = Joueur.lireStockage();
         if(data.hasOwnProperty(cle))
             this[cle] = data[cle];
-        if(this[cle].every((elt) => {return Number(elt) === -1}))
+        // -1 : jamais lu ; null : page lue sans ses niveaux
+        if(this[cle].every((elt) => elt === null || !(Number(elt) >= 0)))
             return RequeteJeu.fetch({url : location.origin + "/" + page});
         return null;
     }
@@ -237,7 +238,7 @@ class Joueur
     majNiveauxPage(cle, nombre)
     {
         const niveaux = Joueur.lireNiveaux($(document), new Array(nombre));
-        if(niveaux.join(",") !== this[cle].join(",")){
+        if(niveaux.some(Number.isInteger) && niveaux.join(",") !== this[cle].join(",")){
             this[cle] = niveaux;
             this.sauvegarder();
         }

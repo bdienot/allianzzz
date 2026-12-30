@@ -289,13 +289,37 @@ class ForumConvois
         return ecrite;
     }
     /**
-    * À chaque page du jeu, en arrière-plan : publie le stockage affiché s'il a changé. Seulement si la section des convois est
-    * déjà connue (page Commerce, fenêtre Convois ou forum ouverts une fois). La page Commerce publie elle-même, après les convois.
+    * À chaque page du jeu, en arrière-plan : publie le stockage affiché s'il a changé. Section des convois encore inconnue
+    * (extension tout juste installée) : cherchée dans le forum, à nouveau une heure après si elle n'y est pas. La première
+    * publication est prioritaire : la relecture de la messagerie prend des minutes après une installation, et la page peut être
+    * quittée avant sa fin. Les suivantes laissent passer les lectures de la page affichée.
+    * La page Commerce publie elle-même, après les convois.
+    *
+    * @param {ForumAlliance} client client du forum (celui de la page par défaut)
     */
-    static async suivreStockage()
+    static async suivreStockage(client = null)
     {
-        if(location.pathname === "/commerce.php" || !localStorage.getItem(ForumConvois.CLE_SECTION)) return false;
-        return new ForumConvois().publierFiche(Chaine.entrepot(CONSTR.ENTREPOT_MATERIAUX), Chaine.entrepot(CONSTR.ENTREPOT_NOURRITURE), Date.now(), {releve : Chaine.RELEVE, rapide : true});
+        if(location.pathname === "/commerce.php") return false;
+        const publie = Donnees.lireStockage(ForumConvois.CLE_FICHE, {}),
+            forum = new ForumConvois(client, {priorite : !(publie.capacite > 0 && publie.pseudo === String(monProfil.pseudo).toLowerCase())});
+        if(!localStorage.getItem(ForumConvois.CLE_SECTION)){
+            const depuis = Date.now() - (Number(localStorage.getItem(ForumConvois.CLE_RECHERCHE)) || 0);
+            if(depuis >= 0 && depuis < ForumConvois.PAUSE_RECHERCHE) return false;
+            // date posée après la recherche : une page quittée avant la réponse n'empêche pas la suivante de chercher
+            const retenter = (delai) => localStorage.setItem(ForumConvois.CLE_RECHERCHE, String(Date.now() - ForumConvois.PAUSE_RECHERCHE + delai));
+            let id;
+            try{
+                id = await forum.section(true);
+            }catch(erreur){
+                retenter(ForumConvois.PAUSE_ECHEC);
+                throw erreur;
+            }
+            if(!id){
+                retenter(ForumConvois.PAUSE_RECHERCHE);
+                return false;
+            }
+        }
+        return forum.publierFiche(Chaine.entrepot(CONSTR.ENTREPOT_MATERIAUX), Chaine.entrepot(CONSTR.ENTREPOT_NOURRITURE), Date.now(), {releve : Chaine.RELEVE, rapide : true});
     }
     /**
     * Sujet « Entrepôt de Pseudo : … » d'une version de développement, remplacé par le sujet du stockage.
@@ -854,6 +878,9 @@ ForumConvois.ANCIENS_NOMS = ["Convois Alianzzz"];
 // sessionStorage : id retenu déjà revérifié pendant cette session
 ForumConvois.CLE_VERIFIEE = "allianzzz_convoisSectionVerifiee";
 ForumConvois.CLE_SECTION = "allianzzz_convoisSection";
+// dernière recherche de la section depuis une page ordinaire, et durée avant la suivante si elle n'a pas été trouvée
+ForumConvois.CLE_RECHERCHE = "allianzzz_convoisRecherche";
+ForumConvois.PAUSE_RECHERCHE = 3600 * 1000;
 ForumConvois.CLE_CACHE = "allianzzz_convoisSujets";
 // convois des mois terminés, gardés pour de bon : AAAA-MM → [[expéditeur, destinataire, bois, nourriture, arrivée]]
 ForumConvois.CLE_MOIS = "allianzzz_convoisMois";

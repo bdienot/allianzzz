@@ -76,25 +76,26 @@ class Chaine
     * leur jour d'arrivée), envoyé (arrivé aujourd'hui ou en route), et bois qu'il est encore utile de lui livrer.
     *
     * À livrer : le plus petit de « part − reçu − en route » et « place libre − en route ». Tout ce qui est en route est
-    * déduit, même ce qui arrive demain : le soir, plusieurs livreurs enverraient sinon la même part.
+    * déduit, même ce qui arrive demain : le soir, plusieurs livreurs enverraient sinon la même part. Place inconnue : rien,
+    * la part seule ne dit pas si l'entrepôt peut la contenir (bois perdu).
     *
-    * @param {Object} donnees {parts (Chaine.parts), convois (ForumConvois), fiches (Map), moi, placeLibre (celle du joueur, null si inconnue),
+    * @param {Object} donnees {parts (Chaine.parts), convois (ForumConvois), fiches (Map), moi, placeLibre et capacite (entrepôt du joueur, null si inconnues),
     *   releve (ms, lecture de placeLibre)}
-    * @return {Array} [{pseudo, part, production, mien, libre (null : inconnue), equipe (a une fiche), recu, enRoute : [convois], route, envoye, aLivrer}]
+    * @return {Array} [{pseudo, part, production, mien, libre (null : inconnue), capacite, equipe (a une fiche), recu, enRoute : [convois], route, envoye, aLivrer}]
     */
-    static etats({parts, convois = [], fiches = new Map(), moi = "", placeLibre = null, releve = null}, maintenant = Date.now())
+    static etats({parts, convois = [], fiches = new Map(), moi = "", placeLibre = null, capacite = null, releve = null}, maintenant = Date.now())
     {
         if(!parts) return [];
         const jour = Chaine.jour(maintenant), somme = (liste) => liste.reduce((t, c) => t + c.bois, 0), enRoute = (c) => c.arrivee > maintenant;
         return parts.membres.map((m) => {
             const cle = m.pseudo.toLowerCase(), mien = cle === String(moi).toLowerCase(),
                 // le joueur : son stock affiché, qui date du chargement de la page
-                fiche = mien && placeLibre !== null ? {libre : placeLibre, date : releve ?? maintenant} : fiches.get(cle) || null,
+                fiche = mien && placeLibre !== null ? {libre : placeLibre, capacite, date : releve ?? maintenant} : fiches.get(cle) || null,
                 siens = convois.filter((c) => String(c.destinataire).toLowerCase() === cle), route = siens.filter(enRoute).sort((a, b) => a.arrivee - b.arrivee),
                 recu = somme(siens.filter((c) => !enRoute(c) && c.jour === jour)), bois = somme(route),
                 libre = Chaine.placeEstimee(fiche, m.production, fiche ? somme(siens.filter((c) => !enRoute(c) && c.arrivee > fiche.date)) : 0, maintenant),
-                aLivrer = Math.max(0, Math.floor(Math.min(m.part - recu - bois, libre === null ? Infinity : libre - bois)));
-            return {pseudo : m.pseudo, part : m.part, production : m.production, mien, libre, equipe : !!fiche || mien, recu, enRoute : route, route : bois,
+                aLivrer = libre === null ? 0 : Math.max(0, Math.floor(Math.min(m.part - recu - bois, libre - bois)));
+            return {pseudo : m.pseudo, part : m.part, production : m.production, mien, libre, capacite : fiche ? fiche.capacite : null, equipe : !!fiche || mien, recu, enRoute : route, route : bois,
                 envoye : somme(convois.filter((c) => String(c.donneur).toLowerCase() === cle && (enRoute(c) || c.jour === jour))), aLivrer};
         });
     }

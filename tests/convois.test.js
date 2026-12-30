@@ -289,7 +289,7 @@ const decoder = (o) => {
 
     // ---- stockage ----
     const st = D.messageStockage({libre : 7964123.7, capacite : 20e6}, {libre : 5, capacite : 1000}, T);
-    verifier("message du stockage écrit et relu", st.startsWith(` { wood}: [b][color=#000099]20 000 000[/color][/b] [[b][color=#09750c]7 964 123[/color][/b] libre]\n { food} : [b][color=#000099]1 000[/color][/b] [[b][color=#09750c]5[/color][/b] libre]\n${"_".repeat(76)}\nMis à jour le [b]18/12[/b] à [b]12h00[/b]\nALZ1;s;`) && JSON.stringify(D.lireStockage(st)) === JSON.stringify({libre : 7964123, capacite : 20e6, nourriture : {libre : 5, capacite : 1000}, date : T}), st);
+    verifier("message du stockage écrit et relu", st.startsWith(` { wood}: [b][color=#000099]20 000 000[/color][/b] [[b][color=#09750c]7 964 123[/color][/b] libre]\n { food} : [b][color=#000099]1 000[/color][/b] [[b][color=#09750c]5[/color][/b] libre]\n${"_".repeat(76)}\nMis à jour le [b]18/12[/b] à [b]12h00[/b] (version 0)\nALZ1;s;`) && JSON.stringify(D.lireStockage(st)) === JSON.stringify({libre : 7964123, capacite : 20e6, nourriture : {libre : 5, capacite : 1000}, date : T}), st);
     verifier("pommes inconnues ; ligne incomplète ou d'un autre type refusée", D.lireStockage(D.messageStockage({libre : 0, capacite : 9}, null, T)).nourriture === null && !D.lireStockage("ALZ1;s;m=5") && !D.lireStockage(D.messageCloture()) && !D.lireStockage("bonjour"));
     const publier = (libre, t, capacite = 20e6, pommes = {libre : 100, capacite : 1000}, options = {}) => nouveau().publierFiche({libre, capacite}, pommes, t, options), fichesDe = async (t) => { const f = nouveau(); await f.convois("2026-12-18", "", t); return f.fiches; };
     forum.sujets.length = 0; forum.ecritures.length = 0; w.localStorage.removeItem(F.CLE_FICHE);
@@ -316,11 +316,28 @@ const decoder = (o) => {
     const anciens = {profil : w.monProfil.niveauConstruction, entrepot : C.entrepot, global : w.forumGlobal, id : w.localStorage.getItem(F.CLE_SECTION)};
     C.entrepot = (e) => e === w.CONSTR.ENTREPOT_NOURRITURE ? {libre : 500, capacite : 1000} : {libre : 9e6, capacite : 20e6}; w.forumGlobal = forum.client;
     w.localStorage.removeItem(F.CLE_SECTION);
-    verifier("section inconnue : rien n'est cherché", (await F.suivreStockage()) === false && D.lireStockage(sto.messages[0].texte).libre === 5e6);
+    const chercher = F.prototype.section; let cherches = 0;
+    F.prototype.section = async function(c){ if(c) cherches++; return c ? null : chercher.call(this, c); };
+    verifier("section inconnue et introuvable : cherchée une fois par heure, rien n'est publié", (await F.suivreStockage(forum.client)) === false && (await F.suivreStockage(forum.client)) === false && cherches === 1 && D.lireStockage(sto.messages[0].texte).libre === 5e6);
+    w.localStorage.removeItem(F.CLE_RECHERCHE);
+    F.prototype.section = async () => { cherches++; throw new Error("coupure"); };
+    const panne = () => F.suivreStockage(forum.client).catch(() => "erreur");
+    const pannes = [await panne(), await panne()];
+    w.localStorage.setItem(F.CLE_RECHERCHE, String(Number(w.localStorage.getItem(F.CLE_RECHERCHE)) - F.PAUSE_ECHEC));
+    pannes.push(await panne());
+    verifier("forum en panne pendant la recherche : nouvel essai 10 minutes après, pas à chaque page", pannes.join() === "erreur,false,erreur" && cherches === 3, pannes.join() + " " + cherches);
+    cherches = 1;
+    F.prototype.section = async function(c){ if(c){ cherches++; F.memoriserSection(anciens.id); return anciens.id; } return chercher.call(this, c); };
+    w.localStorage.setItem(F.CLE_RECHERCHE, String(Date.now() - F.PAUSE_RECHERCHE));
+    w.Chaine.RELEVE = Date.now();
+    verifier("extension tout juste installée : section trouvée depuis une page ordinaire, stockage publié", (await F.suivreStockage(forum.client)) === true && cherches === 2 && D.lireStockage(sto.messages[0].texte).libre === 9e6);
+    F.prototype.section = chercher;
+    C.entrepot = (e) => e === w.CONSTR.ENTREPOT_NOURRITURE ? {libre : 500, capacite : 1000} : {libre : 4e6, capacite : 20e6};
+    w.localStorage.removeItem(F.CLE_FICHE);
     w.localStorage.setItem(F.CLE_SECTION, anciens.id);
     w.Chaine.RELEVE = Date.now();
-    const suivi = await F.suivreStockage();
-    verifier("autre page du jeu : stockage affiché publié", suivi === true && D.lireStockage(sto.messages[0].texte).libre === 9e6, String(suivi));
+    const suivi = await F.suivreStockage(forum.client);
+    verifier("autre page du jeu : stockage affiché publié", suivi === true && D.lireStockage(sto.messages[0].texte).libre === 4e6, String(suivi));
     C.entrepot = anciens.entrepot; w.forumGlobal = anciens.global;
     // relevés anciens, forum illisible, message supprimé
     const J = Date.now() + 3600000, S = () => D.lireStockage(sto.messages[0].texte);
