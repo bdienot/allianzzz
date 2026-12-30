@@ -198,7 +198,7 @@ class VueHistorique
                 <strong class="${classeType}">${Texte.echapper(entree.type)}</strong>
                 ${resultatHtml}
             </td>
-            <td class="o_histo_col_cible">
+            <td class="o_histo_col_cible${entree.cible || entree.alliance ? "" : " o_cVide"}">
                 ${entree.cible ? `<a class="o_histo_lien" href="${location.origin}/Membre.php?Pseudo=${encodeURIComponent(entree.cible)}" target="_blank" rel="noopener">${Texte.echapper(entree.cible)}</a>` : '-'}
                 ${entree.alliance ? `<br/><a class="o_histo_lien o_histo_lien_alliance" href="${location.origin}/classementAlliance.php?alliance=${encodeURIComponent(entree.alliance)}" target="_blank" rel="noopener">[${Texte.echapper(entree.alliance)}]</a>` : ''}
             </td>

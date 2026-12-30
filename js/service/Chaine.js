@@ -105,7 +105,21 @@ class Chaine
     static capacite(entrepot = CONSTR.ENTREPOT_MATERIAUX)
     {
         const niveau = parseInt(typeof monProfil !== "undefined" && monProfil && monProfil.niveauConstruction ? monProfil.niveauConstruction[entrepot] : NaN);
-        return Number.isInteger(niveau) && niveau >= 0 ? Couts.capaciteEntrepot(niveau) : null;
+        return Number.isInteger(niveau) && niveau >= 0 ? Couts.capaciteEntrepot(Chaine.niveauAffiche(niveau, entrepot)) : null;
+    }
+    /**
+    * Niveau d'un entrepôt, corrigé d'après la jauge du jeu : agrandi depuis la dernière visite de la page Construction, il est
+    * plus haut que le niveau retenu. Un niveau double presque la capacité : la jauge (en %) suffit à le reconnaître, sauf
+    * presque vide. Le niveau retenu reste s'il convient ou si aucun autre ne convient.
+    */
+    static niveauAffiche(niveau, entrepot = CONSTR.ENTREPOT_MATERIAUX)
+    {
+        if(typeof Jeu === "undefined" || !Jeu.jauge) return niveau;
+        const nourriture = entrepot === CONSTR.ENTREPOT_NOURRITURE, stock = nourriture ? Jeu.nourriture : Jeu.materiaux, jauge = Jeu.jauge(nourriture ? "nourriture" : "materiaux"),
+            convient = (n) => Math.abs(Math.min(100, stock / Couts.capaciteEntrepot(n) * 100) - jauge) <= 1.5;
+        if(!(jauge >= 5) || !(stock > 0) || convient(niveau)) return niveau;
+        for(let n = niveau + 1 ; n <= niveau + 5 ; n++) if(convient(n)) return n;
+        return niveau;
     }
     /**
     * Place libre d'un entrepôt (niveau connu et stock lisible), sinon null.

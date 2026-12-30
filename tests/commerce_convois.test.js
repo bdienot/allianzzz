@@ -39,7 +39,6 @@ verifier("convoi en cours lu", convois.length === 1 && convois[0].joueur === "Bo
 const avant = [{joueur : "Bob", n : 12000, m : 0, fin : convois[0].fin.valueOf()}];
 verifier("nouveau convoi : pas en cours avant, même avec le même chargement ; aucun si le jeu l'a refusé",
     CC.nouveaux(avant, [convois[0], c("Bob", 5000, 0, 3600)]).map((x) => x.nourriture).join() === "5000" && CC.nouveaux(avant, [convois[0], c("Bob", 12000, 0, 9000)])[0].secondes === 9000 && !CC.nouveaux(avant, [convois[0]]).length);
-verifier("arrivée à mi-chemin du retour, même si la page est relue 10 minutes après l'envoi", CC.arrivee({secondes : 7200}, 1000, 1000) === 1000 + 3600e3 && CC.arrivee({secondes : 6600}, 1000, 1000 + 600e3) === 1000 + 3600e3);
 const envoye = {id : "e1", sujet : "701", joueur : "Bob", n : 400000, m : 10000, fin : Date.now() + 3 * H}, ligneBob = c("Bob", 400000, 10000, 3 * 3600), autre = c("Alice", 5, 0, 600);
 verifier("annulé : absent alors que d'autres envois sont lus ; pas s'il est présent, ni si rien n'est lu sans clic sur Annuler, ni à 2 minutes du retour",
     CC.annules([envoye], [autre]).length === 1 && !CC.annules([envoye], [ligneBob, autre]).length && !CC.annules([envoye], []).length && CC.annules([{...envoye, annule : true}], []).length === 1 && !CC.annules([{...envoye, fin : Date.now() + 60e3}], [autre]).length);
@@ -80,7 +79,7 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     // ---- 3. Affichage et fiche ----
     let vue = await page("Fourmilion", []);
     verifier("page Commerce : tableau et historique, sans « Demander ma part » ni « Clore »", w.$("#o_convois .o_chaineAlliance tbody tr").length === 4 && w.$("#o_convoisHistorique").length === 1 && !/Demander ma part|Clore/.test(w.$("#o_convois").text()));
-    verifier("mon stockage publié de lui-même", forum.sujets.length === 1 && forum.sujets[0].titre === "*** STOCKAGE ***" && /^ \{ wood\}: \[b\]\[color=#000099\][\d ]+\[\/color\]\[\/b\] \[\[b\]\[color=#09750c\][\d ]+\[\/color\]\[\/b\] libre\]/.test(forum.sujets[0].messages[0].texte), forum.sujets.map((x) => x.titre).join());
+    verifier("mon stockage publié de lui-même", forum.sujets.length === 1 && forum.sujets[0].titre === "*** STOCKAGE ***" && /^ \{ wood\} : \[b\]\[color=#000099\][\d ]+\[\/color\]\[\/b\] \[\[b\]\[color=#09750c\][\d ]+\[\/color\]\[\/b\] libre\]/.test(forum.sujets[0].messages[0].texte), forum.sujets.map((x) => x.titre).join());
     vue = await page("Bob", []);
     verifier("vue par un autre membre : ma place libre est connue", etat(vue, "Fourmilion").libre > 0 && etat(vue, "Alice").libre === null);
     w.$("#o_convoisListes").remove();
@@ -163,13 +162,13 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     vue = await page("Gros", [...convois, vers, horsAlliance]);
     verifier("convoi envoyé : noté dans le journal de la semaine d'arrivée, pas celui vers un joueur hors de l'alliance", postes().length === 1 && /Gros > Alice/.test(forum.sujets.flatMap((x) => x.messages).at(-1).texte + postes()[0]) && ids().length === 1 && ids()[0].sujet, forum.ecritures.join(" | "));
     const ligneA = D.lireLigne(forum.sujets.flatMap((x) => x.messages).find((m) => /> Alice/.test(m.texte)).texte).champs;
-    verifier("arrivée notée à mi-chemin du retour, bois et pommes", Math.abs(Number(ligneA.a) - Date.now() - H) < 60e3 && ligneA.m === "3000" && ligneA.n === "200", JSON.stringify(ligneA));
+    verifier("arrivée notée : la durée affichée par le jeu, bois et pommes", Math.abs(Number(ligneA.a) - Date.now() - 2 * H) < 60e3 && ligneA.v === "2" && ligneA.m === "3000" && ligneA.n === "200", JSON.stringify(ligneA));
     verifier("affiché en route", etat(vue, "Alice").route === 3000);
     forum.ecritures.length = 0;
     await page("Gros", [...convois, vers, horsAlliance]);
     verifier("page rechargée : pas noté deux fois", !postes().length, postes().join());
     // le destinataire le voit arriver sur sa page Commerce
-    await page("Alice", [c("Gros", 200, 3000, 3600, false)]);
+    await page("Alice", [c("Gros", 200, 3000, 2 * 3600, false)]);
     verifier("vu aussi par son destinataire : pas noté deux fois", !postes().length, postes().join());
     messages = [{id : "m1", date : Number(ligneA.a) , de : "Gros", nourriture : 200, materiaux : 3000}];
     vue = await page("Alice", []);
@@ -183,8 +182,8 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     // annulation publiée, mais page quittée (ou relecture ratée) avant que l'extension oublie le convoi : publiée une seule fois
     const quittee = c("Alice", 0, 4321, 5 * 3600), idQuittee = "quit1";
     w.monProfil.pseudo = "Gros";
-    const sujetQuittee = await new F(forum.client).noter(Date.now() + 2.5 * H, D.messageLivraison({id : idQuittee, materiaux : 4321, arrivee : Date.now() + 2.5 * H}, "Alice")),
-        suivi = {id : idQuittee, sujet : sujetQuittee, joueur : "Alice", n : 0, m : 4321, fin : quittee.fin.valueOf(), arrivee : Date.now() + 2.5 * H};
+    const sujetQuittee = await new F(forum.client).noter(Date.now() + 5 * H, D.messageLivraison({id : idQuittee, materiaux : 4321, arrivee : Date.now() + 5 * H}, "Alice")),
+        suivi = {id : idQuittee, sujet : sujetQuittee, joueur : "Alice", n : 0, m : 4321, fin : quittee.fin.valueOf()};
     navigateurs.Gros[CC.CLE_ENVOYES] = JSON.stringify([suivi]);
     forum.ecritures.length = 0;
     const lireSujet = F.prototype._lire, alerteAvant = console.warn;
@@ -198,7 +197,7 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     for(let i = 0; i < 3; i++) await page("Gros", [...convois, horsAlliance]);
     verifier("aux chargements suivants : annulation pas republiée, convoi oublié", postes().length === 1 && !ids().length, postes().join(" | "));
     // convoi noté, page quittée avant de retenir son sujet, puis annulé : retiré quand même
-    await new F(forum.client).noter(Date.now() + 2.5 * H, D.messageLivraison({id : "quit2", materiaux : 4322, arrivee : Date.now() + 2.5 * H}, "Alice"));
+    await new F(forum.client).noter(Date.now() + 5 * H, D.messageLivraison({id : "quit2", materiaux : 4322, arrivee : Date.now() + 5 * H}, "Alice"));
     navigateurs.Gros[CC.CLE_ENVOYES] = JSON.stringify([{...suivi, id : "quit2", sujet : null, m : 4322}]);
     forum.ecritures.length = 0;
     vue = await page("Gros", [...convois, horsAlliance]);
@@ -247,7 +246,7 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
     {
         const envoyer = async (de, joueur, m, dans) => {
             w.sessionStorage.setItem(CC.CLE_PREVU, JSON.stringify({date : Date.now(), avant : []}));
-            const c = {elt : w.document.createElement("strong"), envoi : true, joueur, nourriture : 0, materiaux : m, secondes : dans / 500, fin : w.moment(Date.now() + 2 * dans)};
+            const c = {elt : w.document.createElement("strong"), envoi : true, joueur, nourriture : 0, materiaux : m, secondes : dans / 1000, fin : w.moment(Date.now() + dans)};
             return [c, await page(de, [c])];
         }, lisibles = CC.lisibles, route = (v, p, m) => etat(v, p).enRoute.filter((c) => c.bois === m).length;
         CC.lisibles = () => true;
@@ -271,6 +270,18 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
         verifier("noté par le destinataire, annulé par l'expéditeur : retiré une fois", postes().filter((t) => /ALZ1;x/.test(t)).length === 1 && route(annule, "Fourmilion", 7531) === 0, postes().join(" | "));
         w.localStorage.removeItem(CC.CLE_ENVOYES); w.localStorage.removeItem(CC.CLE_ENTRANTS);
         CC.lisibles = lisibles;
+    }
+
+    // ---- 6 ter. Page quittée juste après l'envoi, rouverte après l'arrivée ----
+    {
+        const arrive = (id, m, plus = {}) => ({id, sujet : null, joueur : "Alice", n : 0, m, fin : Date.now() - H, ...plus}), notes = (m) => postes().filter((t) => new RegExp("ALZ1;l;.*m=" + m + ";").test(t)).length;
+        navigateurs.Gros[CC.CLE_ENVOYES] = JSON.stringify([arrive("tard1", 6101), arrive("tard2", 6102, {annule : true}), arrive("tard3", 6103, {fin : Date.now() - 3 * 24 * H})]);
+        forum.ecritures.length = 0;
+        await page("Gros", []);
+        verifier("convoi arrivé sans avoir été noté : noté ; pas un convoi annulé, ni un trop ancien", notes(6101) === 1 && !notes(6102) && !notes(6103), postes().join(" | "));
+        forum.ecritures.length = 0;
+        await page("Gros", []); await page("Gros", []);
+        verifier("puis plus jamais, et oublié", !postes().length && !ids().some((e) => /^tard/.test(e.id)), postes().join(" | ") + JSON.stringify(ids()));
     }
 
     // ---- 7. Pannes ----

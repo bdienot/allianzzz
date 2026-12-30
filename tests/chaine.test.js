@@ -92,6 +92,20 @@ w.monProfil = {pseudo : "Zorgzebu", niveauConstruction : {[w.CONSTR.ENTREPOT_MAT
 Chaine.RELEVE = Date.now() + 3600000;
 const capacite = 500 + 1200 * Math.pow(2, 11);
 verifier("capacité et place libre de mon entrepôt", Chaine.capacite() === capacite && Chaine.placeLibre() === capacite - 1000000);
+{
+    // entrepôt agrandi sans repasser par la page Construction (niveau 11 retenu) : la jauge du jeu donne le vrai niveau
+    const avec = (pourcent, stock = 1000000) => {
+        w.$("#tableau_boite_info").remove();
+        w.$("#nb_materiaux").text(stock);
+        w.$("body").append(`<div id="tableau_boite_info"><div class="jauge_nourriture" style="width:100%;"></div><div class="jauge_materiaux" style="width:${pourcent}%;"></div></div>`);
+        return Chaine.capacite();
+    }, cap = (n) => 500 + 1200 * Math.pow(2, n);
+    verifier("jauge du jeu conforme au niveau retenu : capacité inchangée", avec(41) === cap(11) && avec(100, cap(11)) === cap(11));
+    verifier("entrepôt agrandi d'un ou deux niveaux : reconnu à la jauge", avec(20) === cap(12) && avec(10) === cap(13) && avec(50, cap(11)) === cap(12));
+    verifier("jauge presque vide ou incohérente : niveau retenu gardé", avec(4) === cap(11) && avec(90) === cap(11));
+    w.$("#tableau_boite_info").remove();
+    w.$("#nb_materiaux").text(1000000);
+}
 const maintenant = Date.now(), dans = (h) => maintenant + h * H, ligne = (html, pseudo) => w.$("<div>").html(html).find(".o_chaineAlliance tbody tr").filter((i, tr) => w.$(tr).find("td").first().text() === pseudo).find("td").toArray().map((td) => texte(w.$(td).html()));
 let html = bloc(vueDe([cv("Dragonox", "Walk", 500000, dans(2))], new Map([["walk", {pseudo : "Walk", libre : 2000000, capacite : 2e7, date : maintenant + 60000}]])));
 verifier("receveur : part, place libre, ni « Demander ma part » ni « Clore »", /\+ 9 214 472 bois/.test(texte(html)) && /Place libre dans votre entrepôt : 1 458 100/.test(texte(html)) && !/Demander ma part|Clore/.test(texte(html)), texte(html).slice(0, 400));
@@ -167,6 +181,27 @@ verifier("message du jeu : heure d'été, pseudo à tiret et espace, pommes seul
 
 (async () => {
     const attendre = () => new Promise((r) => setTimeout(r, 20));
+    // ---- 6 bis. Pages du jeu incomplètes ou vides ----
+    {
+        const avant = w.RequeteJeu, memoire = {lu : 1, conversations : {5 : "x"}, recus : {}};
+        const page = async (html) => { w.localStorage.setItem(CR.CLE, JSON.stringify(memoire)); w.RequeteJeu = {fetch : async () => html}; vm.runInContext("RequeteJeu = globalThis.RequeteJeu", ctx); try{ await CR.lire(0); return "lu"; }catch(e){ return e.message; } };
+        const erreur = await page("<html><body>Maintenance</body></html>");
+        verifier("messagerie sans sa liste : erreur, conversations lues gardées", /liste des messages absente/.test(erreur) && w.localStorage.getItem(CR.CLE) === JSON.stringify(memoire), erreur);
+        const vide = await page('<table id="table_liste_conversations"></table>');
+        verifier("messagerie vraiment vide : lue", vide === "lu", vide);
+        w.localStorage.removeItem(CR.CLE);
+        w.RequeteJeu = avant;
+        vm.runInContext("RequeteJeu = globalThis.RequeteJeu", ctx);
+        const srcR = fs.readFileSync(path.join(repo, "js/page/Ressource.js"), "utf8"), notes = [];
+        vm.runInContext(srcR + "\n;globalThis.PageRessource = PageRessource;", ctx, {filename : "Ressource.js"});
+        const pr = Object.create(w.PageRessource.prototype);
+        pr._boiteComptePlus = {enregistrer : (type, liste) => notes.push(type + liste.length)};
+        pr.plus();
+        w.$("body").append("<div id='boite_tdc'></div>");
+        pr.plus();
+        w.$("#boite_tdc").remove();
+        verifier("page Ressources sans chasse : liste vidée ; autre page : rien", notes.join() === "chasse0", notes.join());
+    }
     // ---- 7. Onglet Chaîne de la Synthèse ----
     const src = fs.readFileSync(path.join(repo, "js/page/Fourmiliere.js"), "utf8");
     vm.runInContext(src + "\n;" + [...src.matchAll(/^class (\w+)/gm)].map((m) => "globalThis." + m[1] + " = " + m[1] + ";").join(""), ctx, {filename : "Fourmiliere.js"});

@@ -26,9 +26,11 @@ class BoiteComptePlus
     static aChange(memorisee, lue, cle = null)
     {
         if(!Array.isArray(memorisee) || memorisee.length !== lue.length) return true;
-        if(!lue.length) return false;
-        if(cle && String(memorisee[0][cle]) !== String(lue[0][cle])) return true;
-        return !memorisee[0]["exp"] || Math.abs(moment(lue[0]["exp"]).diff(moment(memorisee[0]["exp"]), "s")) > 1;
+        return lue.some((element, i) => {
+            const avant = memorisee[i];
+            if(cle && String(avant[cle]) !== String(element[cle])) return true;
+            return !avant["exp"] || Math.abs(moment(element["exp"]).diff(moment(avant["exp"]), "s")) > 1;
+        });
     }
     /**
     * Enregistre une liste lue sur une page du jeu (pontes, attaques, convois ou chasses) si elle diffère
@@ -38,7 +40,7 @@ class BoiteComptePlus
     * @method enregistrer
     * @param {String} type "ponte", "attaque", "convoi" ou "chasse" (BoiteComptePlus.LISTES)
     * @param {Array} liste éléments lus sur la page, chacun avec son échéance exp
-    * @param {String} cle propriété comparée sur le premier élément (aChange), ou null
+    * @param {String} cle propriété comparée sur chaque élément (aChange), ou null
     */
     enregistrer(type, liste, cle = null)
     {
@@ -375,7 +377,7 @@ class BoiteComptePlus
     */
     majAttaque()
     {
-        const titre = "<table>" + this._attaque.map((a) => `<tr><td class='o_gras'>${Texte.echapper(a.cible)}</td><td>&nbsp;</td><td>Retour le ${BoiteComptePlus.retour(a.exp)}</td></tr>`).join("") + "</table>";
+        const titre = "<table>" + this._attaque.map((a) => `<tr><td class='o_gras'>${Texte.echapper(a.cible)}</td><td>&nbsp;</td><td>Arrivée le ${BoiteComptePlus.retour(a.exp)}</td></tr>`).join("") + "</table>";
         return this.majLigne("Attaque", {actif : this._attaque.length > 0, libelle : this._attaque.length ? this._attaque[0].cible : "", debut : this._startAttaque, fin : this._attaque.length ? this._attaque[0].exp : 0,
             rang : 4, titre, vide : "Aucune attaque"});
     }
@@ -387,7 +389,7 @@ class BoiteComptePlus
     */
     majConvoi()
     {
-        const titre = "<table id='o_titleConvoi'>" + this._convoi.map((c) => `<tr><td>${(c.envoi ?? c.sens) ? "<img src='" + IMG_UP + "' alt='livraison'/>" : "<img src='" + IMG_DOWN + "' alt='reception'/>"}</td><td class='o_gras'>${Texte.echapper(c.cible)}</td><td>&nbsp;</td><td class="o_right">${numeral(c.nou).format("0[.]00a")} <img alt="nourritures" src="images/icone/icone_pomme.png" height="17"></td><td class="o_right">${numeral(c.mat).format("0[.]00a")} <img alt="materiaux" src="images/icone/icone_bois.png" height="17"></td><td>Retour le ${BoiteComptePlus.retour(c.exp)}</td></tr>`).join("") + "</table>";
+        const titre = "<table id='o_titleConvoi'>" + this._convoi.map((c) => `<tr><td>${(c.envoi ?? c.sens) ? "<img src='" + IMG_UP + "' alt='livraison'/>" : "<img src='" + IMG_DOWN + "' alt='reception'/>"}</td><td class='o_gras'>${Texte.echapper(c.cible)}</td><td>&nbsp;</td><td class="o_right">${numeral(c.nou).format("0[.]00a")} <img alt="nourritures" src="images/icone/icone_pomme.png" height="17"></td><td class="o_right">${numeral(c.mat).format("0[.]00a")} <img alt="materiaux" src="images/icone/icone_bois.png" height="17"></td><td>Arrivée le ${BoiteComptePlus.retour(c.exp)}</td></tr>`).join("") + "</table>";
         return this.majLigne("Convoi", {actif : this._convoi.length > 0, libelle : this._convoi.length ? this._convoi[0].cible : "", debut : this._startConvoi, fin : this._convoi.length ? this._convoi[0].exp : 0,
             rang : 5, titre, vide : "Aucun convoi"});
     }

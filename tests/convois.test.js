@@ -289,7 +289,7 @@ const decoder = (o) => {
 
     // ---- stockage ----
     const st = D.messageStockage({libre : 7964123.7, capacite : 20e6}, {libre : 5, capacite : 1000}, T);
-    verifier("message du stockage écrit et relu", st.startsWith(` { wood}: [b][color=#000099]20 000 000[/color][/b] [[b][color=#09750c]7 964 123[/color][/b] libre]\n { food} : [b][color=#000099]1 000[/color][/b] [[b][color=#09750c]5[/color][/b] libre]\n${"_".repeat(76)}\nMis à jour le [b]18/12[/b] à [b]12h00[/b] (version 0)\nALZ1;s;`) && JSON.stringify(D.lireStockage(st)) === JSON.stringify({libre : 7964123, capacite : 20e6, nourriture : {libre : 5, capacite : 1000}, date : T}), st);
+    verifier("message du stockage écrit et relu", st.startsWith(` { wood} : [b][color=#000099]20 000 000[/color][/b] [[b][color=#09750c]7 964 123[/color][/b] libre]  { food} : [b][color=#000099]1 000[/color][/b] [[b][color=#09750c]5[/color][/b] libre]\nMis à jour le [b]18/12[/b] à [b]12h00[/b] (version 0)\nALZ1;s;`) && JSON.stringify(D.lireStockage(st)) === JSON.stringify({libre : 7964123, capacite : 20e6, nourriture : {libre : 5, capacite : 1000}, date : T}), st);
     verifier("pommes inconnues ; ligne incomplète ou d'un autre type refusée", D.lireStockage(D.messageStockage({libre : 0, capacite : 9}, null, T)).nourriture === null && !D.lireStockage("ALZ1;s;m=5") && !D.lireStockage(D.messageCloture()) && !D.lireStockage("bonjour"));
     const publier = (libre, t, capacite = 20e6, pommes = {libre : 100, capacite : 1000}, options = {}) => nouveau().publierFiche({libre, capacite}, pommes, t, options), fichesDe = async (t) => { const f = nouveau(); await f.convois("2026-12-18", "", t); return f.fiches; };
     forum.sujets.length = 0; forum.ecritures.length = 0; w.localStorage.removeItem(F.CLE_FICHE);
@@ -313,6 +313,14 @@ const decoder = (o) => {
     await publier(4.7e6, T + 9.5 * H, 20e6, {libre : 505, capacite : 1000}, {rapide : true});
     verifier("changement de plus de 1 % : publié", D.lireStockage(sto.messages[0].texte).libre === 4.7e6);
     await publier(5e6, T + 9.6 * H, 20e6, {libre : 500, capacite : 1000});
+    // extension mise à jour, stock inchangé : message réécrit une seule fois
+    const manifeste = w.chrome.runtime.getManifest, avantMaj = forum.ecritures.length;
+    w.chrome.runtime.getManifest = () => ({version : "9.9.9"});
+    await publier(5e6, T + 9.7 * H, 20e6, {libre : 500, capacite : 1000}, {rapide : true});
+    const apresMaj = forum.ecritures.length;
+    await publier(5e6, T + 9.8 * H, 20e6, {libre : 500, capacite : 1000}, {rapide : true});
+    verifier("extension mise à jour : message réécrit une seule fois, avec sa version", apresMaj === avantMaj + 1 && forum.ecritures.length === apresMaj && /\(version 9\.9\.9\)/.test(sto.messages[0].texte) && sto.messages.length === 1, `${avantMaj} ${apresMaj} ${forum.ecritures.length}`);
+    w.chrome.runtime.getManifest = manifeste;
     const anciens = {profil : w.monProfil.niveauConstruction, entrepot : C.entrepot, global : w.forumGlobal, id : w.localStorage.getItem(F.CLE_SECTION)};
     C.entrepot = (e) => e === w.CONSTR.ENTREPOT_NOURRITURE ? {libre : 500, capacite : 1000} : {libre : 9e6, capacite : 20e6}; w.forumGlobal = forum.client;
     w.localStorage.removeItem(F.CLE_SECTION);
@@ -462,6 +470,16 @@ const decoder = (o) => {
     verifier("convois des sujets renommés : tous gardés, une seule fois", decrire(apresR.filter((c) => c.arrivee <= Z)) === avantR && apresR.length === 7, avantR + " / " + decrire(apresR));
     const passe = await nouveau().convois("2026-12-01", "2026-12-31", Z);
     verifier("mois passé : les sujets renommés sont relus", passe.filter((c) => c.arrivee <= Z).length === 3, decrire(passe));
+
+    // ---- Arrivée notée à mi-chemin par l'expéditeur dans les premières versions (convois réels de s5, 29 et 30 déc. 2026) ----
+    const E = (p) => D.encoderPseudo(p), journalS5 = (messages) => ({id : "900", titre : "Livraisons du 28/12/2026 au 03/01/2027", auteur : "Z", messages : messages.map(([auteur, texte], i) => ({id : String(9000 + i), auteur, date : "", texte}))}),
+        reels = F.assembler([journalS5([["Z", `ALZ1;l;i=my9a97nv;j=${E("taclage")};m=17721;a=1798592989758`], ["Z", `ALZ1;l;i=my9djkoz;j=${E("taclage")};m=19365;a=1798598511677`],
+            ["taclage", `ALZ1;l;i=r2882939;j=${E("taclage")};m=17721;a=1798602360000;d=${E("Z")}`], ["taclage", `ALZ1;l;i=r2884778;j=${E("taclage")};m=19365;a=1798607880000;d=${E("Z")}`],
+            ["Yo", `ALZ1;l;i=mya09e68;j=${E("taclage")};m=140557;a=1798652656848`]])], "2026-12-28", "", 1798665000000),
+        heure = (m) => { const l = reels.filter((x) => x.bois === m); return l.length + " " + (l.length ? w.moment(l[0].arrivee).utcOffset(60).format("DD/MM HH:mm") : ""); };
+    verifier("ancienne heure corrigée : convoi noté par l'expéditeur et reçu, compté une fois, au bon moment", heure(17721) === "1 30/12 04:45" && heure(19365) === "1 30/12 06:17", heure(17721) + " / " + heure(19365));
+    verifier("convoi pas encore arrivé : le lendemain, donc en route", heure(140557) === "1 31/12 01:46" && reels.find((x) => x.bois === 140557).jour === "2026-12-31", heure(140557));
+    verifier("ligne de la nouvelle version (v), ou d'un autre identifiant : heure gardée", D.arriveeReelle({i : "my9a97nv", v : "2"}, 1798592989758) === 1798592989758 && D.arriveeReelle({i : "r2882939"}, 1798602360000) === 1798602360000 && D.arriveeReelle({i : "s2812yoyo"}, 5) === 5);
 
     console.log(`${ok} OK, ${ko} KO`);
 })().catch((e) => { console.log("ERREUR", e); console.log(`${ok} OK, ${ko + 1} KO`); });

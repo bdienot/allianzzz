@@ -35,7 +35,7 @@ class CommerceConvois
     /* ------------------------------------------------------------------ */
     /**
     * Convois du joueur apparus depuis l'envoi du formulaire : pas en cours juste avant (même destinataire, même chargement et
-    * même retour à 2 minutes près), ni déjà suivis.
+    * même arrivée à 2 minutes près), ni déjà suivis.
     *
     * @param {Array} avant convois d'avant [{joueur, n, m, fin (ms)}]
     * @param {Array} convois PageCommerce.lireConvois (fin : moment)
@@ -51,17 +51,7 @@ class CommerceConvois
         });
     }
     /**
-    * Arrivée d'un convoi envoyé : la durée affichée par le jeu va jusqu'au retour des ouvrières, l'arrivée est à mi-chemin.
-    *
-    * @param {Number} depart ms, envoi du formulaire : la page a pu n'être relue que plus tard, avec une durée déjà entamée
-    * @return {Number} ms
-    */
-    static arrivee(convoi, depart, maintenant = Date.now())
-    {
-        return Math.round((depart + maintenant + convoi.secondes * 1000) / 2);
-    }
-    /**
-    * Convoi compté toujours en cours : même destinataire, même chargement et même retour à 2 minutes près.
+    * Convoi compté toujours en cours : même destinataire, même chargement et même arrivée à 2 minutes près.
     *
     * @param {Object} envoye {joueur, n, m, fin (ms)}
     * @param {Array} convois PageCommerce.lireConvois
@@ -72,7 +62,7 @@ class CommerceConvois
             && c.nourriture === envoye.n && c.materiaux === envoye.m && Math.abs(c.fin.valueOf() - envoye.fin) < 120000);
     }
     /**
-    * Convois comptés annulés dans le jeu : absents des convois en cours plus de 2 minutes avant leur retour. Une absence
+    * Convois comptés annulés dans le jeu : absents des convois en cours plus de 2 minutes avant leur arrivée. Une absence
     * n'est retenue que si la lecture des envois est sûre (tous ceux de la page ont été lus, ou au moins un), ou si le joueur
     * a cliqué sur « Annuler » pour ce convoi.
     *
@@ -246,8 +236,8 @@ class CommerceConvois
                 .map((c) => convoi({local : "entrant", donneur : c.de, destinataire : moi, bois : c.bois, nourriture : c.nourriture || 0, arrivee : c.arrivee})),
             this._recus.filter((r) => CommerceConvois.estMembre(r.de))
                 .map((r) => convoi({local : "recu", recu : true, idJeu : r.id, donneur : r.de, destinataire : moi, bois : r.materiaux, nourriture : r.nourriture, arrivee : r.date})),
-            Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []).filter((e) => e.arrivee && !e.annule)
-                .map((e) => convoi({local : "envoi", envoi : e.id, donneur : moi, destinataire : e.joueur, bois : e.m, nourriture : e.n, arrivee : e.arrivee}))
+            Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []).filter((e) => e.fin && !e.annule)
+                .map((e) => convoi({local : "envoi", envoi : e.id, donneur : moi, destinataire : e.joueur, bois : e.m, nourriture : e.n, arrivee : e.fin}))
         ];
     }
     /**
@@ -294,7 +284,7 @@ class CommerceConvois
         if(ma){
             const fait = ma.part < 0 ? ma.envoye : ma.recu + ma.route, avance = ma.part ? Math.round(fait / Math.abs(ma.part) * 100) : 0;
             bloc = `<p class="o_chaineMontant ${ma.part > 0 ? "o_green" : ma.part < 0 ? "o_red" : ""}">${signe(ma.part)} bois${ma.part < 0 ? " à envoyer" : ""}</p>
-                <p class="o_chaineDetail">Vous produisez ${nb(ma.production)} bois par jour, la part de chacun est de ${nb(base)}. Elle est indicative : tout ce qui est livré est compté.</p>
+                <p class="o_chaineDetail">Vous produisez <span class="o_nombre">${nb(ma.production)}</span> bois par jour, la part de chacun est de <span class="o_nombre">${nb(base)}</span>. Elle est indicative : tout ce qui est livré est compté.</p>
                 ${ma.part ? `<p class="o_chaineCompteur"><span>${ma.part < 0 ? `Envoyé, arrivé aujourd'hui ou en route : <span>${nb(ma.envoye)}</span>` : `Reçu aujourd'hui : <span>${nb(ma.recu)}</span>${ma.route ? `, en route : <span>${nb(ma.route)}</span>` : ""}`}</span><span>${avance} %</span></p>
                 <div class="o_chaineBarre" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, avance)}"><div style="width:${Math.min(100, avance)}%"></div></div>` : ""}
                 ${ma.libre === null ? `<p class="o_chaineDetail o_red">Place libre de votre entrepôt de bois inconnue : ouvrez la page Construction. Sans elle, aucun montant à vous livrer n'est proposé.</p>`
@@ -307,8 +297,8 @@ class CommerceConvois
                 action = e.mien || !(e.aLivrer > 0) || !(this._lu || this._apercu) ? "" : `<span class="o_chaineAction"><button type="button" class="o_livrerPart" ${this._lu ? "" : `disabled title="Lecture du forum en cours"`} data-pseudo="${Texte.echapper(e.pseudo)}">Livrer</button></span>`;
             // place inconnue : seule la part, théorique, est affichée
             const inconnu = e.part >= 0 && e.libre === null && e.recu + e.route < e.part;
-            return `<tr class="${e.mien ? "o_mienne" : ""}"><td>${Texte.echapper(e.pseudo)}</td><td class="o_right ${e.part > 0 ? "o_green" : e.part < 0 ? "o_red" : ""}">${signe(e.part)}</td>
-                <td class="o_right${e.libre === null && !(e.part > 0) ? " o_cVide" : ""}" data-t="Place libre">${e.libre !== null ? place(e) : e.part > 0 ? `<small title="${e.equipe ? "Dernière mise à jour il y a plus de 24 h" : "Joueur sans l'extension Allianzzz"}">${e.equipe ? "ancienne" : "inconnue"}</small>` : "-"}</td>
+            return `<tr class="${e.mien ? "o_mienne" : ""}"><td>${Texte.echapper(e.pseudo)}</td><td class="o_right ${e.part > 0 ? "o_green" : e.part < 0 ? "o_red" : ""}" data-t="Part du jour">${signe(e.part)}</td>
+                <td class="o_right${e.libre === null && !(e.part > 0) ? " o_cVide" : ""}" data-t="Place libre / total">${e.libre !== null ? place(e) : e.part > 0 ? `<small title="${e.equipe ? "Dernière mise à jour il y a plus de 24 h" : "Joueur sans l'extension Allianzzz"}">${e.equipe ? "ancienne" : "inconnue"}</small>` : "-"}</td>
                 <td class="o_right o_chaineRoute${e.recu > 0 ? "" : " o_cVide"}" data-t="Reçu">${e.recu > 0 ? `<span>${nb(e.recu)}</span>` + pourcent(e.recu, e.part) : "-"}</td><td class="o_right o_chaineRoute${e.route > 0 ? "" : " o_cVide"}" data-t="En route">${route}</td>
                 <td class="o_right o_cALivrer${inconnu || (e.part < 0 && !e.envoye) ? " o_cVide" : ""}"${e.part >= 0 && e.aLivrer > 0 ? ` data-t="À livrer"` : ""}>${e.part < 0 ? (e.envoye ? `<small>envoyé</small> ${nb(e.envoye)}` : "-") : e.aLivrer > 0 ? nb(e.aLivrer) + action : inconnu ? "-" : `<small>${e.libre !== null && e.libre <= e.route && e.recu + e.route < e.part ? "entrepôt plein" : "complet"}</small>`}</td></tr>`;
         }).join("");
@@ -318,7 +308,7 @@ class CommerceConvois
             <div class="o_chaineAlliance"><p class="o_chaineTitre">Chaîne de l'alliance (${etats.length} membres)${this._apercu ? ` <small class="o_chaineApercu">Derniers chiffres connus, mise à jour en cours…</small>` : ""}</p>
             <table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Membre</th><th class="o_right">Part du jour</th><th class="o_right">Place libre / total</th><th class="o_right">Reçu aujourd'hui</th><th class="o_right">En route (arrivée)</th><th class="o_right">À livrer</th></tr></thead>
             <tbody>${lignes}</tbody>
-            <tfoot><tr><td colspan="3">Total de l'alliance</td><td class="o_right" data-t="Reçu">${total("recu")}</td><td class="o_right" data-t="En route">${total("route")}</td><td class="o_right" data-t="À livrer">${total("aLivrer")}</td></tr></tfoot></table>
+            <tfoot><tr><td colspan="3">Total de l'alliance</td>${[["recu", "Reçu"], ["route", "En route"], ["aLivrer", "À livrer"]].map(([cle, nom]) => `<td class="o_right${total(cle) === "-" ? " o_cVide" : ""}" data-t="${nom}">${total(cle)}</td>`).join("")}</tr></tfoot></table>
             <p class="o_chaineNote">Part : terrain de chasse × ${Chaine.BOIS_PAR_CM2} bois par jour, partagé en parts égales (« + » à recevoir, « − » à envoyer). À livrer : ce qui manque à la part, sans dépasser la place libre, une fois déduit tout ce qui est en route.
             Un convoi compte le jour de son arrivée. Place libre « inconnue » : joueur sans l'extension, seule sa part théorique est affichée. Seuls les convois dont l'expéditeur ou le destinataire a l'extension sont vus.</p></div></div>`;
     }
@@ -438,9 +428,8 @@ class CommerceConvois
         return this;
     }
     /**
-    * Convoi que le joueur vient d'envoyer à un membre : suivi, avec son arrivée. Elle n'est connue qu'à ce moment : le jeu
-    * n'affiche que le retour des ouvrières, à mi-chemin duquel le convoi arrive. Un convoi envoyé d'un appareil sans
-    * l'extension est relevé par son destinataire.
+    * Convoi que le joueur vient d'envoyer à un membre : suivi jusqu'à son arrivée (fin), dans la durée affichée par le jeu.
+    * Un convoi envoyé d'un appareil sans l'extension est relevé par son destinataire.
     */
     suivreEnvois(maintenant = Date.now())
     {
@@ -450,7 +439,7 @@ class CommerceConvois
         const nouveaux = CommerceConvois.nouveaux([...prevu.avant, ...envoyes.filter((e) => !prevu.avant.some((a) => ForumConvois.egal(a.joueur, e.joueur) && a.n === e.n && a.m === e.m && Math.abs(a.fin - e.fin) < 120000))], this._convois)
             .filter((c) => (c.materiaux > 0 || c.nourriture > 0) && CommerceConvois.estMembreConnu(c.joueur));
         if(nouveaux.length) Donnees.ecrireStockage(CommerceConvois.CLE_ENVOYES, [...envoyes, ...nouveaux.map((c, i) => ({id : maintenant.toString(36) + (i || ""), sujet : null, joueur : c.joueur, n : c.nourriture, m : c.materiaux,
-            fin : c.fin.valueOf(), arrivee : CommerceConvois.arrivee(c, prevu.date, maintenant)}))]);
+            fin : c.fin.valueOf()}))]);
         return this;
     }
     /**
@@ -469,7 +458,8 @@ class CommerceConvois
         return this;
     }
     /**
-    * Retire du forum les convois du joueur annulés dans le jeu, et oublie ceux qui sont rentrés. L'annulation n'est publiée
+    * Retire du forum les convois du joueur annulés dans le jeu, et oublie ceux qui sont arrivés, sauf s'ils ne
+    * sont pas encore notés (page quittée juste après l'envoi) : ils le seront ensuite. L'annulation n'est publiée
     * que si le convoi figure encore dans les journaux qui viennent d'être lus : publiée lors d'un chargement interrompu
     * (page quittée, relecture ratée), elle ne l'est pas à nouveau. Un convoi que son destinataire a noté avant le joueur est
     * retiré aussi.
@@ -478,13 +468,14 @@ class CommerceConvois
     */
     async annulations(maintenant = Date.now())
     {
-        const envoyes = Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []).filter((e) => e.fin > maintenant), annules = CommerceConvois.annules(envoyes, this._convois, maintenant, this._envoisLisibles);
+        const envoyes = Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []).filter((e) => e.fin > maintenant || (!e.sujet && !e.annule && maintenant - e.fin < CommerceConvois.DUREE_NON_NOTE)),
+            annules = CommerceConvois.annules(envoyes, this._convois, maintenant, this._envoisLisibles);
         // « Annuler » cliqué mais convoi toujours en cours : pas annulé
         for(const e of envoyes) if(e.annule && !annules.includes(e)) delete e.annule;
         Donnees.ecrireStockage(CommerceConvois.CLE_ENVOYES, envoyes);
         let poste = false;
         for(const e of annules){
-            const moi = CommerceConvois.moi(), convoi = {donneur : moi, destinataire : e.joueur, bois : e.m, nourriture : e.n, arrivee : e.arrivee, jour : ForumConvois.jour(e.arrivee)},
+            const moi = CommerceConvois.moi(), convoi = {donneur : moi, destinataire : e.joueur, bois : e.m, nourriture : e.n, arrivee : e.fin, jour : ForumConvois.jour(e.fin)},
                 note = this._notes.find((c) => c.id === e.id && (c.ancien || ForumConvois.egal(c.auteur, moi)))
                     || (!e.sujet && this._notes.find((c) => !c.ancien && c.arrivee > maintenant && ForumConvois.egal(c.auteur, e.joueur) && ForumConvois.memeConvoi(c, convoi)));
             Donnees.ecrireStockage(CommerceConvois.CLE_ANNONCES, CommerceConvois.sansAnnonce(Donnees.lireStockage(CommerceConvois.CLE_ANNONCES, []), convoi));
@@ -662,7 +653,7 @@ class CommerceConvois
 CommerceConvois.JOURS = 7;
 // convois en cours à l'envoi du formulaire : {date, avant}
 CommerceConvois.CLE_PREVU = "allianzzz_convoiPrevu";
-// convois envoyés par le joueur, jusqu'au retour des ouvrières : [{id, sujet (null : pas encore noté), joueur, n, m, fin, arrivee}]
+// convois envoyés par le joueur, jusqu'à leur arrivée : [{id, sujet (null : pas encore noté), joueur, n, m, fin (arrivée, ms)}]
 CommerceConvois.CLE_ENVOYES = "allianzzz_convoisEnvoyes";
 // convois à recevoir lus sur la page Commerce : [{de, bois, nourriture, arrivee}]
 CommerceConvois.CLE_ENTRANTS = "allianzzz_convoisEntrants";
@@ -675,3 +666,5 @@ CommerceConvois.CLE_LIVRER = "allianzzz_convoiALivrer";
 CommerceConvois.DUREE_RESUME = 15 * 60 * 1000;
 // une livraison prévue est oubliée au bout de 30 minutes
 CommerceConvois.DUREE_PREVU = 30 * 60 * 1000;
+// un convoi arrivé sans avoir été noté peut encore l'être pendant 2 jours
+CommerceConvois.DUREE_NON_NOTE = 2 * 86400000;

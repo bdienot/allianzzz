@@ -92,10 +92,10 @@ class PageFourmiliere
         $("center").append(`
             <div class="o_fm_onglets">
                 <div class="o_fm_ongletsBarre">
-                    <button id="o_fm_onglet_synthese" class="o_fm_onglet o_fm_actif">📊 Synthèse</button>
-                    <button id="o_fm_onglet_historique" class="o_fm_onglet">📈 Historique TDC</button>
-                    <button id="o_fm_onglet_armee" class="o_fm_onglet">⚔️ Armée</button>
-                    <button id="o_fm_onglet_chaine" class="o_fm_onglet">🔗 Chaîne</button>
+                    <button id="o_fm_onglet_synthese" class="o_fm_onglet o_fm_actif"><span class="o_fm_icone">📊</span> Synthèse</button>
+                    <button id="o_fm_onglet_historique" class="o_fm_onglet"><span class="o_fm_icone">📈</span> Historique TDC</button>
+                    <button id="o_fm_onglet_armee" class="o_fm_onglet"><span class="o_fm_icone">⚔️</span> Armée</button>
+                    <button id="o_fm_onglet_chaine" class="o_fm_onglet"><span class="o_fm_icone">🔗</span> Chaîne</button>
                 </div>
             </div>
             <div id="o_fm_contenuOnglets" class="o_fm_contenu">
@@ -174,7 +174,9 @@ class PageFourmiliere
         }).catch((erreur) => {
             if(jeton !== this._jetonChaine) return;
             console.warn("Allianzzz : onglet Chaîne non affiché", erreur);
-            conteneur.html("<p class='o_ar_vide'>Le forum n'a pas pu être lu (erreur réseau ou session expirée). Rechargez la page pour réessayer.</p>");
+            // les derniers convois connus restent affichés
+            if(!apercu.length) conteneur.empty();
+            conteneur.prepend("<p class='o_ar_vide'>Le forum n'a pas pu être lu (erreur réseau ou session expirée). Rechargez la page pour réessayer.</p>");
         });
         return this;
     }
@@ -525,7 +527,7 @@ class PageFourmiliere
                 <div class="o_fm_jauge o_fm_jaugeStock">
                     <div class="o_fm_jaugeRemplie" data-largeur="${Math.min(pourcentage, 100)}">${numeral(Math.round(pourcentage)).format("0,0")}%</div>
                 </div>
-                <span class="o_fm_capacite">Capacité : ${numeral(capacite).format("0,0")}</span>
+                <span class="o_fm_capacite">Capacité : <span class="o_nombre">${numeral(capacite).format("0,0")}</span></span>
             </a>`;
     }
     /**

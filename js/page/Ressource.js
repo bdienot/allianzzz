@@ -38,7 +38,8 @@ class PageRessource
             if(!ligne.includes("conquérir") || !reste.includes("reste(")) return;
             listeChasse.push({quantite : numeral(ligne.split("conquérir")[1].split("cm²")[0]).value(), exp : moment().add(reste.split("reste(")[1].split(",")[0], 's')});
         });
-        if(listeChasse.length) this._boiteComptePlus.enregistrer("chasse", listeChasse, "quantite");
+        // liste vide enregistrée aussi (chasse annulée ou finie), si la page est bien celle du terrain
+        if(listeChasse.length || $("#boite_tdc").length) this._boiteComptePlus.enregistrer("chasse", listeChasse, "quantite");
         return this;
     }
 }

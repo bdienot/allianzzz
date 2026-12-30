@@ -102,4 +102,14 @@ class Jeu
     {
         return parseInt($("#nb_materiaux").text());
     }
+    /**
+    * Remplissage d'un entrepôt affiché par la jauge du jeu, en % (arrondi par le jeu) ; NaN s'il est absent.
+    *
+    * @param {String} ressource "nourriture" ou "materiaux"
+    */
+    static jauge(ressource)
+    {
+        const m = ($("#tableau_boite_info .jauge_" + ressource).first().attr("style") || "").match(/width\s*:\s*([\d.]+)%/);
+        return m ? parseFloat(m[1]) : NaN;
+    }
 }

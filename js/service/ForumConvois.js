@@ -242,9 +242,11 @@ class ForumConvois
         let ecrite = false;
         await Donnees.avecVerrou([ForumConvois.CLE_FICHE], async () => {
             const moi = String(monProfil.pseudo).toLowerCase(), derniere = Donnees.lireStockage(ForumConvois.CLE_FICHE, {}), publie = derniere.pseudo === moi ? derniere : {},
+                // extension mise à jour : message réécrit une fois, avec sa version et sa présentation
+                forme = chrome.runtime.getManifest().version + "/" + DemandeConvoi.FORME_STOCKAGE, meme = publie.forme === forme,
                 change = (e, avant) => !!e !== !!avant || (!!e && (Math.floor(e.capacite) !== Math.floor(avant.capacite) || Math.abs(avant.libre - e.libre) >= e.capacite * ForumConvois.SEUIL_FICHE)),
                 // date trop en avance (horloge d'un autre appareil) : pas prise pour un relevé plus récent
-                ajour = (f) => (f.date >= releve && f.date < maintenant + ForumConvois.ECART_MEME) || (maintenant - f.date < ForumConvois.DUREE_FICHE && !change(bois, f) && !change(nourriture, f.nourriture));
+                ajour = (f) => (f.date >= releve && f.date < maintenant + ForumConvois.ECART_MEME) || (meme && maintenant - f.date < ForumConvois.DUREE_FICHE && !change(bois, f) && !change(nourriture, f.nourriture));
             if(maintenant - (publie.date || 0) < ForumConvois.PAUSE_FICHE) return;
             if(rapide && (maintenant - (publie.echec || 0) < ForumConvois.PAUSE_ECHEC || (publie.capacite && publie.section === localStorage.getItem(ForumConvois.CLE_SECTION) && ajour({...publie, date : publie.releve})))) return;
             // forum illisible : les pages suivantes n'essaient pas chacune à leur tour
@@ -259,7 +261,7 @@ class ForumConvois
             }
             if(!liste) return echec();
             const sujet = ForumConvois.sujetStockage(liste), epingle = {important : true, modifiable : false},
-                retenir = (f) => Donnees.ecrireStockage(ForumConvois.CLE_FICHE, {pseudo : moi, section : id, ...f});
+                retenir = (f) => Donnees.ecrireStockage(ForumConvois.CLE_FICHE, {pseudo : moi, section : id, forme, ...f});
             let lu = await this._stockage(liste, maintenant), fiche = ForumConvois.lireFiches(lu).get(moi);
             // pas de message du joueur dans la copie gardée : relu avant d'en ajouter un
             if(sujet && !fiche){
@@ -639,7 +641,8 @@ class ForumConvois
                 if(vues.has(autre) && [vues.get(autre).destinataire, vues.get(autre).donneur].some((p) => ForumConvois.egal(p, message.auteur))) vues.delete(autre);
             }
             if(ligne.type !== "l" || vues.has(cle(message.auteur, i))) continue;
-            const destinataire = DemandeConvoi.decoderPseudo(j), bois = entier(m), nourriture = entier(n), lue = ForumConvois.arriveeLivraison(ligne, message.texte),
+            const destinataire = DemandeConvoi.decoderPseudo(j), bois = entier(m), nourriture = entier(n), notee = ForumConvois.arriveeLivraison(ligne, message.texte),
+                lue = d ? notee : DemandeConvoi.arriveeReelle(ligne.champs, notee),
                 {debut, fin} = ForumConvois.periode(message.titre), midi = (jour) => Chaine.instantParis(jour, 12, 0),
                 // arrivée loin des jours du journal (ligne écrite à la main) : ignorée, le convoi resterait « en route » sans fin
                 arrivee = lue >= midi(debut) - DemandeConvoi.DUREE_MAX_CONVOI && lue <= midi(fin) + DemandeConvoi.DUREE_MAX_CONVOI ? lue : 0;
@@ -883,7 +886,7 @@ ForumConvois.CLE_RECHERCHE = "allianzzz_convoisRecherche";
 ForumConvois.PAUSE_RECHERCHE = 3600 * 1000;
 ForumConvois.CLE_CACHE = "allianzzz_convoisSujets";
 // convois des mois terminés, gardés pour de bon : AAAA-MM → [[expéditeur, destinataire, bois, nourriture, arrivée]]
-ForumConvois.CLE_MOIS = "allianzzz_convoisMois";
+ForumConvois.CLE_MOIS = "allianzzz_convoisMois2";
 // dernière écriture du stockage du joueur : {pseudo, section, date (envoi), releve (lecture des quantités), libre,
 // capacite, nourriture, echec (forum illisible)} (sans les quantités : envoi non abouti)
 ForumConvois.CLE_FICHE = "allianzzz_convoisFiche";
@@ -910,4 +913,4 @@ ForumConvois.CLE_CREATION = "allianzzz_convoisCreationTentee";
 ForumConvois.DUREE_CACHE_LISTE = 30000;
 ForumConvois._enCreation = false;
 // données des versions précédentes (demandes de part), plus utilisées
-try{ for(const cle of ["convoisTitres", "convoisBilans", "chaineJour", "chaineDemande", "chaineHistorique"]) localStorage.removeItem("allianzzz_" + cle); }catch(e){}
+try{ for(const cle of ["convoisMois", "convoisTitres", "convoisBilans", "chaineJour", "chaineDemande", "chaineHistorique"]) localStorage.removeItem("allianzzz_" + cle); }catch(e){}

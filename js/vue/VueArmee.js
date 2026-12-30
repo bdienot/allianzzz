@@ -76,12 +76,13 @@ class VueArmee
             nombre = (n) => n ? numeral(n).format() : "",
             // colonne sans aucune unité : masquée sur téléphone (css/mobile.css)
             vides = armees.map((a) => a.getSommeUnite() ? "" : " o_ar_colVide"),
-            ligne = (libelle, valeurs, somme, classe = "") => `<tr class="${classe}"><td class="o_left">${libelle}</td>${valeurs.map((v, i) => `<td class="o_right${vides[i]}">${nombre(v)}</td>`).join("")}<td class="o_right o_gras">${nombre(somme)}</td></tr>`,
+            // sur téléphone, chaque ligne est une tuile : la cellule porte le nom de sa colonne, une case vide est masquée
+            ligne = (libelle, valeurs, somme, classe = "") => `<tr class="${classe}"><td class="o_left">${libelle}</td>${valeurs.map((v, i) => `<td class="o_right${vides[i]}${v ? "" : " o_cVide"}" data-t="${colonnes[i].titre}">${nombre(v)}</td>`).join("")}<td class="o_right o_gras">${nombre(somme)}</td></tr>`,
             unites = total.map((nb, i) => nb ? ligne(Texte.echapper(NOM_UNITE[i + 1]), colonnes.map((c) => c.unite[i]), nb) : "").join(""),
             stat = (libelle, valeur) => ligne(libelle, armees.map(valeur), valeur(armeeTotale), "o_ar_stat"),
             consommations = armees.map((a, i) => Math.round(a.getConsommation(colonnes[i].lieu)));
         return `<div class="o_ar_defile"><table class="o_ar_tableau" cellspacing="0">
-            <tr class="o_gras"><td class="o_left">Unités</td>${colonnes.map((c, i) => `<td class="o_right${vides[i]}">${c.titre}</td>`).join("")}<td class="o_right">Total</td></tr>
+            <tr class="o_gras o_ar_entete"><td class="o_left">Unités</td>${colonnes.map((c, i) => `<td class="o_right${vides[i]}">${c.titre}</td>`).join("")}<td class="o_right">Total</td></tr>
             ${unites || `<tr><td colspan="${colonnes.length + 2}">Aucune unité.</td></tr>`}
             ${stat("Nombre d'unités", (a) => a.getSommeUnite())}
             ${stat(`${IMG_VIE} Vie (bouclier ${bouclier})`, (a) => a.getTotalVie(bouclier))}
@@ -119,7 +120,7 @@ class VueArmee
             const duType = sorties.filter((s) => s.type === type);
             if(!duType.length) return "";
             const total = VueArmee.somme(duType.map((s) => s.unite)), inconnues = duType.filter((s) => !s.unite).length;
-            return `<tr class="o_gras o_ar_titre"><td colspan="4" class="o_left">${titre} (${duType.length})${duType.length > 1 ? ` — ${VueArmee.composition(total)}${inconnues ? ` + ${inconnues} inconnue${inconnues > 1 ? "s" : ""}` : ""}` : ""}</td></tr>`
+            return `<tr class="o_gras o_ar_titre"><td colspan="4" class="o_left">${titre} (${duType.length})${duType.length > 1 ? ` — ${[inconnues < duType.length ? VueArmee.composition(total) : "", inconnues ? `${inconnues} inconnue${inconnues > 1 ? "s" : ""}` : ""].filter(Boolean).join(" + ")}` : ""}</td></tr>`
                 + duType.map((s) => `<tr data-type="${s.type}" data-id="${parseInt(s.id)}">
                     <td class="o_left">${VueArmee.libelleSortie(s)}</td>
                     <td class="o_left">${type === "chasse" ? "retour" : "arrivée"} ${moment(s.retour).format("ddd D MMM à HH[h]mm")}</td>

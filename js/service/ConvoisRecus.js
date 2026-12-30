@@ -54,6 +54,8 @@ class ConvoisRecus
         progression?.prevoir(1, "Messages de convois reçus");
         const liste = Dom.parseHtml(await RequeteJeu.fetch({url : `${location.origin}/messagerie.php`, type : "GET", dataType : "html"}));
         progression?.avancer();
+        // page sans la liste (maintenance, session expirée) : rien n'est conclu, les conversations lues ne sont pas oubliées
+        if(!liste.find("#table_liste_conversations").length) throw new Error("liste des messages absente de la page reçue");
         let incomplet = false;
         const lignes = liste.find("tr[id^='conversation_']").toArray().filter((tr) => /Convoi reçu de/.test($(tr).text()));
         const signer = (tr) => $(tr).text().replace(/\s+/g, " ").trim();

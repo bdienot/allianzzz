@@ -8,7 +8,7 @@
 * L'auteur d'un message est celui que le forum affiche : une ligne d'un autre auteur que celui attendu est ignorée.
 *
 * Journal des livraisons (ForumConvois.livraisons) : l (convoi : i id, j destinataire, m bois, n pommes, a arrivée en ms, d
-* expéditeur quand c'est le destinataire qui écrit) et x (convoi retiré : i id, d auteur du message retiré).
+* expéditeur quand c'est le destinataire qui écrit, v 2 si a est la vraie arrivée, voir arriveeReelle) et x (convoi retiré : i id, d auteur du message retiré).
 *
 * Les versions précédentes écrivaient des demandes : un objet de cette classe en est une, relue (depuisSujet) pour les
 * convois envoyés pour elle. Lignes d (demande), c (convoi, par l'expéditeur), e (convoi en route, par le demandeur), r (convoi
@@ -106,7 +106,20 @@ class DemandeConvoi
     static messageLivraison({id, materiaux, nourriture = 0, arrivee}, pseudo, donneur = monProfil.pseudo)
     {
         return DemandeConvoi.phraseConvoi({donneur, destinataire : pseudo, bois : materiaux, nourriture, arrivee}) + "\n"
-            + DemandeConvoi.ligne("l", {i : id, j : DemandeConvoi.encoderPseudo(pseudo), m : materiaux, a : Math.round(arrivee), n : nourriture || ""});
+            + DemandeConvoi.ligne("l", {i : id, j : DemandeConvoi.encoderPseudo(pseudo), m : materiaux, a : Math.round(arrivee), n : nourriture || "", v : 2});
+    }
+    /**
+    * Arrivée réelle d'un convoi noté par son expéditeur. Les premières versions la notaient à mi-chemin entre l'envoi et
+    * l'arrivée ; leurs lignes n'ont pas de champ v, et leur id est l'heure de l'envoi (ms, en base 36, parfois suivie d'un rang).
+    *
+    * @param {Object} champs champs de la ligne (i, v)
+    * @param {Number} notee arrivée notée, ms
+    * @return {Number} ms
+    */
+    static arriveeReelle({i, v}, notee)
+    {
+        const envoi = !v && /^[m-p][0-9a-z]{7}\d?$/.test(i || "") ? parseInt(i.slice(0, 8), 36) : 0;
+        return envoi && notee > envoi && notee - envoi < DemandeConvoi.DUREE_MAX_CONVOI / 2 ? 2 * notee - envoi : notee;
     }
     /**
     * Message du destinataire d'un convoi que son expéditeur (sans l'extension) n'a pas noté : en route d'après la page
@@ -130,7 +143,7 @@ class DemandeConvoi
             + DemandeConvoi.ligne("x", {i : id, d : auteur ? DemandeConvoi.encoderPseudo(auteur) : ""});
     }
     /**
-    * Message d'un joueur dans le sujet « STOCKAGE » : capacité et place libre de ses deux entrepôts, avec les icônes du jeu
+    * Message d'un joueur dans le sujet « STOCKAGE » : capacité et place libre de ses deux entrepôts sur une ligne, avec les icônes du jeu
     * (codes « { wood} » et « { food} » de l'éditeur du forum) : capacité en bleu, place libre en vert, date et heure en gras,
     * version de l'extension.
     *
@@ -141,8 +154,7 @@ class DemandeConvoi
     {
         const gras = (n, couleur) => `[b][color=${couleur}]${numeral(Math.floor(n)).format()}[/color][/b]`,
             detail = (e) => e ? `${gras(e.capacite, "#000099")} [${gras(e.libre, "#09750c")} libre]` : "inconnu", entier = (e, cle) => e ? Math.floor(e[cle]) : "";
-        // l'espace après la pomme, moins large que le bois, aligne les deux lignes
-        return ` { wood}: ${detail(bois)}\n { food} : ${detail(nourriture)}\n${"_".repeat(76)}\nMis à jour le ${Chaine.dateHeureParis(instant).split(" à ").map((t) => `[b]${t}[/b]`).join(" à ")} (version ${chrome.runtime.getManifest().version})\n`
+        return ` { wood} : ${detail(bois)}  { food} : ${detail(nourriture)}\nMis à jour le ${Chaine.dateHeureParis(instant).split(" à ").map((t) => `[b]${t}[/b]`).join(" à ")} (version ${chrome.runtime.getManifest().version})\n`
             + DemandeConvoi.ligne("s", {m : entier(bois, "libre"), c : entier(bois, "capacite"), n : entier(nourriture, "libre"), k : entier(nourriture, "capacite"), a : instant});
     }
     /**
@@ -218,7 +230,7 @@ class DemandeConvoi
             // durée d'un convoi (une ligne écrite à la main avec une arrivée en 2100 bloquerait la demande « en route »)
             else if(type === "c" && !duDemandeur && champs.i && !demande.convois.some((c) => c.id === champs.i)
                 && entier(champs.a) >= DemandeConvoi.ARRIVEE_MIN && entier(champs.a) * 1000 <= maintenant + DemandeConvoi.DUREE_MAX_CONVOI)
-                demande.convois.push({id : champs.i, expediteur : message.auteur, nourriture : entier(champs.n), materiaux : entier(champs.m), arrivee : entier(champs.a) * 1000,
+                demande.convois.push({id : champs.i, expediteur : message.auteur, nourriture : entier(champs.n), materiaux : entier(champs.m), arrivee : DemandeConvoi.arriveeReelle(champs, entier(champs.a) * 1000),
                     // quantités annoncées, avant le plafond au reste : c'est à elles qu'un convoi reçu est rapproché ; date du message
                     annonce : {n : entier(champs.n), m : entier(champs.m)}, poste : message.date || ""});
             // convoi en route vers le demandeur, annoncé par lui à la place de son expéditeur
@@ -301,6 +313,8 @@ class DemandeConvoi
 DemandeConvoi.MARQUE = "ALZ1";
 // écart toléré entre l'arrivée annoncée d'un convoi et l'heure du message du jeu qui le confirme (ms ; message à la minute)
 DemandeConvoi.ECART_RECU = 3 * 60 * 1000;
+// présentation du message de stockage : à augmenter quand elle change, pour que chacun réécrive le sien
+DemandeConvoi.FORME_STOCKAGE = 2;
 // arrivée minimale d'un convoi (secondes depuis 1970 : 1er janvier 2020)
 DemandeConvoi.ARRIVEE_MIN = 1577836800;
 // durée maximale plausible d'un convoi (ms)

@@ -107,9 +107,12 @@ forum de l'alliance du joueur, dans le jeu. Rien n'est envoyé à l'auteur ni à
 
 > - Convois : plus de montant ni de bouton « Livrer » quand la place libre d'un membre est inconnue, pour ne pas envoyer du
 >   bois qui serait perdu. Seule sa part théorique est affichée.
+> - Convois : l'heure d'arrivée est la bonne. Un convoi n'est plus annoncé reçu trop tôt, ni compté deux fois.
 > - Tableau des convois : la place libre est affichée avec la taille de l'entrepôt, par exemple 28k / 39k.
 > - Stockage : la place de vos entrepôts est publiée plus vite après l'installation, depuis n'importe quelle page du jeu.
-> - Forum : le message de stockage indique la version de l'extension utilisée.
+> - Téléphone : les tableaux des convois, de l'armée et de la synthèse sont présentés en tuiles, sans nombre coupé.
+> - Entrepôt agrandi : sa nouvelle taille est reconnue sans repasser par la page Construction.
+> - Forum : message de stockage plus court, avec la version de l'extension utilisée.
 
 **Notes de la version 1.0.3** :
 

@@ -15,6 +15,11 @@ chk('aChange : autre cible', B.aChange([{cible:'B',exp:t.clone().add(60,'s')}],l
 chk('aChange : autre échéance', B.aChange([{cible:'A',exp:t.clone().add(90,'s')}],l,'cible'));
 chk('aChange : deux listes vides', !B.aChange([],[],'cible'));
 chk('aChange : liste vidée', B.aChange(l,[],'cible'));
+{
+    const e = (cible, s) => ({cible, exp : t.clone().add(s, 's').toISOString()});
+    chk('aChange : second élément remplacé', B.aChange([e('A',60),e('B',90)],[e('A',60),e('C',90)],'cible') && B.aChange([e('A',60),e('B',90)],[e('A',60),e('B',300)],'cible'));
+    chk('aChange : deux éléments identiques', !B.aChange([e('A',60),e('B',90)],[e('A',60),e('B',90)],'cible'));
+}
 chk('timeToInt 1J 2h 3m 4s', w.Temps.timeToInt('1J 2h 3m 4s')===93784);
 chk('timeToInt 2h30m', w.Temps.timeToInt('2h30m')===9000);
 // années (texte réel de Reine.php), majuscules, décimales, mots entiers, texte autour de la durée

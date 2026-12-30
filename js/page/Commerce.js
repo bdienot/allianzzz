@@ -73,7 +73,7 @@ class PageCommerce
     * Lignes « Convois en cours » du jeu :
     * « - Vous allez livrer N [img] et M [img] à <a>Pseudo</a> dans 9H 38m 20s » suivi du lien Annuler.
     * La ligne est un <strong> ou un <span> (relevé sur s5, déc. 2026, pour un convoi à recevoir).
-    * Pour un envoi, « dans » est le retour des ouvrières (aller-retour).
+    * « dans » est l'arrivée du convoi, pour un envoi comme pour une réception (vérifié sur s5 avec les messages « Convoi reçu »).
     *
     * @return {Array} [{elt, envoi (vous livrez), joueur, nourriture, materiaux, secondes, fin}]
     */

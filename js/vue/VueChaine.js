@@ -35,7 +35,7 @@ class VueChaine
         // heure de Paris (celle du jeu) ; arrivée inconnue : livraison notée par une version précédente
         const arrivee = !c.arrivee ? "heure non connue" : c.arrivee > maintenant ? `en route, arrivée ${Chaine.dateHeureParis(c.arrivee)}` : Chaine.dateHeureParis(c.arrivee),
             mien = VueChaine.estMoi(c.donneur, moi) || VueChaine.estMoi(c.destinataire, moi);
-        return `<tr class="${i % 2 ? "ligne_paire" : ""}${mien ? " o_mienne" : ""}"><td>${Texte.echapper(c.donneur)}</td><td>${Texte.echapper(c.destinataire)}</td>
+        return `<tr class="${i % 2 ? "ligne_paire" : ""}${mien ? " o_mienne" : ""}"><td data-t="de">${Texte.echapper(c.donneur)}</td><td data-t="pour">${Texte.echapper(c.destinataire)}</td>
             <td class="o_right">${VueChaine.chargement(c)}</td><td>${arrivee}</td></tr>`;
     }
     static tableConvois(convois, moi, maintenant, vide)
@@ -64,12 +64,12 @@ class VueChaine
         if(!arrives.length) return `<p class="o_ar_vide">Aucun convoi arrivé sur la période.</p>`;
         const jours = [...new Set(arrives.map((c) => c.jour))].sort().reverse();
         const somme = (liste) => liste.reduce((t, c) => t + c.bois, 0);
-        const resume = `<table class="o_maxWidth o_livraisonsDirectes" cellspacing=0><thead><tr class="ligne_paire"><th>Jour</th><th class="o_right">Convois</th>
+        const resume = `<table class="o_maxWidth o_livraisonsDirectes o_parJour" cellspacing=0><thead><tr class="ligne_paire"><th>Jour</th><th class="o_right">Convois</th>
             <th class="o_right">Bois livré</th><th class="o_right">Envoyé par moi</th><th class="o_right">Reçu par moi</th></tr></thead><tbody>${jours.map((j, i) => {
                 const duJour = arrives.filter((c) => c.jour === j);
-                return `<tr class="${i % 2 ? "ligne_paire" : ""}"><td>${VueChaine.jour(j)}</td><td class="o_right">${duJour.length}</td><td class="o_right">${VueChaine.nb(somme(duJour))}</td>
-                    <td class="o_right">${VueChaine.nb(somme(duJour.filter((c) => VueChaine.estMoi(c.donneur, moi))))}</td>
-                    <td class="o_right">${VueChaine.nb(somme(duJour.filter((c) => VueChaine.estMoi(c.destinataire, moi))))}</td></tr>`;
+                return `<tr class="${i % 2 ? "ligne_paire" : ""}"><td>${VueChaine.jour(j)}</td><td class="o_right" data-t="Convois">${duJour.length}</td><td class="o_right" data-t="Bois livré">${VueChaine.nb(somme(duJour))}</td>
+                    <td class="o_right" data-t="Envoyé par moi">${VueChaine.nb(somme(duJour.filter((c) => VueChaine.estMoi(c.donneur, moi))))}</td>
+                    <td class="o_right" data-t="Reçu par moi">${VueChaine.nb(somme(duJour.filter((c) => VueChaine.estMoi(c.destinataire, moi))))}</td></tr>`;
             }).join("")}</tbody></table>`;
         const detail = jours.map((j) => `<details class="o_marginT15"><summary>${VueChaine.jour(j)} : ${((n) => n + (n > 1 ? " convois" : " convoi"))(arrives.filter((c) => c.jour === j).length)}</summary>
             ${VueChaine.tableConvois(arrives.filter((c) => c.jour === j), moi, maintenant, "")}</details>`).join("");
@@ -87,9 +87,9 @@ class VueChaine
             nom = (m) => { const t = moment(m + "-01", "YYYY-MM-DD").format("MMMM YYYY"); return t.charAt(0).toUpperCase() + t.slice(1); },
             table = (entetes, lignes) => `<table class="o_maxWidth o_livraisonsDirectes" cellspacing=0><thead><tr class="ligne_paire">${entetes}</tr></thead><tbody>${lignes.map((l, i) => `<tr class="${i % 2 ? "ligne_paire" : ""}">${l}</tr>`).join("")}</tbody></table>`,
             expediteurs = (liste, somme) => table(`<th>Expéditeur</th><th class="o_right">Convois</th><th class="o_right">Bois</th><th class="o_right">Part</th>`,
-                liste.map((p) => `<td>${Texte.echapper(p.de)}</td><td class="o_right">${nb(p.nb)}</td><td class="o_right">${nb(p.bois)}</td><td class="o_right">${somme ? Math.round(p.bois / somme * 100) : 0} %</td>`));
+                liste.map((p) => `<td>${Texte.echapper(p.de)}</td><td class="o_right" data-t="Convois :">${nb(p.nb)}</td><td class="o_right">${nb(p.bois)}</td><td class="o_right">${somme ? Math.round(p.bois / somme * 100) : 0} %</td>`));
         return `<p><b>${Texte.echapper(pseudo)}</b> : ${nb(total)} bois reçus en ${nb(convois)} ${convois > 1 ? "convois" : "convoi"}</p>
-            ${table(`<th>Mois</th><th class="o_right">Convois</th><th class="o_right">Bois reçu</th><th>Suivi</th>`, mois.map((m) => `<td>${nom(m.mois)}</td><td class="o_right">${nb(m.nb)}</td><td class="o_right">${nb(m.total)}</td>
+            ${table(`<th>Mois</th><th class="o_right">Convois</th><th class="o_right">Bois reçu</th><th>Suivi</th>`, mois.map((m) => `<td>${nom(m.mois)}</td><td class="o_right" data-t="Convois :">${nb(m.nb)}</td><td class="o_right">${nb(m.total)}</td>
                 <td>${m.partiel ? "partiel" : m.mois === Chaine.jour().slice(0, 7) ? "en cours" : "complet"}${m.route ? `, ${nb(m.route)} en route` : ""}</td>`))}
             ${par.length ? `<p class="o_marginT15"><b>Par expéditeur</b></p>${expediteurs(par, total)}` : ""}
             ${mois.length > 1 ? mois.filter((m) => m.par.length).map((m) => `<details class="o_marginT15"><summary>${nom(m.mois)}</summary>${expediteurs(m.par, m.total)}</details>`).join("") : ""}`;
@@ -132,9 +132,9 @@ class VueChaine
             return g.convois.sort((a, b) => (a.arrivee || 0) - (b.arrivee || 0)).map((c, i) => {
                 const parMoi = VueChaine.estMoi(c.donneur, moi), classes = [i ? "" : "o_histoGroupe", pourMoi || parMoi ? "o_mienne" : ""].filter(Boolean).join(" ");
                 return `<tr class="${classes}">${i ? "" : `<td rowspan="${g.convois.length}" data-t="Pour" class="o_histoQui${pourMoi ? " o_histoMoi" : ""}">${Texte.echapper(g.pseudo)}${g.convois.length > 1 ? `<br/><span class="o_histoTotal">total ${nb(somme(g.convois))}</span>` : ""}</td>`}
-                    <td data-t="de" class="o_histoDe${parMoi ? " o_histoMoi" : ""}">${Texte.echapper(c.donneur)}</td><td class="o_right${c.bois ? "" : " o_cVide"}">${c.bois ? nb(c.bois) : "-"}</td><td data-t="Nourriture" class="o_right${c.nourriture ? "" : " o_cVide"}">${c.nourriture ? nb(c.nourriture) : "-"}</td>
-                    <td class="o_histoHeure">${c.arrivee ? Chaine.heureParis(c.arrivee, c.arrivee) : "inconnue"}</td>
-                    <td><span class="o_histoBadge ${enRoute(c) ? "o_histoRoute" : "o_histoArrive"}">${enRoute(c) ? "En route" : "Arrivé"}</span></td></tr>`;
+                    <td data-t="de" class="o_histoDe${parMoi ? " o_histoMoi" : ""}">${Texte.echapper(c.donneur)}</td><td data-t="Bois" class="o_right${c.bois ? "" : " o_cVide"}">${c.bois ? nb(c.bois) : "-"}</td><td data-t="Nourriture" class="o_right o_histoPommes${c.nourriture ? "" : " o_cVide"}">${c.nourriture ? nb(c.nourriture) : "-"}</td>
+                    <td data-t="arrivée" class="o_histoHeure">${c.arrivee ? Chaine.heureParis(c.arrivee, c.arrivee) : "inconnue"}</td>
+                    <td class="o_histoEtat"><span class="o_histoBadge ${enRoute(c) ? "o_histoRoute" : "o_histoArrive"}">${enRoute(c) ? "En route" : "Arrivé"}</span></td></tr>`;
             }).join("");
         }).join("");
         return `<table class="o_maxWidth o_histoTable" cellspacing=0>
