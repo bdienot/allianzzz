@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" href="/images/icone-96.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Allianzzz, l'extension d'alliance pour Fourmizzz">
-<meta property="og:description" content="Partage du bois, place libre de chacun, convois suivis par tous : les outils d'alliance directement dans les pages du jeu.">
+<meta property="og:description" content="Extension gratuite pour Chrome et Firefox : votre alliance Fourmizzz partage son bois en parts égales, livre selon la place libre de chacun et suit tous ses convois.">
 <meta property="og:url" content="https://allianzzz.fr/">
 <meta property="og:image" content="https://allianzzz.fr/images/partage-alliance.png">
 <meta property="og:locale" content="fr_FR">
@@ -22,13 +22,15 @@
   <header class="entete cadre">
     <a class="marque" href="/"><img src="/images/icone-128.png" alt="" width="44" height="44">Allianzzz</a>
     <nav aria-label="Navigation principale">
-      <a href="/aide">Aide</a>
+      <a href="/aide">Démarrer</a>
+      <a href="/convois">Convois</a>
       <a href="/pages">Pages du jeu</a>
-      <a href="#questions">Questions</a>
       <a href="/confidentialite">Confidentialité</a>
     </nav>
   </header>
-  <main id="contenu">
+</div>
+<main id="contenu">
+<div class="foret">
   <section class="accueil cadre">
     <div class="accroche">
       <h1>Votre alliance joue enfin en équipe</h1>
@@ -39,26 +41,62 @@
       </div>
       <p class="precision">Gratuit, sans publicité ni compte à créer. Chrome 111 ou Firefox 140 au minimum.</p>
     </div>
-    <div class="vedette"><a class="capture" href="/images/convois-fenetre.png"><img src="/images/convois-fenetre.png" width="689" height="723" fetchpriority="high" alt="Fenêtre Convois de l'alliance : la part de bois du joueur, puis une ligne par membre avec sa part, sa place libre, ce qu'il a reçu, ce qui est en route et un bouton Livrer."></a></div>
+    <a class="capture vedette" href="/images/convois-fenetre.png"><img src="/images/convois-fenetre.png" alt="La fenêtre Convois de l'alliance ouverte dans le jeu : la part du jour en vert, puis une ligne par membre avec sa part, sa place libre, les convois en route et le bouton Livrer." width="689" height="723"></a>
   </section>
 </div>
 
-<section class="atouts" id="fonctions">
+<section class="bloc" id="essentiel">
   <div class="cadre">
-    <h2>Ce que votre alliance y gagne</h2>
-    <ul class="resume">
-      <li><a href="#partage">Un partage juste</a><span>La part de bois de chacun, recalculée chaque jour.</span></li>
-      <li><a href="#place">Rien de gaspillé</a><span>La place libre des entrepôts, tenue à jour.</span></li>
-      <li><a href="#suivi">Tous les convois comptés</a><span>En route, arrivés, jour par jour.</span></li>
-      <li><a href="#membres">Vos alliés sous les yeux</a><span>Activité, terrain et alertes, sur toutes les pages.</span></li>
-      <li><a href="#fourmiliere">Et votre fourmilière</a><span>Armée, terrain et synthèse du compte.</span></li>
-    </ul>
-    <article class="atout" id="partage">
-      <div>
-        <h3>Un partage juste, sans tableur</h3>
-        <p>Les gros terrains produisent plus de bois que les petits. Chaque jour, Allianzzz met la production de l'alliance en commun et calcule ce que chacun envoie ou reçoit.</p>
-        <p>Plus de comptes à refaire quand un terrain change ou qu'un membre arrive.</p>
-      </div>
+    <h2>L'essentiel en quatre images</h2>
+    <ol class="pas">
+      <li>
+        <div><h3>Chacun a sa part de bois</h3>
+        <p>Le bois produit par l'alliance est partagé en parts égales. <span class="vert">En vert</span>, vous recevez. <span class="rougi">En rouge</span>, vous envoyez.</p></div>
+        <figure class="vue"><a class="capture" href="/images/carte-part.png"><img src="/images/carte-part.png" alt="Le bloc « Votre part du jour » : + 6,69M bois en vert, puis une barre indiquant le bois déjà reçu ou en route." width="690" height="157" loading="lazy"></a></figure>
+      </li>
+      <li>
+        <div><h3>On voit qui a de la place</h3>
+        <p>L'extension de chaque joueur publie la place libre de son entrepôt. Personne n'a rien à saisir.</p></div>
+        <figure class="vue"><a class="capture" href="/images/carte-place.png"><img src="/images/carte-place.png" alt="Le début du tableau de l'alliance : pour chaque membre, sa part du jour en rouge ou en vert, puis sa place libre et la capacité de son entrepôt." width="425" height="166" loading="lazy"></a></figure>
+      </li>
+      <li>
+        <div><h3>Un clic pour livrer</h3>
+        <p>Le bouton <img src="/images/extrait-livrer.png" alt="Livrer 163k" width="86" height="24" loading="lazy" class="extrait"> indique la bonne quantité. Le formulaire du jeu se remplit : il reste à lancer le convoi.</p></div>
+        <figure class="vue"><a class="capture" href="/images/formulaire-convoi.png"><img src="/images/formulaire-convoi.png" alt="Le formulaire de convoi du jeu, rempli : destinataire Écorce, 0 nourriture, 158 000 matériaux, 7 900 ouvrières, et le bouton « Lancer le convoi »." width="574" height="361" loading="lazy"></a></figure>
+      </li>
+      <li>
+        <div><h3>Chaque convoi est compté</h3>
+        <p>Un tableau par jour : qui a envoyé, à qui, combien, et ce qui est encore en route.</p></div>
+        <figure class="vue"><a class="capture" href="/images/carte-historique.png"><img src="/images/carte-historique.png" alt="L'historique des convois : pour demain et pour aujourd'hui, chaque convoi avec son destinataire, son expéditeur, le bois, l'heure d'arrivée et son état, « En route » ou « Arrivé »." width="963" height="237" loading="lazy"></a></figure>
+      </li>
+    </ol>
+    <p class="suite"><a href="/convois">Comprendre les convois, pas à pas</a></p>
+  </div>
+</section>
+
+<section class="bloc mousse" id="ou">
+  <div class="cadre">
+    <h2>Où le trouver dans le jeu</h2>
+    <p class="chapeau">Rien ne change de place. Allianzzz ajoute cinq éléments aux pages de Fourmizzz.</p>
+    <figure class="vue"><a class="capture" href="/images/vue-ensemble.png"><img src="/images/vue-ensemble.png" alt="La page Commerce du jeu avec Allianzzz. Cinq zones sont entourées et numérotées : le bandeau d'icônes à droite, la liste des membres à gauche, le rappel des convois en dessous, le bloc « Convois de l'alliance » au centre et le menu Fourmilière en haut." width="1369" height="896" loading="lazy"></a></figure>
+    <ol class="legende">
+  <li><div><strong>Le bandeau d'icônes</strong>Quatre fenêtres, ouvertes depuis n'importe quelle page.</div></li>
+  <li><div><strong>La liste des membres</strong>Activité, terrain et alertes de vos alliés.</div></li>
+  <li><div><strong>Le rappel des convois</strong>Les membres à livrer et les convois en route vers vous.</div></li>
+  <li><div><strong>Les blocs ajoutés aux pages</strong>Ici, les convois de l'alliance sur la page Commerce.</div></li>
+  <li><div><strong>Le menu Fourmilière</strong>Une nouvelle entrée, Synthèse, résume votre compte.</div></li>
+</ol>
+    <p class="note">Captures prises dans le jeu. Les pseudos et l'alliance ont été remplacés. Cliquez sur une image pour l'agrandir.</p>
+  </div>
+</section>
+
+<section class="bloc" id="partage">
+  <div class="cadre duo">
+    <div>
+      <h2>Un partage juste, sans tableur</h2>
+      <p>Les gros terrains produisent plus de bois que les petits. Chaque jour, Allianzzz additionne la production de l'alliance et calcule ce que chacun envoie ou reçoit.</p>
+      <p>Changez un terrain dans l'exemple : les parts se recalculent, comme dans le jeu.</p>
+    </div>
       <div class="demo">
       <h3>Essayez le partage</h3>
       <p id="demo-aide">Changez le terrain d'un membre : chaque cm² produit 48 bois par jour, et la production est partagée en parts égales.</p>
@@ -73,84 +111,53 @@
       </table>
       <p class="demo-total" id="demo-total" aria-live="polite">Une part : 18 240 000 bois par jour.</p>
     </div>
-    </article>
-    <article class="atout pleine" id="place">
-      <div>
-        <h3>Livrer ce qui peut être stocké</h3>
-        <p>Chaque joueur équipé partage la place libre de ses entrepôts. Elle se met à jour d'elle-même pendant qu'il joue, sans rien saisir.</p>
-        <p>La quantité à livrer en tient compte, et déduit les convois déjà en route. Pas d'entrepôt qui déborde, pas de convoi en double.</p>
-      </div>
-      <a class="capture" href="/images/convois-chaine.png"><img src="/images/convois-chaine.png" width="963" height="875" loading="lazy" alt="Tableau de la chaîne : 23 membres avec leur part du jour, leur place libre et la capacité de leur entrepôt, le bois reçu, les convois en route et les boutons Livrer avec la quantité."></a>
-    </article>
-    <article class="atout pleine" id="suivi">
-      <div>
-        <h3>Chaque convoi compté, le bon jour</h3>
-        <p>Il suffit que l'expéditeur ou le destinataire ait l'extension : le convoi est repéré, puis compté au jour de son arrivée avec son chargement réel.</p>
-        <p>L'historique présente un tableau par jour : qui a envoyé, à qui, combien, et les totaux. Sur 7, 14 ou 30 jours.</p>
-      </div>
-      <a class="capture" href="/images/convois-historique.png"><img src="/images/convois-historique.png" width="963" height="603" loading="lazy" alt="Historique des convois : demain avec un convoi en route, puis aujourd'hui avec sept convois arrivés et cinq en route."></a>
-    </article>
-    <article class="atout pleine" id="forum">
-      <div>
-        <h3>Lisible par tous, même sans l'extension</h3>
-        <p>Le suivi s'écrit tout seul sur le forum de votre alliance. Un sujet épinglé, « *** STOCKAGE *** », donne la capacité et la place libre de chacun, en bois et en pommes.</p>
-        <p>Les convois sont notés dans un sujet par semaine, un message par convoi. Rien ne quitte le jeu.</p>
-      </div>
-      <div class="pile">
-        <a class="capture" href="/images/forum-stockage.png"><img src="/images/forum-stockage.png" width="997" height="252" loading="lazy" alt="Sujet STOCKAGE du forum : capacité et place libre des entrepôts de bois et de pommes de trois joueurs, avec l'heure de mise à jour et la version de l'extension."></a>
-        <a class="capture" href="/images/forum-livraisons.png"><img src="/images/forum-livraisons.png" width="1067" height="367" loading="lazy" alt="Sujet des livraisons de la semaine : cinq convois avec expéditeur, destinataire, quantité et heure d'arrivée."></a>
-      </div>
-    </article>
-    <article class="atout inverse atout-boites" id="membres">
-      <div>
-        <h3>Vos alliés toujours sous les yeux</h3>
-        <p>La liste des membres reste affichée à gauche, sur toutes les pages du jeu : activité, terrain et niveaux.</p>
-        <p>Des icônes signalent un allié colonisé, un membre à votre portée ou qui peut vous attaquer. Un rappel indique les membres à livrer et les convois en route vers vous.</p>
-        <p>Vous n'avez pas Compte+ ? Une boîte équivalente affiche vos pontes, constructions, recherches, chasses, attaques et convois.</p>
-      </div>
-      <a class="capture" href="/images/boites-jeu.png"><img src="/images/boites-jeu.png" width="259" height="605" loading="lazy" alt="Colonne de gauche du jeu : la boîte des activités en cours, la liste des membres de l'alliance et le rappel des convois à livrer."></a>
-    </article>
   </div>
 </section>
 
-<section class="chaine">
+<section class="bloc mousse" id="fourmiliere">
   <div class="cadre">
-    <h2>Un convoi en trois étapes</h2>
-    <ol class="etapes">
-      <li><h3>Voir qui a de la place</h3><p>La part de chacun et la place libre de son entrepôt s'affichent d'elles-mêmes.</p></li>
-      <li><h3>Livrer</h3><p>Le formulaire de convoi du jeu se remplit pour vous. Vous vérifiez et vous envoyez.</p></li>
-      <li><h3>Suivre</h3><p>Le convoi s'affiche avec son heure d'arrivée, puis il est compté au jour où il arrive.</p></li>
-    </ol>
-    <p class="large"><a href="/aide">Suivre l'aide pas à pas</a>, de l'installation au premier convoi.</p>
-  </div>
-</section>
-
-<section class="apercus cadre" id="fourmiliere">
-  <h2>Et pour votre fourmilière</h2>
-  <article class="apercu apercu-grand">
-    <div>
-      <h3>Toute l'armée, même dehors</h3>
-      <p>La page Armée du jeu ne compte que la garnison. Allianzzz y ajoute les troupes en chasse, en attaque et en colonie, avec le total par unité et l'heure de retour de chaque sortie.</p>
+    <h2>Et pour votre fourmilière</h2>
+    <div class="trio">
+      <div><h3>Toute l'armée, même dehors</h3>
+        <p>Garnison, chasses, attaques et colonies dans un seul tableau.</p>
+        <figure class="vue"><a class="capture" href="/images/fenetre-armee.png"><img src="/images/fenetre-armee.png" alt="La fenêtre Armée : un tableau des unités par lieu, avec les colonnes Chasse, Attaque, Colonie et Total, puis trois attaques en cours avec leur heure d'arrivée." width="583" height="482" loading="lazy"></a></figure></div>
+      <div><h3>L'histoire de votre terrain</h3>
+        <p>Chasses, attaques et invasions relevées dans vos rapports.</p>
+        <figure class="vue"><a class="capture" href="/images/fenetre-terrain.png"><img src="/images/fenetre-terrain.png" alt="La fenêtre Historique TDC : le terrain gagné ou perdu sur 24 heures, 7 jours et 30 jours, puis la liste des derniers événements." width="431" height="501" loading="lazy"></a></figure></div>
+      <div><h3>La Synthèse de votre compte</h3>
+        <p>Ressources, reine, constructions, armée et convois sur une page.</p>
+        <figure class="vue"><a class="capture" href="/images/synthese-onglets.png"><img src="/images/synthese-onglets.png" alt="La page Synthèse et ses quatre onglets : Synthèse, Historique TDC, Armée et Chaîne. Le premier affiche les informations générales et les pontes de la reine." width="882" height="592" loading="lazy"></a></figure></div>
     </div>
-    <a class="capture" href="/images/page-armee.png"><img src="/images/page-armee.png" width="984" height="756" loading="lazy" alt="Page Armée du jeu avec les colonnes En chasse, En attaque et Total, et la liste des sorties en cours."></a>
-  </article>
-  <div class="paire">
-    <article class="apercu">
-      <h3>L'histoire de votre terrain</h3>
-      <p>Chasses, attaques et invasions relevées dans vos rapports, avec le bilan sur 24 heures, 7 jours et 30 jours.</p>
-      <a class="capture" href="/images/fenetre-terrain.png"><img src="/images/fenetre-terrain.png" width="431" height="501" loading="lazy" alt="Fenêtre Historique TDC : terrain actuel, variations sur trois périodes et derniers événements."></a>
-    </article>
-    <article class="apercu">
-      <h3>La Synthèse de votre compte</h3>
-      <p>La Synthèse, ajoutée au menu du jeu, réunit en une page vos ressources, votre reine, vos constructions, votre armée jour par jour et les convois de l'alliance.</p>
-      <a class="capture" href="/images/evolution-armee.png"><img src="/images/evolution-armee.png" width="843" height="516" loading="lazy" alt="Graphique de la Synthèse : nombre d'unités, vie, attaque et défense de l'armée du 20 au 27 décembre."></a>
-    </article>
+    <p class="suite"><a href="/pages">Voir tout ce qui change dans les pages du jeu</a></p>
   </div>
-  <p class="large"><a href="/pages">Voir tout ce qui change dans les pages du jeu</a></p>
-  <p class="note-captures">Captures prises dans le jeu. Les pseudos, l'alliance et certaines données ont été remplacés. Cliquez sur une image pour l'agrandir.</p>
 </section>
 
-<section class="questions cadre" id="questions">
+<section class="bloc" id="telephone">
+  <div class="cadre">
+    <h2>Sur téléphone aussi</h2>
+    <p class="chapeau">Sur un petit écran, les tableaux deviennent des tuiles. Sur téléphone, l'extension s'installe dans Firefox pour Android.</p>
+    <div class="telephones">
+      <figure><img src="/images/telephone-convois.png" alt="Sur téléphone, la part du jour puis une tuile par membre : nom, part du jour, place libre, bois en route et bois reçu." width="390" height="770" loading="lazy"><figcaption>Les convois de l'alliance.</figcaption></figure>
+      <figure><img src="/images/telephone-historique.png" alt="Sur téléphone, l'historique des convois : pour chaque jour, les convois avec destinataire, expéditeur, bois, heure d'arrivée et état." width="390" height="640" loading="lazy"><figcaption>L'historique des convois.</figcaption></figure>
+      <figure><img src="/images/telephone-armee.png" alt="Sur téléphone, la fenêtre Armée : le tableau des unités resserré, puis les chasses en cours avec leur heure de retour." width="390" height="782" loading="lazy"><figcaption>La fenêtre Armée.</figcaption></figure>
+    </div>
+    <p class="note">Exemples avec des joueurs et des quantités inventés.</p>
+  </div>
+</section>
+
+<section class="bloc mousse" id="suite">
+  <div class="cadre">
+    <h2>Par où commencer</h2>
+    <ul class="renvois">
+      <li><a href="/aide"><strong>Démarrer</strong><span>Installer l'extension et préparer l'alliance, en cinq minutes.</span></a></li>
+      <li><a href="/convois"><strong>Convois</strong><span>Recevoir, livrer et suivre le bois, image par image.</span></a></li>
+      <li><a href="/pages"><strong>Pages du jeu</strong><span>Armée, terrain, Synthèse : ce qui s'ajoute à chaque page.</span></a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="bloc questions" id="questions">
+  <div class="cadre">
   <h2>Questions fréquentes</h2>
   <details><summary>Que deviennent mes données ?</summary><p>Elles restent dans votre navigateur. Seuls en sortent le suivi des convois et la place libre de vos entrepôts, écrits sur le forum de votre alliance, dans le jeu. Rien n'est envoyé à l'auteur ni à un tiers. Le détail est dans la <a href="/confidentialite">politique de confidentialité</a>.</p></details>
   <details><summary>Faut-il que toute l'alliance l'installe ?</summary><p>Non. Un membre sans l'extension peut recevoir sa part, et les convois qu'il envoie sont relevés par l'extension de celui qui les reçoit. Seuls manquent sa place libre, affichée « inconnue », et les convois entre deux joueurs non équipés.</p></details>
@@ -159,13 +166,13 @@
   <details><summary>Est-ce que l'extension joue à ma place ?</summary><p>Non. Elle n'envoie ni attaque, ni chasse, ni convoi : c'est toujours vous qui validez. Elle lit les pages du jeu, avec au moins 2 secondes entre deux lectures, et tient à jour le suivi des convois sur le forum.</p></details>
   <details><summary>Comment garder mon historique en changeant d'ordinateur ?</summary><p>Ouvrez Préférences, puis Mes données, et choisissez Exporter. Importez ensuite le fichier dans la nouvelle installation.</p></details>
   <details><summary>Où signaler un problème ?</summary><p>Sur la <a href="https://github.com/bdienot/allianzzz/issues">page des signalements GitHub</a>. Indiquez votre navigateur et la page du jeu concernée.</p></details>
+  </div>
 </section>
 </main>
-
 <footer class="pied">
   <div class="cadre">
     <p>Allianzzz est une extension indépendante, sans lien avec l'éditeur de Fourmizzz.</p>
-    <nav aria-label="Liens de bas de page"><a href="/aide">Aide</a> <a href="/confidentialite">Confidentialité</a> <a href="/mentions-legales">Mentions légales</a> <a href="https://github.com/bdienot/allianzzz">Code source (GPL v3)</a> <a href="https://github.com/bdienot/allianzzz/issues">Signaler un problème</a></nav>
+    <nav aria-label="Liens de bas de page"><a href="/">Accueil</a> <a href="/confidentialite">Confidentialité</a> <a href="/mentions-legales">Mentions légales</a> <a href="https://github.com/bdienot/allianzzz">Code source (GPL v3)</a> <a href="https://github.com/bdienot/allianzzz/issues">Signaler un problème</a></nav>
   </div>
 </footer>
 <script src="/partage.js" defer></script>

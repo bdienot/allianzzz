@@ -39,7 +39,7 @@ const page = `<!DOCTYPE html>
 </head>
 <body>
 <div class="foret"><header class="entete cadre"><a class="marque" href="/"><img src="/images/icone-128.png" alt="" width="44" height="44">Allianzzz</a>
-<nav aria-label="Navigation principale"><a href="/">Accueil</a> <a href="/aide">Aide</a> <a href="/pages">Pages du jeu</a> <a href="/confidentialite" aria-current="page">Confidentialité</a></nav></header></div>
+<nav aria-label="Navigation principale"><a href="/aide">Démarrer</a> <a href="/convois">Convois</a> <a href="/pages">Pages du jeu</a> <a href="/confidentialite" aria-current="page">Confidentialité</a></nav></header></div>
 <main class="document cadre">
 ${html}<h2>Ce site</h2>
 <p>allianzzz.fr ne dépose aucun cookie, ne mesure pas l'audience et ne charge rien depuis un autre site.</p>
