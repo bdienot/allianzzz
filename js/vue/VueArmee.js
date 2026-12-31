@@ -26,10 +26,9 @@ class VueArmee
             {cle : "terrain", titre : "Terrain", unite : lieux[0], lieu : 1},
             {cle : "dome", titre : "Dôme", unite : lieux[1], lieu : 2},
             {cle : "loge", titre : "Loge", unite : lieux[2], lieu : 3},
-            {cle : "chasse", titre : "En chasse", unite : compte.chasse || vide, lieu : 1},
-            {cle : "attaque", titre : "En attaque", unite : compte.attaque || vide, lieu : 1},
-            // seulement avec une armée en colonie
-            ...((compte.colonie || vide).some((nb) => nb > 0) ? [{cle : "colonie", titre : "En colonie", unite : compte.colonie, lieu : 1}] : [])
+            {cle : "chasse", titre : "Chasse", unite : compte.chasse || vide, lieu : 1},
+            {cle : "attaque", titre : "Attaque", unite : compte.attaque || vide, lieu : 1},
+            {cle : "colonie", titre : "Colonie", unite : compte.colonie || vide, lieu : 1}
         ];
     }
     /**
@@ -67,28 +66,37 @@ class VueArmee
     * @param {Object} compte résultat de TroupesDehors.compter()
     * @return {String} HTML
     */
+    /**
+    * Niveau d'une recherche du joueur ; 0 tant qu'il n'a pas été lu (-1 dans le profil).
+    */
+    static niveau(recherche)
+    {
+        return Math.max(0, Number(monProfil.niveauRecherche[recherche]) || 0);
+    }
     static tableau(compte)
     {
         if(!compte || !compte.garnison) return "<p class='o_ar_vide'>L'armée n'a pas pu être lue.</p>";
         const colonnes = VueArmee.colonnes(compte), total = VueArmee.somme(colonnes.map((c) => c.unite)),
             armees = colonnes.map((c) => VueArmee.armee(c.unite)), armeeTotale = VueArmee.armee(total),
-            armes = monProfil.niveauRecherche[RECH.ARMES], bouclier = monProfil.niveauRecherche[RECH.BOUCLIER],
+            armes = VueArmee.niveau(RECH.ARMES), bouclier = VueArmee.niveau(RECH.BOUCLIER),
             nombre = (n) => n ? numeral(n).format() : "",
-            // colonne sans aucune unité : masquée sur téléphone (css/mobile.css)
-            vides = armees.map((a) => a.getSommeUnite() ? "" : " o_ar_colVide"),
-            // sur téléphone, chaque ligne est une tuile : la cellule porte le nom de sa colonne, une case vide est masquée
-            ligne = (libelle, valeurs, somme, classe = "") => `<tr class="${classe}"><td class="o_left">${libelle}</td>${valeurs.map((v, i) => `<td class="o_right${vides[i]}${v ? "" : " o_cVide"}" data-t="${colonnes[i].titre}">${nombre(v)}</td>`).join("")}<td class="o_right o_gras">${nombre(somme)}</td></tr>`,
-            unites = total.map((nb, i) => nb ? ligne(Texte.echapper(NOM_UNITE[i + 1]), colonnes.map((c) => c.unite[i]), nb) : "").join(""),
+            // lieu de la garnison sans aucune unité : masqué sur téléphone (css/mobile.css) ; chasse, attaque et colonie toujours affichées
+            vides = armees.map((a, i) => i > 2 || a.getSommeUnite() ? "" : " o_ar_colVide"),
+            // formes courtes (« 123M », « JSN ») : affichées par VueArmee.ajuster quand la largeur manque
+            cellule = (n) => n >= 10000 ? `<span class="o_ar_nb" title="${nombre(n)}" data-court="${numeral(n).format(String(n).length % 3 ? "0[.]0a" : "0a")}">${nombre(n)}</span>` : nombre(n),
+            ligne = (libelle, valeurs, somme, classe = "") => `<tr class="${classe}"><td class="o_left">${libelle}</td>${valeurs.map((v, i) => `<td class="o_right${vides[i]}">${cellule(v)}</td>`).join("")}<td class="o_right o_gras">${cellule(somme)}</td></tr>`,
+            nom = (texte, court) => `<span class="o_ar_nom" data-court="${court}">${Texte.echapper(texte)}</span>`,
+            unites = total.map((nb, i) => nb ? ligne(nom(NOM_UNITE[i + 1], NOM_RAC_UNITE[i + 1]), colonnes.map((c) => c.unite[i]), nb) : "").join(""),
             stat = (libelle, valeur) => ligne(libelle, armees.map(valeur), valeur(armeeTotale), "o_ar_stat"),
             consommations = armees.map((a, i) => Math.round(a.getConsommation(colonnes[i].lieu)));
         return `<div class="o_ar_defile"><table class="o_ar_tableau" cellspacing="0">
             <tr class="o_gras o_ar_entete"><td class="o_left">Unités</td>${colonnes.map((c, i) => `<td class="o_right${vides[i]}">${c.titre}</td>`).join("")}<td class="o_right">Total</td></tr>
             ${unites || `<tr><td colspan="${colonnes.length + 2}">Aucune unité.</td></tr>`}
-            ${stat("Nombre d'unités", (a) => a.getSommeUnite())}
-            ${stat(`${IMG_VIE} Vie (bouclier ${bouclier})`, (a) => a.getTotalVie(bouclier))}
-            ${stat(`${IMG_ATT} Attaque (armes ${armes})`, (a) => a.getTotalAtt(armes))}
-            ${stat(`${IMG_DEF} Défense (armes ${armes})`, (a) => a.getTotalDef(armes))}
-            ${ligne(`${IMG_POMME} Consommation par jour`, consommations, consommations.reduce((s, v) => s + v, 0), "o_ar_stat")}
+            ${stat(nom("Nombre d'unités", "Unités"), (a) => a.getSommeUnite())}
+            ${stat(`${IMG_VIE} ${nom(`Vie (bouclier ${bouclier})`, "Vie")}`, (a) => a.getTotalVie(bouclier))}
+            ${stat(`${IMG_ATT} ${nom(`Attaque (armes ${armes})`, "Att.")}`, (a) => a.getTotalAtt(armes))}
+            ${stat(`${IMG_DEF} ${nom(`Défense (armes ${armes})`, "Déf.")}`, (a) => a.getTotalDef(armes))}
+            ${ligne(`${IMG_POMME} ${nom("Consommation par jour", "/ jour")}`, consommations, consommations.reduce((s, v) => s + v, 0), "o_ar_stat")}
             </table></div>`;
     }
     /**
@@ -132,6 +140,32 @@ class VueArmee
         return `<table class="o_ar_sorties" cellspacing="0">${bloc("chasse", "Chasses en cours")}${bloc("attaque", "Attaques en cours")}${bloc("renfort", "Renforts en route")}${stationnees}</table>`;
     }
     /**
+    * Fait tenir le tableau de l'armée dans la largeur disponible, y compris quand elle change (onglet affiché, téléphone tourné) :
+    * nombres abrégés si les nombres exacts débordent, puis noms abrégés et texte plus petit si cela ne suffit pas.
+    *
+    * @param {jQuery} racine
+    */
+    static ajuster(racine)
+    {
+        if(typeof ResizeObserver === "undefined") return;
+        racine.find(".o_ar_defile").each((i, cadre) => {
+            const table = cadre.querySelector(".o_ar_tableau");
+            let largeur = -1;
+            if(!table) return;
+            const observateur = new ResizeObserver(() => {
+                // rien à refaire si le cadre n'a pas changé et que le tableau y tient toujours
+                if(!cadre.clientWidth || (cadre.clientWidth === largeur && table.offsetWidth <= largeur)) return;
+                table.classList.remove("o_ar_large", "o_ar_serre");
+                for(const classe of ["o_ar_large", "o_ar_serre"])
+                    if(table.offsetWidth > cadre.clientWidth) table.classList.add(classe);
+                largeur = cadre.clientWidth;
+            });
+            observateur.observe(cadre);
+            // le tableau peut s'élargir seul, au chargement des icônes
+            observateur.observe(table);
+        });
+    }
+    /**
     * Lance les comptes à rebours des sorties affichées dans `racine` et branche la saisie des compositions inconnues.
     *
     * @param {jQuery} racine
@@ -139,6 +173,7 @@ class VueArmee
     */
     static animer(racine, apresSaisie = () => {})
     {
+        VueArmee.ajuster(racine);
         // page Armée et boîte Armée peuvent être ouvertes ensemble : chaque compte à rebours reçoit un id unique,
         // sans quoi le second remplace le premier et l'un des deux reste vide
         racine.find(".o_ar_reste").each((i, elt) => {
@@ -230,7 +265,7 @@ class VueArmee
     {
         const jours = Object.keys(photos).sort();
         if(!jours.length) return [];
-        const armes = monProfil.niveauRecherche[RECH.ARMES], bouclier = monProfil.niveauRecherche[RECH.BOUCLIER],
+        const armes = VueArmee.niveau(RECH.ARMES), bouclier = VueArmee.niveau(RECH.BOUCLIER),
             points = jours.map((jour) => {
                 const p = photos[jour], dehors = VueArmee.somme([p.chasse, p.attaque]);
                 return {t : p.t, tout : VueArmee.armee(VueArmee.somme([p.terrain, p.dome, p.loge, p.colonie, dehors])), dehors : VueArmee.armee(dehors)};

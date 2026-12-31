@@ -22,23 +22,70 @@ class SyntheseFourmiliere
     }
     /**
     * Charge toutes les données : les pages du jeu l'une après l'autre (pas de rafale), le joueur depuis l'API
-    * en parallèle. Chaque chargement retombe sur des données vides en cas d'échec : on affiche ce qu'on a.
+    * en parallèle. Chaque chargement retombe sur les dernières données connues en cas d'échec : on affiche ce qu'on a.
     *
     * @method charger
+    * @param {Progression} progression avancement réel : une étape par page du jeu à lire, une pour l'API
+    * @param {Function} surEtape appelée après chaque lecture (affichage corrigé au fil de l'eau)
     * @return {Promise<SyntheseFourmiliere>}
     */
-    async charger()
+    async charger(progression = null, surEtape = null)
     {
-        const joueur = this.chargerDonneesJoueur().catch((erreur) => console.warn("Allianzzz : données du joueur indisponibles", erreur));
+        const etape = () => { if(surEtape) surEtape(this); };
+        this._progression = progression;
+        progression?.prevoir(1 + SyntheseFourmiliere.PAGES.filter((page) => !SyntheseFourmiliere.estFraiche(page)).length, "Informations du joueur");
+        let joueurLu = false;
+        const joueur = this.chargerDonneesJoueur().catch((erreur) => console.warn("Allianzzz : données du joueur indisponibles", erreur)).then(() => {
+            joueurLu = true;
+            progression?.avancer();
+            etape();
+        });
         for(const charger of [this.chargerDonneesRessources, this.chargerDonneesReine, this.chargerDonneesConstruction, this.chargerDonneesRecherche]){
             try{
                 await charger.call(this);
             }catch(erreur){
                 console.warn("Allianzzz : impossible de charger certaines données de la synthèse", erreur);
             }
+            etape();
         }
+        if(!joueurLu) progression?.etape("Informations du joueur");
         await joueur;
+        this._progression = null;
         return this;
+    }
+    /**
+    * Dernières données connues, sans aucune requête : ressources de la page courante, et ce que la session a déjà lu
+    * des pages du jeu et de l'API, même ancien. Ce qui manque est affiché d'après le profil.
+    *
+    * @method apercu
+    * @return {SyntheseFourmiliere}
+    */
+    apercu()
+    {
+        const cache = SyntheseFourmiliere.lireCache(), connu = (cle) => cache[cle] ? cache[cle].d : null;
+        this.analyserProductionLocale();
+        if(connu("Ressources.php")) this.donneesRessources = {...this.donneesRessources, ...connu("Ressources.php")};
+        this.donneesReine = connu("Reine.php");
+        this.donneesConstruction = connu("construction.php");
+        this.donneesRecherche = connu("laboratoire.php");
+        this.donneesJoueur = connu(SyntheseFourmiliere.CLE_JOUEUR);
+        return this;
+    }
+    /**
+    * La page du jeu a-t-elle été lue il y a moins de 2 minutes ?
+    *
+    * @static
+    */
+    static estFraiche(page)
+    {
+        const entree = SyntheseFourmiliere.lireCache()[page];
+        return !!entree && Date.now() - entree.t < SyntheseFourmiliere.DUREE_CACHE;
+    }
+    static _garder(cle, donnees)
+    {
+        const maj = SyntheseFourmiliere.lireCache();
+        maj[cle] = {t : Date.now(), d : donnees};
+        try{ sessionStorage.setItem(SyntheseFourmiliere.CLE_CACHE, JSON.stringify(maj)); }catch(e){ /* stockage plein : sans cache */ }
     }
 
     // ========================================
@@ -54,19 +101,21 @@ class SyntheseFourmiliere
     * @method _extraire
     * @param {String} page page du jeu (Ressources.php…)
     * @param {Function} extraire (document jQuery) => données sérialisables en JSON
-    * @param {*} parDefaut données renvoyées si la page est inaccessible
+    * @param {*} parDefaut données renvoyées si la page est inaccessible et n'a jamais été lue
+    * @param {String} nom ce qui est lu, pour la progression
     * @return {Promise}
     */
-    _extraire(page, extraire, parDefaut)
+    _extraire(page, extraire, parDefaut, nom = page)
     {
-        const entree = SyntheseFourmiliere.lireCache()[page];
+        const entree = SyntheseFourmiliere.lireCache()[page], progression = this._progression || null;
         if(entree && Date.now() - entree.t < SyntheseFourmiliere.DUREE_CACHE) return Promise.resolve(entree.d);
-        return Promise.resolve(RequeteJeu.fetch({url : `${location.origin}/${page}`, dataType : "html", timeout : 15000})).then((html) => {
-            const donnees = extraire(Dom.parseHtml(html)), maj = SyntheseFourmiliere.lireCache();
-            maj[page] = {t : Date.now(), d : donnees};
-            try{ sessionStorage.setItem(SyntheseFourmiliere.CLE_CACHE, JSON.stringify(maj)); }catch(e){ /* stockage plein : sans cache */ }
+        progression?.etape(nom);
+        return Promise.resolve(RequeteJeu.fetch({url : `${location.origin}/${page}`, dataType : "html", timeout : 15000, suivi : progression})).then((html) => {
+            const donnees = extraire(Dom.parseHtml(html));
+            SyntheseFourmiliere._garder(page, donnees);
             return donnees;
-        }, () => parDefaut);
+        // page illisible : la dernière lecture, même ancienne, vaut mieux que rien
+        }, () => entree ? entree.d : parDefaut).finally(() => progression?.avancer());
     }
     /**
     * Données gardées pour la session, par page du jeu : {page : {t : date de lecture, d : données}}.
@@ -80,7 +129,8 @@ class SyntheseFourmiliere
         try{ return JSON.parse(sessionStorage.getItem(SyntheseFourmiliere.CLE_CACHE)) || {}; }catch(e){ return {}; }
     }
     /**
-    * Oublie les données gardées pour une page du jeu (appelé quand on la visite).
+    * Périme les données gardées pour une page du jeu (appelé quand on la visite) : elles seront relues, mais restent
+    * affichées en attendant.
     *
     * @static
     * @method oublierPage
@@ -90,7 +140,7 @@ class SyntheseFourmiliere
     {
         const cache = SyntheseFourmiliere.lireCache();
         if(!cache[page]) return;
-        delete cache[page];
+        cache[page].t = 0;
         sessionStorage.setItem(SyntheseFourmiliere.CLE_CACHE, JSON.stringify(cache));
     }
     /**
@@ -107,7 +157,7 @@ class SyntheseFourmiliere
         return this._extraire("Ressources.php", (page) => ({
             ouvrieresNourriture : entier(page.find("#RecolteNourriture")),
             ouvrieresMateriaux : entier(page.find("#RecolteMateriaux"))
-        }), {}).then((ouvrieres) => {
+        }), {}, "Ressources").then((ouvrieres) => {
             this.donneesRessources = {...this.donneesRessources, ...ouvrieres};
             return this.donneesRessources;
         });
@@ -134,7 +184,7 @@ class SyntheseFourmiliere
                 }
             });
             return pontes;
-        }, {}).then((pontes) => this.donneesReine = pontes);
+        }, {}, "Reine").then((pontes) => this.donneesReine = pontes);
     }
     /**
     * Constructions (construction.php).
@@ -144,7 +194,7 @@ class SyntheseFourmiliere
     */
     chargerDonneesConstruction()
     {
-        return this._chargerAmeliorations("construction.php", " se termine dans : ").then((d) => this.donneesConstruction = d);
+        return this._chargerAmeliorations("construction.php", " se termine dans : ", "Constructions").then((d) => this.donneesConstruction = d);
     }
     /**
     * Recherches (laboratoire.php), présentées dans le jeu comme les constructions.
@@ -154,7 +204,7 @@ class SyntheseFourmiliere
     */
     chargerDonneesRecherche()
     {
-        return this._chargerAmeliorations("laboratoire.php", " terminé dans: ").then((d) => this.donneesRecherche = d);
+        return this._chargerAmeliorations("laboratoire.php", " terminé dans: ", "Laboratoire").then((d) => this.donneesRecherche = d);
     }
     /**
     * @private
@@ -162,7 +212,7 @@ class SyntheseFourmiliere
     * @param {String} page construction.php ou laboratoire.php
     * @param {String} separateur texte entre le nom de l'évolution en cours et sa durée restante
     */
-    _chargerAmeliorations(page, separateur)
+    _chargerAmeliorations(page, separateur, nom)
     {
         return this._extraire(page, (doc) => ({
             encours : SyntheseFourmiliere.parserDateFin(doc.find("nav#menu").nextAll("strong").text(), separateur),
@@ -174,7 +224,7 @@ class SyntheseFourmiliere
                     infos : br && br.nextSibling ? br.nextSibling.nodeValue : ""
                 };
             }).get()
-        }), {encours : {encours : "", fin_encours : ""}, liste : []});
+        }), {encours : {encours : "", fin_encours : ""}, liste : []}, nom);
     }
     /**
     * Évolution en cours : « - Nom<separateur>1J 2H 3m 4s reste… » → nom et date de fin (jj/mm/aaaa hh:mm).
@@ -211,7 +261,9 @@ class SyntheseFourmiliere
         }catch(erreur){
             console.warn("Allianzzz : impossible de charger les données du joueur depuis l'API Fourmizzz :", erreur);
         }
-        if(!joueur) return this.donneesJoueur = {};
+        // API muette : les informations déjà connues restent affichées, sans être enregistrées de nouveau
+        this.joueurLu = !!joueur;
+        if(!joueur) return this.donneesJoueur = this.donneesJoueur || {};
         const etats = [];
         if(joueur.isBanned) etats.push("Banni");
         if(joueur.onHoliday) etats.push("En vacances");
@@ -219,7 +271,7 @@ class SyntheseFourmiliere
             const colonisateur = await ApiFourmizzz.joueurParId(joueur.masterPlayerId).catch(() => null);
             etats.push("Colonisé" + (colonisateur ? " par " + colonisateur.pseudo : ""));
         }
-        return this.donneesJoueur = {
+        const donnees = {
             alliance : joueur.alliance || "",
             etat : etats.length ? etats.join(", ") : "Normal",
             colonies : String(await ApiFourmizzz.nombreColonies(joueur.id).catch(() => "N/A")),
@@ -230,6 +282,8 @@ class SyntheseFourmiliere
             technologie : numeral(joueur.technologyScore).format(),
             combat : numeral(joueur.trophyScore).format() + " (trophées)"
         };
+        SyntheseFourmiliere._garder(SyntheseFourmiliere.CLE_JOUEUR, donnees);
+        return this.donneesJoueur = donnees;
     }
     /**
     * Ressources lues sur la page courante (fourmiliere.php) : stocks et remplissage de la boîte d'infos,
@@ -474,7 +528,7 @@ class SyntheseFourmiliere
     sauvegarder()
     {
         try{
-            if(!this.donneesJoueur || !Object.keys(this.donneesJoueur).length) return this;
+            if(!this.joueurLu || !this.donneesJoueur || !Object.keys(this.donneesJoueur).length) return this;
             const constructions = this.donneesConstruction?.liste?.map((item) => item.niveau),
                 recherches = this.donneesRecherche?.liste?.map((item) => item.niveau),
                 complements = {};
@@ -496,3 +550,6 @@ class SyntheseFourmiliere
 }
 SyntheseFourmiliere.CLE_CACHE = "allianzzz_synthese";
 SyntheseFourmiliere.DUREE_CACHE = 120000;
+SyntheseFourmiliere.PAGES = ["Ressources.php", "Reine.php", "construction.php", "laboratoire.php"];
+// informations de l'API gardées avec celles des pages
+SyntheseFourmiliere.CLE_JOUEUR = "joueur";

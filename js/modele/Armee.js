@@ -117,7 +117,8 @@ class Armee
     */
     _bonus(base, niveau)
     {
-        return Math.round(base * niveau / 10);
+        // niveau jamais lu (-1) : aucun bonus, plutôt qu'un malus
+        return Math.round(base * Math.max(0, Number(niveau) || 0) / 10);
     }
     /**
     * Points de vie hors bonus.
@@ -180,18 +181,18 @@ Armee.RE_CHIFFRES = /[^0-9]/g;
 Armee.UNITES = [
     /(\bgs\b)|(Goules? Sauvages?)|(\bjsn\b)|(Jeunes? Soldates? Naines?)|(Young dwarf)|(Young dwarves)/gi,
     /(\bg\b)|(Goules?)|(\bsn\b)|(Soldates? Naines?)|(Dwarf)|(Dwarves)/gi,
-    /(\bcd?g\b)|(Chefs? des Goules?)|(\bne\b)|(Naines? d')|(Naines? d')|(Top dwarf)|(Top dwarves)/gi,
+    /(\bcd?g\b)|(Chefs? des Goules?)|(\bne\b)|(Naines? d['’] ?[ée]lites?)|(Naines? d['’])|(Top dwarf)|(Top dwarves)/gi,
     /(\bmer?\b)|(Mercenaires?)|(\bjs\b)|(Jeunes? Soldates?)|(Young soldiers?)/gi,
     /(\bpil?\b)|(Pillards?)|(\bs\b)|(Soldates?)|(Soldiers?)/gi,
     /(\bpro?\b)|(Protectrons?)|(\bc\b)|(Concierges?)|(doorkeepers?)/gi,
-    /(\bce\b)|(Concierges? d')|(Concierges? d')|(Top doorkeepers?)/gi,
+    /(\bce\b)|(Concierges? d['’] ?[ée]lites?)|(Concierges? d['’])|(Top doorkeepers?)/gi,
     /(\bmut?\b)|(Mutants?)|(\ba\b)|(Artilleuses?)|(Fire ants?)/gi,
-    /(\bsm\b)|(\bsmut?\b)|(Supers? Mutants?)|(\bae\b)|(Artilleuses? d')|(Artilleuses? d')|(Top fire ants?)/gi,
-    /(\bcom?\b)|(Commandos?)|(\bse\b)|(Soldates? d')|(Soldates? d')|(Top soldiers?)/gi,
+    /(\bsm\b)|(\bsmut?\b)|(Supers? Mutants?)|(\bae\b)|(Artilleuses? d['’] ?[ée]lites?)|(Artilleuses? d['’])|(Top fire ants?)/gi,
+    /(\bcom?\b)|(Commandos?)|(\bse\b)|(Soldates? d['’] ?[ée]lites?)|(Soldates? d['’])|(Top soldiers?)/gi,
     /(\bnu?\b)|(Nucleotrons?)|(\bta\b)|(\btk\b)|(Tanks?)/gi,
-    /(\btae\b)|(\btke\b)|(Tanks? d')|(Tanks? d')|(Top tanks?)/gi,
+    /(\btae\b)|(\btke\b)|(Tanks? d['’] ?[ée]lites?)|(Tanks? d['’])|(Top tanks?)/gi,
     /(\bche?\b)|(Chevaliers?)|(\btu\b)|(\bt\b)|(Tueuses?)|(Killers?)/gi,
-    /(\bpa?\b)|(Paladins?)|(\btue\b)|(\bte\b)|(Tueuses? d'?)|(Tueuses? d'?)|(Top killers?)/gi
+    /(\bpa?\b)|(Paladins?)|(\btue\b)|(\bte\b)|(Tueuses? d['’] ?[ée]lites?)|(Tueuses? d['’]?)|(Top killers?)/gi
 ];
 Armee.RE_INTERDIT = /(Vos raiders.*secondes?)|(Vos chasseuses.*secondes?)|(Vous allez attaquer.*secondes?)|(inflige.*\.)|(Arriv.*[0-9]{2}h[0-9]{2})|(\(s\))/gi;
 Armee.RE_KILO = /([0-9]+)k\b|(kilos?)/gi;

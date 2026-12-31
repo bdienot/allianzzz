@@ -67,14 +67,45 @@ class PageFourmiliere
     {
         $("center").empty().append("<h1>Synthèse de la fourmiliere</h1>");
         this.creerOnglets();
-        this.afficherIndicateurChargement();
         // onglet demandé par l'adresse (liens des boîtes Armée et Historique TDC du bandeau)
         const onglet = PageFourmiliere.ongletDemande();
         if(onglet !== "synthese") this.afficherOnglet(onglet);
-        this.synthese.charger().then(() => {
+        this.chargerSynthese();
+        return this;
+    }
+    /**
+    * Synthèse : les dernières données connues s'affichent tout de suite, puis sont corrigées sur place à mesure que les
+    * pages du jeu et l'API sont lues ; l'avancement réel est affiché au-dessus.
+    *
+    * @method chargerSynthese
+    * @return {Promise}
+    */
+    async chargerSynthese()
+    {
+        const progression = typeof Progression !== "undefined" ? new Progression() : null,
+            empreinte = (s) => JSON.stringify([s.donneesRessources, s.donneesReine, s.donneesConstruction, s.donneesRecherche, s.donneesJoueur]);
+        let affichee = "";
+        const dessiner = (fini) => {
+            const nouvelle = empreinte(this.synthese);
+            if(nouvelle !== affichee || fini) this.afficherInfosJoueur(fini);
+            affichee = nouvelle;
+        };
+        try{
+            this.synthese.apercu();
+            dessiner(false);
+        }catch(erreur){
+            console.warn("Allianzzz : dernières données de la synthèse non affichées", erreur);
+        }
+        if(progression) Progression.afficher(progression, "#o_fm_progSynthese");
+        try{
+            await this.synthese.charger(progression, () => dessiner(false));
             this.synthese.sauvegarder();
-            this.afficherInfosJoueur();
-        });
+        }catch(erreur){
+            console.warn("Allianzzz : synthèse non mise à jour", erreur);
+        }finally{
+            progression?.terminer();
+        }
+        dessiner(true);
         return this;
     }
 
@@ -99,6 +130,7 @@ class PageFourmiliere
                 </div>
             </div>
             <div id="o_fm_contenuOnglets" class="o_fm_contenu">
+                <div id="o_fm_progSynthese" class="o_fm_prog"></div><div id="o_fm_progHistorique" class="o_fm_prog o_fm_cache"></div><div id="o_fm_progArmee" class="o_fm_prog o_fm_cache"></div><div id="o_fm_progChaine" class="o_fm_prog o_fm_cache"></div>
                 <div id="o_fm_contenuSynthese"></div>
                 <div id="${PageFourmiliere.ID_HISTORIQUE}" class="o_fm_cache"></div>
                 <div id="o_fm_contenuArmee" class="o_fm_cache"></div>
@@ -118,10 +150,10 @@ class PageFourmiliere
         const contenus = {synthese : "#o_fm_contenuSynthese", historique : "#" + PageFourmiliere.ID_HISTORIQUE, armee : "#o_fm_contenuArmee", chaine : "#o_fm_contenuChaine"};
         for(const cle in contenus){
             $(contenus[cle]).toggle(cle === onglet);
+            // chaque onglet a sa progression : celle de la synthèse, lue dans tous les cas, ne se montre que dans le sien
+            $("#o_fm_prog" + cle[0].toUpperCase() + cle.slice(1)).toggle(cle === onglet);
             $("#o_fm_onglet_" + cle).toggleClass("o_fm_actif", cle === onglet);
         }
-        // la synthèse se charge dans tous les cas : son indicateur ne se montre que dans son onglet
-        $("#o_fm_chargement").toggle(onglet === "synthese");
         this._onglet = onglet;
         if(onglet === "historique") this.afficherHistoriqueTDC();
         if(onglet === "armee") this.afficherArmee();
@@ -160,7 +192,8 @@ class PageFourmiliere
         // historique par joueur déjà affiché : retiré le temps de la mise à jour, puis remis tel quel
         if(this._joueurChaine) this._joueurChaine.detach();
         // affichage immédiat des données en cache
-        const apercu = ForumConvois.convoisEnCache(debut, maintenant), forum = new ForumConvois();
+        const apercu = ForumConvois.convoisEnCache(debut, maintenant), forum = new ForumConvois(), progression = forum.progression = new Progression();
+        Progression.afficher(progression, "#o_fm_progChaine");
         if(apercu.length) remplir(apercu);
         else conteneur.html("<p class='o_ar_vide'>Lecture des convois sur le forum…</p>");
         forum.convois(debut, "", maintenant).then((convois) => {
@@ -177,7 +210,7 @@ class PageFourmiliere
             // les derniers convois connus restent affichés
             if(!apercu.length) conteneur.empty();
             conteneur.prepend("<p class='o_ar_vide'>Le forum n'a pas pu être lu (erreur réseau ou session expirée). Rechargez la page pour réessayer.</p>");
-        });
+        }).finally(() => progression.terminer());
         return this;
     }
     /**
@@ -216,44 +249,81 @@ class PageFourmiliere
     }
     /**
     * Affiche l'onglet Armée : état complet (garnison par lieu, chasses, attaques), sorties en cours,
-    * évolution (photos quotidiennes) et journal des sorties terminées.
+    * évolution (photos quotidiennes) et journal des sorties terminées. La dernière armée connue s'affiche tout de suite, puis
+    * est corrigée sur place une fois les pages du jeu lues ; l'avancement réel est affiché au-dessus.
     *
     * @method afficherArmee
     * @param {Boolean} forcer relire les pages du jeu
+    * @return {Promise<PageFourmiliere>}
     */
-    afficherArmee(forcer = false)
+    async afficherArmee(forcer = false)
     {
         const conteneur = $("#o_fm_contenuArmee");
         if(typeof TroupesDehors === "undefined" || typeof VueArmee === "undefined") return this;
+        // seule la dernière lecture demandée s'affiche
+        const tour = this._tourArmee = (this._tourArmee || 0) + 1, progression = new Progression();
+        let fini = false, compte = null;
         if(!conteneur.children().length) conteneur.html("<p class='o_ar_vide'>Lecture de l'armée…</p>");
-        Promise.all([TroupesDehors.compter(forcer), StockageArmee.lire()]).then(([compte, historique]) => {
-            const filtre = this._filtreJournal || "",
-                bouton = (type, libelle) => `<button type="button" class="o_button o_ar_filtre${filtre === type ? " o_ar_filtreActif" : ""}" aria-pressed="${filtre === type}" data-type="${type}">${libelle}</button>`;
-            conteneur.html(`
-                <div class="o_fm_bloc o_ar_bloc"><h3>⚔️ Armée complète</h3>${VueArmee.tableau(compte)}
-                    <p class="o_ar_pied">${compte.lu ? `Lue ${moment(compte.lu).fromNow()}` : "Lecture incomplète"} · <button type="button" id="o_ar_actualiser" class="o_button">Actualiser</button> · <a href="Armee.php">Page Armée</a></p></div>
-                <div class="o_fm_bloc o_ar_bloc"><h3>🏹 Sorties en cours</h3>${VueArmee.sorties(compte.sorties, compte.colonies)}</div>
-                <div class="o_fm_bloc o_ar_bloc"><h3>📈 Évolution</h3><div id="o_ar_graphique"></div>
-                    <p class="o_ar_note">À gauche, le nombre d'unités : toute l'armée, et la part en chasse ou en attaque. À droite, la vie,
-                    l'attaque et la défense de toute l'armée, bonus du bouclier et des armes compris (comme dans le tableau ci-dessus).
-                    Un clic sur un nom de la légende affiche ou masque sa courbe.</p></div>
-                <div class="o_fm_bloc o_ar_bloc"><h3>📜 Journal des sorties (${historique.journal.length})</h3>
-                    <p class="o_ar_filtres"><span class="o_segments">${bouton("", "Tout")}${bouton("chasse", "Chasses")}${bouton("attaque", "Attaques")}</span></p>
-                    ${VueArmee.bilanPertes(historique.journal.filter((s) => !filtre || s.type === filtre))}
-                    ${VueArmee.journal(historique.journal, filtre)}
-                    <p class="o_ar_note">Les pertes sont lues dans les rapports de chasse et de combat, au fil de l'analyse de la messagerie (au plus toutes les 15 minutes).</p></div>`);
-            VueArmee.animer(conteneur, () => this.afficherArmee());
-            VueArmee.tracerEvolution("o_ar_graphique", historique.photos);
-            $("#o_ar_actualiser").click(() => this.afficherArmee(true));
-            conteneur.find(".o_ar_filtre").click((e) => {
-                this._filtreJournal = $(e.currentTarget).data("type");
-                this.afficherArmee();
-            });
-        }).catch((erreur) => {
-            console.warn("Allianzzz : onglet Armée non affiché", erreur);
-            conteneur.html("<p class='o_ar_vide'>L'armée n'a pas pu être lue. Rechargez la page pour réessayer.</p>");
+        Progression.afficher(progression, "#o_fm_progArmee");
+        const vide = {journal : [], photos : {}}, historique = StockageArmee.lire().catch((erreur) => {
+            console.warn("Allianzzz : journal de l'armée non lu", erreur);
+            return vide;
         });
+        // dernière armée connue, affichée tout de suite puis corrigée sur place
+        const apercu = Promise.all([TroupesDehors.apercu(), historique]).then(([connue, h]) => {
+            if(connue && !fini && tour === this._tourArmee) this._dessinerArmee(connue, h, "mise à jour en cours…");
+            return connue;
+        }).catch((erreur) => {
+            console.warn("Allianzzz : dernière armée connue non affichée", erreur);
+            return null;
+        });
+        try{
+            compte = await TroupesDehors.compter(forcer, progression);
+        }catch(erreur){
+            console.warn("Allianzzz : onglet Armée non mis à jour", erreur);
+        }finally{
+            fini = true;
+            progression.terminer();
+        }
+        const lue = compte && compte.garnison, connue = lue ? null : await apercu;
+        if(tour !== this._tourArmee) return this;
+        // le journal est relu : la lecture des pages peut y avoir ajouté une photo
+        if(lue) this._dessinerArmee(compte, await StockageArmee.lire().catch(() => historique));
+        else if(connue) this._dessinerArmee(connue, await historique, "l'armée n'a pas pu être lue, réessayez plus tard");
+        else conteneur.html("<p class='o_ar_vide'>L'armée n'a pas pu être lue. Rechargez la page pour réessayer.</p>");
         return this;
+    }
+    /**
+    * @param {Object} compte TroupesDehors.compter ou apercu
+    * @param {Object} historique StockageArmee.lire
+    * @param {String} etat "" pour une armée à jour, sinon ce qu'il en est de la mise à jour
+    */
+    _dessinerArmee(compte, historique, etat = "")
+    {
+        const conteneur = $("#o_fm_contenuArmee"), filtre = this._filtreJournal || "", enCours = /en cours/.test(etat),
+            bouton = (type, libelle) => `<button type="button" class="o_button o_ar_filtre${filtre === type ? " o_ar_filtreActif" : ""}" aria-pressed="${filtre === type}" data-type="${type}">${libelle}</button>`;
+        conteneur.html(`
+            <div class="o_fm_bloc o_ar_bloc"><h3>⚔️ Armée complète</h3>${VueArmee.tableau(compte)}
+                <p class="o_ar_pied">${compte.lu ? `Lue ${moment(compte.lu).fromNow()}` : "Lecture incomplète"}${etat ? ", " + etat : ""} · <button type="button" id="o_ar_actualiser" class="o_button">Actualiser</button> · <a href="Armee.php">Page Armée</a></p></div>
+            <div class="o_fm_bloc o_ar_bloc"><h3>🏹 Sorties en cours</h3>${VueArmee.sorties(compte.sorties, compte.colonies)}</div>
+            <div class="o_fm_bloc o_ar_bloc"><h3>📈 Évolution</h3><div id="o_ar_graphique"></div>
+                <p class="o_ar_note">À gauche, le nombre d'unités : toute l'armée, et la part en chasse ou en attaque. À droite, la vie,
+                l'attaque et la défense de toute l'armée, bonus du bouclier et des armes compris (comme dans le tableau ci-dessus).
+                Un clic sur un nom de la légende affiche ou masque sa courbe.</p></div>
+            <div class="o_fm_bloc o_ar_bloc"><h3>📜 Journal des sorties (${historique.journal.length})</h3>
+                <p class="o_ar_filtres"><span class="o_segments">${bouton("", "Tout")}${bouton("chasse", "Chasses")}${bouton("attaque", "Attaques")}</span></p>
+                ${VueArmee.bilanPertes(historique.journal.filter((s) => !filtre || s.type === filtre))}
+                ${VueArmee.journal(historique.journal, filtre)}
+                <p class="o_ar_note">Les pertes sont lues dans les rapports de chasse et de combat, au fil de l'analyse de la messagerie (au plus toutes les 15 minutes).</p></div>`);
+        VueArmee.animer(conteneur, () => this.afficherArmee());
+        VueArmee.tracerEvolution("o_ar_graphique", historique.photos);
+        // une saisie commencée maintenant serait effacée par la mise à jour
+        conteneur.find(".o_ar_saisir, #o_ar_actualiser").prop("disabled", enCours);
+        $("#o_ar_actualiser").click(() => this.afficherArmee(true));
+        conteneur.find(".o_ar_filtre").click((e) => {
+            this._filtreJournal = $(e.currentTarget).data("type");
+            this.afficherArmee();
+        });
     }
     /**
     * Affiche l'historique TDC dans son onglet (instance globale si content.js l'a créée).
@@ -262,7 +332,11 @@ class PageFourmiliere
     */
     afficherHistoriqueTDC()
     {
-        (window.historiqueGlobal || new Historique()).afficherDans("#" + PageFourmiliere.ID_HISTORIQUE)
+        const historique = window.historiqueGlobal || new Historique();
+        // messagerie en cours de lecture : son avancement est affiché, et l'historique est relu à la fin
+        if(historique.progression && typeof Progression !== "undefined")
+            Progression.afficher(historique.progression, "#o_fm_progHistorique", () => { if(this._onglet === "historique") this.afficherHistoriqueTDC(); });
+        historique.afficherDans("#" + PageFourmiliere.ID_HISTORIQUE)
             .catch((erreur) => console.warn("Allianzzz : erreur lors de l'affichage de l'historique :", erreur));
         return this;
     }
@@ -272,27 +346,13 @@ class PageFourmiliere
     // ========================================
 
     /**
-    * Indicateur affiché pendant la lecture des pages du jeu.
-    *
-    * @method afficherIndicateurChargement
-    */
-    afficherIndicateurChargement()
-    {
-        $("center").append(`
-            <div id="o_fm_chargement" class="o_fm_bloc">
-                <div class="o_fm_rouet"></div>
-                <span class="o_fm_chargementTexte">Chargement des données de ressources...</span>
-            </div>`);
-        return this;
-    }
-    /**
     * Affiche la synthèse : informations générales et reine, ressources, constructions et recherches.
     *
     * @method afficherInfosJoueur
+    * @param {Boolean} fini lecture terminée : le message sur l'origine des données est affiché
     */
-    afficherInfosJoueur()
+    afficherInfosJoueur(fini = true)
     {
-        $("#o_fm_chargement").remove();
         const synthese = this.synthese, niveauGlobal = (niveau) => `<div class="o_fm_niveauGlobal">Niveau global: ${niveau}</div>`;
         $("#o_fm_contenuSynthese").html(`
             <div id="bloc-infos-joueur" class="o_fm_bloc o_fm_ombre">
@@ -309,7 +369,7 @@ class PageFourmiliere
                 </div>
             </div>`);
         $("#o_fm_contenuSynthese .o_fm_jaugeRemplie").each((i, jauge) => { jauge.style.width = jauge.dataset.largeur + "%"; });
-        this.afficherMessageDonnees();
+        if(fini) this.afficherMessageDonnees();
         return this;
     }
     /**
@@ -366,7 +426,7 @@ class PageFourmiliere
     afficherMessageDonnees()
     {
         const ressources = this.synthese.donneesRessources;
-        $("center").append(!ressources || !Object.keys(ressources).length
+        $("#o_fm_contenuSynthese").append(!ressources || !Object.keys(ressources).length
             ? `<div class="o_fm_message o_fm_messageEstime">⚠️ <strong>Données estimées</strong> - Utilisation des calculs par défaut (données réelles non disponibles)</div>`
             : `<div class="o_fm_message o_fm_messageReel">✅ <strong>Données réelles</strong> - ${this.synthese.donneesReelles().join(", ")} récupérées depuis la page</div>`);
         return this;

@@ -6,7 +6,7 @@ Elle ajoute au jeu des outils pour jouer en alliance : membres de l'alliance sou
 
 Elle ajoute également des fonctionnalités pratiques pour le joueur : suivi de l'armée en chasse et en attaque, historique du terrain de chasse (TDC), synthèse de la fourmilière. 
 
-Version actuelle : **1.0.4**.
+Version actuelle : **1.0.5**.
 
 Site officiel : <https://allianzzz.fr>
 
@@ -123,9 +123,9 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
 - **Respect du serveur** : toutes les requêtes vers les pages du jeu passent par une file d'attente unique
   (`RequeteJeu`) qui impose au moins 2 secondes entre deux appels consécutifs. L'API publique, consultée
   indépendamment, est appelée au plus une fois par heure conformément aux recommandations officielles.
-- **Avancement réel** : pendant un chargement, les fenêtres Convois, Armée et Historique TDC affichent le nombre de
+- **Avancement réel** : pendant un chargement, les fenêtres Convois, Armée et Historique TDC et les onglets de la synthèse affichent le nombre de
   requêtes terminées sur celles prévues (`Progression`), sans aucune requête de plus.
-- **Téléphone** : sous 656 px de large (seuil du jeu), les fenêtres prennent la largeur de l'écran et les tableaux passent en tuiles
+- **Téléphone** : sous 656 px de large (seuil du jeu), les fenêtres prennent la largeur de l'écran et les tableaux passent en tuiles (celui de l'armée reste un tableau, resserré)
   (`css/mobile.css`). Sur téléphone, l'extension ne s'installe que dans Firefox pour Android.
 - **Affichage immédiat** : les fenêtres Convois et Armée et la page Commerce montrent dès l'ouverture les derniers chiffres
   connus du navigateur, signalés comme tels, puis les corrigent sur place une fois le jeu et le forum lus.
@@ -145,7 +145,7 @@ Pas de bundler : les scripts sont chargés dans l'ordre du `manifest.json` et pa
 | `js/boite/` | fenêtres ouvertes depuis le bandeau, et boîte Compte+ |
 | `js/page/` | enrichissement de chaque page du jeu (une classe par page) |
 | `js/content.js` | démarrage et table des routes (page du jeu → classe de page) |
-| `css/` | `allianzzz.css` (rangée en sections, avec un sommaire en tête), `historique.css`, `armee.css` |
+| `css/` | `allianzzz.css` (rangée en sections, avec un sommaire en tête), `historique.css`, `armee.css`, `tableaux.css` (présentation commune des tableaux), `mobile.css` |
 | `tests/` | tests automatiques (Node.js et jsdom), hors des paquets de l'extension |
 | `outils/` | production des paquets Chrome et Firefox, et de la page de confidentialité du site, hors des paquets de l'extension |
 | `site/` | site officiel <https://allianzzz.fr> (pages HTML et Caddy), hors des paquets ; après une modification de `CONFIDENTIALITE.md`, lancer `node outils/page-confidentialite.js` |

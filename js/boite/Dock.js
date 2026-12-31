@@ -39,6 +39,16 @@ class Dock
         Dock.appliquerPosition();
         // écran étroit : la barre passe en bas, et revient quand on repasse le seuil
         Dock._ecranEtroit.addEventListener("change", () => Dock.appliquerPosition());
+        window.addEventListener("resize", Dock.reserverPlace);
+        // contenu ajouté après coup : barre de défilement qui apparaît, page qui se décale
+        if(typeof ResizeObserver !== "undefined"){
+            let prevu = false;
+            new ResizeObserver(() => {
+                if(prevu) return;
+                prevu = true;
+                requestAnimationFrame(() => { prevu = false; Dock.reserverPlace(); });
+            }).observe(document.documentElement);
+        }
         // selon la pref on cache l'element : il apparait quand la souris approche du bord (à moins de 60 px),
         // seulement au franchissement de ce seuil (pas d'animation relancée à chaque mouvement)
         if(Dock.estMasquee()){
@@ -68,10 +78,26 @@ class Dock
     {
         const enBas = Dock.estEnBas(),
             $items = $("#o_bandeau").toggleClass("o_toolbarBas", enBas).toggleClass("o_toolbarDroite", !enBas).find(".o_toolbarItem");
+        Dock.reserverPlace();
         // écran tactile : pas de bulle, elle s'ouvrirait au toucher et resterait par-dessus la boîte
         if(Dock._tactile.matches) return;
         // barre à droite : bulles à gauche des icônes ; barre en bas : au-dessus
         Infobulle.attacher($items, {position : enBas ? "dessus" : "gauche"});
+    }
+    /**
+    * Largeur de la page du jeu recouverte par la barre toujours visible à droite (fenêtre trop étroite), donnée aux styles
+    * dans --o-reserve : les convois de la page Commerce et la synthèse s'arrêtent avant la barre.
+    */
+    static reserverPlace()
+    {
+        const barre = document.getElementById("o_bandeau"), centre = document.getElementById("centre");
+        let reserve = 0;
+        if(barre && centre && !Dock.estEnBas() && !Dock.estMasquee())
+            // bord droit de la page sans défilement horizontal, et sans la marge déjà réservée (elle ne déplace pas #centre)
+            reserve = Math.min(barre.offsetWidth, Math.max(0, Math.ceil(centre.getBoundingClientRect().right + window.scrollX - (document.documentElement.clientWidth - barre.offsetWidth))));
+        if(reserve === Dock._reserve) return;
+        Dock._reserve = reserve;
+        $("body").toggleClass("o_barreSurPage", reserve > 0)[0].style.setProperty("--o-reserve", reserve + "px");
     }
     /**
     * Vrai si la barre n'apparaît qu'à l'approche de la souris (préférence) ; jamais sur écran tactile, où rien ne l'appellerait.

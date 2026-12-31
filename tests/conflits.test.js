@@ -16,7 +16,7 @@ const selecteurs = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@(
     .flatMap((m) => decouper(m[1])).map((s) => s.trim()).filter(Boolean);
 // Règles qui visent volontairement un élément du jeu (documentées dans la feuille)
 const EXCEPTIONS = [/^#boiteComptePlus\b/];
-const propres = ["css/allianzzz.css", "css/armee.css", "css/historique.css"];
+const propres = ["css/allianzzz.css", "css/armee.css", "css/historique.css", "css/tableaux.css"];
 for(const feuille of propres){
     const libres = selecteurs(lire(feuille)).filter((s) => !/[.#]o_|\[id\^="o_/.test(s) && !EXCEPTIONS.some((e) => e.test(s)));
     verifier(feuille + " : chaque règle vise un élément d'Allianzzz (o_) ou une exception connue", libres.length === 0, libres.slice(0, 8).join(" | "));

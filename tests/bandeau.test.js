@@ -84,7 +84,7 @@ const $ = w.jQuery;
     const armee = new BoiteArmee();
     armee.afficher();
     await attendre(5);
-    verifier("Armée : tableau de l'armée complète", /Terrain/.test($("#o_boiteArmee").text()) && /Dôme/.test($("#o_boiteArmee").text()) && /En chasse/.test($("#o_boiteArmee").text()), $("#o_boiteArmee").text().slice(0, 300));
+    verifier("Armée : tableau de l'armée complète", /Terrain/.test($("#o_boiteArmee").text()) && /Dôme/.test($("#o_boiteArmee").text()) && /Chasse/.test($("#o_boiteArmee").text()), $("#o_boiteArmee").text().slice(0, 300));
     verifier("Armée : liens vers le journal et la page Armée", $("#o_boiteArmee a[href='fourmiliere.php#o_armee']").length === 1 && $("#o_boiteArmee a[href='Armee.php']").length === 1);
     $("#o_boiteArmeeActualiser").click();
     await attendre(5);

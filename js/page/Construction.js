@@ -56,6 +56,13 @@ class PageConstruction
                 if(!memeEvolution || !boite[start]) boite[start] = moment();
                 boite.sauvegarder()["maj" + type]();
             }
+        }else if(!evolution && boite[nom] && $(".ligneAmelioration").length && $("#boiteComptePlus").length){
+            // la page (bien lue : elle liste ses améliorations) ne montre plus rien en cours : évolution annulée depuis un
+            // autre appareil, oubliée avant qu'elle n'ajoute un niveau faux à son échéance
+            boite[nom] = "";
+            boite[exp] = 0;
+            boite[start] = 0;
+            boite.sauvegarder()["maj" + type]();
         }
         // Suppression de l'évolution en cours si on annule
         $(`a:contains('${lienAnnuler}')`).click(() => {

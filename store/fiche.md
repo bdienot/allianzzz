@@ -103,6 +103,20 @@ forum de l'alliance du joueur, dans le jeu. Rien n'est envoyé à l'auteur ni à
 > only runs on *.fourmizzz.fr and requires a game account. It reads game pages and posts convoy tracking messages on the
 > player's own alliance forum; nothing is sent to third parties.
 
+**Notes de la version 1.0.5** :
+
+> - Synthèse : les données connues s'affichent tout de suite, avec une barre de progression détaillée pendant la mise à jour,
+>   dans chaque onglet.
+> - Tableaux : même présentation partout, sur le modèle du tableau des convois de l'alliance.
+> - Convois : la quantité est dans le bouton, par exemple « Livrer 113k », et la colonne s'appelle « Place libre / capacité ».
+> - Armée : les colonnes Chasse, Attaque et Colonie sont toujours affichées, et le tableau s'ajuste à la largeur de l'écran,
+>   téléphone compris.
+> - Téléphone : tuiles des convois plus lisibles, avec le nom du joueur en plus gros.
+> - Journal de l'armée : les unités d'élite des rapports de combat sont lues correctement.
+> - Entrepôts : une construction ou une recherche annulée n'est plus comptée comme terminée.
+> - Historique du terrain : un rapport lu est enregistré tout de suite, même si vous changez de page.
+> - La barre de droite ne recouvre plus la page Commerce ni la synthèse.
+
 **Notes de la version 1.0.4** :
 
 > - Convois : plus de montant ni de bouton « Livrer » quand la place libre d'un membre est inconnue, pour ne pas envoyer du

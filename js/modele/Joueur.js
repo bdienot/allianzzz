@@ -125,7 +125,9 @@ class Joueur
     */
     static lireStockage()
     {
-        return Donnees.lireStockage(STOCKAGE.JOUEUR, {});
+        // profil d'un autre compte joué sur ce serveur avec ce navigateur : ignoré (niveaux, id et coordonnées relus)
+        const donnees = Donnees.lireStockage(STOCKAGE.JOUEUR, {}), moi = String((typeof monProfil !== "undefined" && monProfil && monProfil.pseudo) || $("#pseudo").text() || "").trim().toLowerCase();
+        return donnees && donnees.pseudo && moi && String(donnees.pseudo).trim().toLowerCase() !== moi ? {} : donnees;
     }
     /**
     * Enregistre le profil (id, coordonnées, niveaux) en gardant les autres données enregistrées.
@@ -136,7 +138,7 @@ class Joueur
     */
     sauvegarder(complements = {})
     {
-        const nouvellesDonnees = JSON.parse(JSON.stringify(this, ["id", "x", "y", "niveauConstruction", "niveauRecherche"]));
+        const nouvellesDonnees = JSON.parse(JSON.stringify(this, ["pseudo", "id", "x", "y", "niveauConstruction", "niveauRecherche"]));
         return Donnees.ecrireStockage(STOCKAGE.JOUEUR, {...Joueur.lireStockage(), ...complements, ...nouvellesDonnees});
     }
     getProfil()
@@ -261,7 +263,7 @@ class Joueur
         const parsed = typeof html === "string" ? Dom.parseHtml(html) : $(html);
         Joueur.lireNiveaux(parsed, this[cle]);
         const ligne = parsed.find("#centre strong").text(),
-            enCours = ligne.substring(2, ligne.indexOf(fin) - 1),
+            position = ligne.indexOf(fin), enCours = position > 2 ? ligne.substring(2, position - 1) : "",
             time = Temps.secondesRestantes(ligne);
         // si une évolution est en cours, les données expirent à sa fin : enregistrée comme le fait la boîte Compte+
         // (BoiteComptePlus.sauvegarder), sur une instance lue depuis le stockage (celle de la page n'existe pas encore)

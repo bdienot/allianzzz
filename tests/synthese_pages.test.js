@@ -31,6 +31,29 @@ page.analyserProductionLocale=function(){this.donneesRessources={stockNourriture
  chk('visite de construction.php : seule cette page est relue', JSON.stringify(requetes)==='["construction.php"]');
  const c=P.lireCache(); for(const k in c) c[k].t-=200000; w.sessionStorage.setItem(P.CLE_CACHE,JSON.stringify(c)); requetes=[];
  await p2.chargerDonneesReine(); chk('cache expiré après 2 min', JSON.stringify(requetes)==='["Reine.php"]');
+ // aperçu immédiat, progression réelle et données gardées quand une page ne répond plus
+ {
+  w.eval(fs.readFileSync(R+'/js/commun/Progression.js','utf8')+';window.Progression=Progression;');
+  const vieux=P.lireCache(); for(const k in vieux) vieux[k].t=0; w.sessionStorage.setItem(P.CLE_CACHE,JSON.stringify(vieux)); requetes=[];
+  const p4=new P(); p4.analyserProductionLocale=page.analyserProductionLocale;
+  p4.apercu();
+  chk('aperçu : dernières données connues, sans requête', requetes.length===0 && p4.donneesConstruction.liste[0].niveau===12 && p4.donneesReine[1].unites==='10 JSN' && p4.donneesRessources.ouvrieresNourriture===120 && p4.donneesRessources.stockNourriture===1);
+  p4.chargerDonneesJoueur=async function(){ this.joueurLu=true; return this.donneesJoueur={alliance:'A'}; };
+  const prog=new w.Progression(), vus=[]; let etapes=0;
+  prog._abonnes.set('t',()=>vus.push(prog.texte()));
+  await p4.charger(prog,()=>etapes++);
+  chk('progression : 4 pages et l\'API prévues, toutes terminées', prog.total===5 && prog.fait===5 && requetes.length===4);
+  chk('progression : le détail nomme ce qui est lu', ['Ressources','Reine','Constructions','Laboratoire'].every((n)=>vus.some((t)=>t.startsWith(n+' :'))));
+  chk('affichage corrigé après chaque lecture', etapes===5);
+  requetes=[]; const prog2=new w.Progression(); await p4.charger(prog2);
+  chk('pages fraîches : seule l\'API est prévue, aucune requête', prog2.total===1 && prog2.fait===1 && requetes.length===0);
+  const perime=P.lireCache(); for(const k in perime) perime[k].t=0; w.sessionStorage.setItem(P.CLE_CACHE,JSON.stringify(perime));
+  const ajax=$.ajax; $.ajax=()=>$.Deferred().reject().promise();
+  const p5=new P(); p5.analyserProductionLocale=page.analyserProductionLocale; p5.chargerDonneesJoueur=async function(){ this.joueurLu=false; };
+  const prog3=new w.Progression(); await p5.charger(prog3);
+  chk('page illisible : la dernière lecture reste affichée, progression terminée', p5.donneesConstruction.liste[0].niveau===12 && p5.donneesReine[1].unites==='10 JSN' && prog3.fait===5);
+  $.ajax=ajax;
+ }
  $.ajax=()=>$.Deferred().reject().promise(); w.sessionStorage.clear();
  const p3=Object.create(P.prototype); await p3.chargerDonneesRecherche();
  chk('page inaccessible : données vides', p3.donneesRecherche.liste.length===0);

@@ -15,9 +15,16 @@ class AnalyseMessagerie
     /**
      * @param {Progression} progression - Avancement des lectures (facultatif)
      */
-    constructor(progression = null)
+    constructor(progression = null, surConversation = null)
     {
         this._progression = progression;
+        /**
+         * Appelée après chaque conversation lue, avec ses entrées : résout vrai une fois celles-ci enregistrées
+         * (la conversation est alors retenue comme lue, même si la page est quittée avant la fin de l'analyse)
+         */
+        this._surConversation = surConversation;
+        // clés des entrées déjà enregistrées par surConversation
+        this._enregistrees = new Set();
         /**
          * Entrées extraites (clé : id du sous-message)
          */
@@ -113,6 +120,12 @@ class AnalyseMessagerie
         }
         const relecture = !localStorage.getItem(AnalyseMessagerie.CLE_RELECTURE_ARMEE),
             connues = relecture ? {} : Donnees.lireStockage(STOCKAGE.HISTORIQUE_CONVERSATIONS, {});
+        // relecture complète : les conversations connues sont oubliées d'abord, puis retenues une à une ; interrompue
+        // (page quittée), elle reprend où elle s'était arrêtée
+        if (relecture && this._surConversation) {
+            Donnees.ecrireStockage(STOCKAGE.HISTORIQUE_CONVERSATIONS, {});
+            localStorage.setItem(AnalyseMessagerie.CLE_RELECTURE_ARMEE, Date.now());
+        }
         const vues = {};
         const aTraiter = [];
 
@@ -128,12 +141,34 @@ class AnalyseMessagerie
         });
 
         this._progression?.prevoir(aTraiter.length, "Rapports de combat et de chasse");
-        const resultats = await Dom.executerParLots(aTraiter.map((t) => () => this.recupererDetailMessage(t.msgId, t.cible).finally(() => this._progression?.avancer())), 3);
+        const resultats = await Dom.executerParLots(aTraiter.map((t) => () => this.recupererDetailMessage(t.msgId, t.cible).then((lu) => this._retenir(t, vues[t.idConversation], lu)).finally(() => this._progression?.avancer())), 3);
         // une conversation dont la lecture a échoué sera retentée à la prochaine analyse
         aTraiter.forEach((t, i) => { if (resultats[i] === false) delete vues[t.idConversation]; });
         // retenues par enregistrerConversations, une fois les entrées enregistrées
         this._vues = vues;
         this._relecture = relecture;
+    }
+
+    /**
+     * Conversation lue : ses entrées sont enregistrées tout de suite (surConversation), puis elle est retenue comme lue.
+     *
+     * @private
+     * @return {Promise} le résultat de la lecture, inchangé
+     */
+    async _retenir(tache, signature, lu)
+    {
+        if (lu === false || !this._surConversation) return lu;
+        try {
+            // toutes les entrées lues et pas encore enregistrées : celles de cette conversation en font partie
+            const attente = Object.fromEntries(Object.entries(this._entrees).filter(([cle]) => !this._enregistrees.has(cle)));
+            if ((await this._surConversation(attente)) === true) {
+                Object.keys(attente).forEach((cle) => this._enregistrees.add(cle));
+                Donnees.ecrireStockage(STOCKAGE.HISTORIQUE_CONVERSATIONS, {...Donnees.lireStockage(STOCKAGE.HISTORIQUE_CONVERSATIONS, {}), [tache.idConversation]: signature});
+            }
+        } catch (erreur) {
+            console.warn("Allianzzz : rapports de la conversation", tache.msgId, "non enregistrés pour l'instant :", erreur);
+        }
+        return lu;
     }
 
     /**
@@ -318,7 +353,7 @@ class AnalyseMessagerie
         if (matchTerrain) {
             detail.qte = Texte.analyserNombre(matchTerrain[1]);
         }
-        const matchCible = texte.match(/Ces terres appartenaient à\s+([^.]+)/);
+        const matchCible = AnalyseMessagerie.pseudoPhrase(texte, /Ces terres appartenaient à\s+/);
         if (matchCible) {
             detail.cible = matchCible[1].trim();
         }
@@ -334,7 +369,7 @@ class AnalyseMessagerie
     {
         const texte = message.texte, html = message.html;
         detail.resultat = "réussi";
-        const matchCible = texte.match(/ressources appartenaient à\s+([^\.]+)/i);
+        const matchCible = AnalyseMessagerie.pseudoPhrase(texte, /ressources appartenaient à\s+/i);
         if (matchCible) {
             detail.cible = matchCible[1].trim();
         }
@@ -596,10 +631,22 @@ class AnalyseMessagerie
      * @param {String} objet - Objet de la conversation
      * @return {String|null}
      */
+    /**
+    * Pseudo écrit après une amorce, jusqu'à la fin de la phrase : un point suivi d'une espace ou de la fin du texte.
+    * Un point à l'intérieur du pseudo (« Jo.Bar ») en fait partie.
+    *
+    * @param {String} texte
+    * @param {RegExp} amorce texte qui précède le pseudo
+    * @return {Array|null} comme String.match : [texte trouvé, pseudo]
+    */
+    static pseudoPhrase(texte, amorce)
+    {
+        return String(texte || "").match(new RegExp(amorce.source + "(\\S+?)(?:\\.(?=\\s|$)|(?=\\s|$))", amorce.flags));
+    }
     static cibleRebellion(objet)
     {
         if (objet.includes("Rebellion réussie contre")) {
-            const matchCible = objet.match(/Rebellion réussie contre\s+([^.]+)/);
+            const matchCible = AnalyseMessagerie.pseudoPhrase(objet, /Rebellion réussie contre\s+/);
             if (matchCible) {
                 return matchCible[1].trim();
             }

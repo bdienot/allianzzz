@@ -61,7 +61,7 @@ class Historique
         // Initialiser le tableau des nouvelles données
         this._tabHistoTdc = {};
         this._chargement = null;
-        const analyse = new AnalyseMessagerie(this.progression), nouvelles = await analyse.analyserMessagerie(forcer);
+        const analyse = new AnalyseMessagerie(this.progression, (entrees) => this._enregistrerLues(entrees)), nouvelles = await analyse.analyserMessagerie(forcer);
         Object.assign(this._tabHistoTdc, nouvelles);
         if (Object.keys(this._tabHistoTdc).length > 0) {
             this.progression?.etape("Enregistrement des rapports");
@@ -77,6 +77,27 @@ class Historique
         }
         analyse.enregistrerConversations();
         return this._tabHistoTdc;
+    }
+
+    /**
+     * Enregistre tout de suite les entrées d'une conversation qui vient d'être lue (sans alliance : _finaliser la complète) :
+     * une analyse interrompue par un changement de page garde ce qu'elle a déjà lu. Écritures l'une après l'autre.
+     *
+     * @private
+     * @param {Object} entrees entrées de la conversation (clé : id du sous-message)
+     * @return {Promise<Boolean>} vrai une fois les entrées enregistrées (ou s'il n'y en a pas)
+     */
+    _enregistrerLues(entrees)
+    {
+        if (!Object.keys(entrees).length) return Promise.resolve(true);
+        const nouvelles = Texte.neutraliser(entrees);
+        this._ecritures = (this._ecritures || Promise.resolve()).then(() => Donnees.avecVerrou(StockageHistorique._cle(), async () => {
+            await StockageHistorique.ecrire(Historique.nettoyer(Historique.fusionner(await this.chargerHistorique(), nouvelles)));
+        })).then(() => true, (erreur) => {
+            console.warn("Allianzzz : rapports lus non enregistrés pour l'instant :", erreur);
+            return false;
+        });
+        return this._ecritures;
     }
 
     /**

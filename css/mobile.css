@@ -16,7 +16,7 @@
 @media (pointer:coarse) {.o_close::after {content:"";position:absolute;inset:-12px;}}
 
 /* téléphone couché : une boîte ne dépasse pas l'écran, un tableau trop large défile dedans */
-@media (max-width:950px) {.o_content {box-sizing:border-box;max-width:calc(100vw - 8px);} .o_ar_defile {overflow-x:auto;}}
+@media (max-width:950px) {.o_content {box-sizing:border-box;max-width:calc(100vw - 8px);}}
 
 @media (max-width:41em)
 {
@@ -31,32 +31,40 @@
     .o_chaineAlliance table button {min-height:32px !important;padding:0 14px !important;font-size:13px !important;}
 
     /* tuiles : cadre commun aux lignes de tous les tableaux ; un nombre n'est jamais coupé en deux */
-    :is(.o_chaineAlliance table, .o_histoTable, .o_ar_tableau, .o_ar_sorties, .o_livraisonsDirectes, .o_fm_pontes),
-    :is(.o_chaineAlliance table, .o_histoTable, .o_ar_tableau, .o_ar_sorties, .o_livraisonsDirectes, .o_fm_pontes) :is(tbody, tfoot, caption) {display:block;font-size:13px;}
-    :is(.o_chaineAlliance, .o_histoTable, .o_livraisonsDirectes, .o_fm_pontes) thead, tr.o_ar_entete {display:none !important;}
-    :is(.o_chaineAlliance tbody, .o_chaineAlliance tfoot, .o_ar_tableau, .o_ar_sorties, .o_livraisonsDirectes tbody, .o_fm_pontes tbody) tr {
+    :is(.o_chaineAlliance table, .o_histoTable, .o_ar_sorties, .o_livraisonsDirectes, .o_fm_pontes),
+    :is(.o_chaineAlliance table, .o_histoTable, .o_ar_sorties, .o_livraisonsDirectes, .o_fm_pontes) :is(tbody, tfoot, caption) {display:block;font-size:13px;}
+    :is(.o_chaineAlliance, .o_histoTable, .o_livraisonsDirectes, .o_fm_pontes) thead, .o_ar_sorties tr.o_ar_entete {display:none !important;}
+    :is(.o_chaineAlliance tbody, .o_chaineAlliance tfoot, .o_ar_sorties, .o_livraisonsDirectes tbody, .o_fm_pontes tbody) tr {
         display:grid;grid-template-columns:minmax(0, 1fr) auto;gap:5px 10px;align-items:start;margin:0 0 7px;padding:8px 10px;
         background:rgba(255, 250, 235, 0.4);border:1px solid rgba(189, 141, 70, 0.55);border-radius:8px;}
-    :is(.o_chaineAlliance, .o_histoTable, .o_ar_tableau, .o_ar_sorties, .o_livraisonsDirectes, .o_fm_pontes) :is(tbody, tfoot) td {display:block;padding:0;border:0;text-align:left;white-space:normal;}
-    :is(.o_chaineAlliance, .o_histoTable, .o_ar_tableau, .o_ar_sorties, .o_livraisonsDirectes) td:is(.o_cVide, :empty) {display:none;}
+    :is(.o_chaineAlliance, .o_histoTable, .o_ar_sorties, .o_livraisonsDirectes, .o_fm_pontes) :is(tbody, tfoot) td {display:block;padding:0;border:0;text-align:left;white-space:normal;}
+    :is(.o_chaineAlliance, .o_histoTable, .o_ar_sorties, .o_livraisonsDirectes) td:is(.o_cVide, :empty) {display:none;}
     .o_nombre, .o_chaine :is(b, .o_chaineCompteur span span, .o_chaineRoute > span), .o_histoTotal, .o_histoPar span, .o_ar_sorties td span[title] {white-space:nowrap;}
     /* libellé devant la valeur ; au-dessus d'elle dans les tuiles à colonnes */
-    :is(.o_chaineAlliance, .o_histoTable, .o_ar_tableau, .o_ar_sorties, .o_livraisonsDirectes) [data-t]::before {content:attr(data-t) " ";font-size:11px;font-weight:normal;opacity:0.75;}
+    :is(.o_chaineAlliance, .o_histoTable, .o_ar_sorties, .o_livraisonsDirectes) [data-t]::before {content:attr(data-t) " ";font-size:11px;font-weight:normal;opacity:0.75;}
     :is(.o_chaineAlliance, .o_ar_sorties, .o_parJour) [data-t]::before {display:block;}
 
-    /* chaîne de l'alliance : pseudo, place libre et part ; puis en route et reçu ; puis à livrer avec le bouton */
+    /* chaîne de l'alliance : pseudo et part ; puis place libre, en route et reçu en trois colonnes ; puis à livrer avec le bouton */
     .o_chaine {padding:10px;}
-    .o_chaineAlliance :is(tbody, tfoot) tr {grid-template-columns:minmax(0, 1fr) auto auto;gap:5px 7px;padding:7px 8px;}
+    .o_chaineAlliance :is(tbody, tfoot) tr {grid-template-columns:minmax(0, 1.2fr) minmax(0, 1.05fr) minmax(0, 1fr);gap:6px 0;align-items:stretch;padding:8px;}
     .o_chaineAlliance tbody tr.o_mienne {border:2px solid var(--o-couleur3, #bd8d46);}
-    .o_chaineAlliance :is(tbody, tfoot) td:first-child {grid-area:1 / 1;align-self:center;font-size:12px;font-weight:bold;overflow-wrap:anywhere;}
+    .o_chaineAlliance :is(tbody, tfoot) td:first-child {grid-area:1 / 1 / auto / span 2;align-self:center;padding-right:22px;font-size:16px;font-weight:bold;line-height:1.2;overflow-wrap:anywhere;}
     .o_chaineAlliance tfoot td:first-child {grid-column:1 / -1;}
-    .o_chaineAlliance tbody td:nth-child(2) {grid-area:1 / 3;font-size:11.5px;font-weight:bold;text-align:right;white-space:nowrap;}
-    .o_chaineAlliance tbody td:nth-child(3) {grid-area:1 / 2;font-size:11.5px;text-align:center;white-space:nowrap;}
-    .o_chaineAlliance td:is([data-t="Part du jour"], [data-t="Place libre / total"])::before {font-size:9px;}
-    .o_chaineAlliance td[data-t="En route"] {grid-area:2 / 1 / auto / span 2;}
-    .o_chaineAlliance td[data-t="Reçu"] {grid-area:2 / 3;font-size:11.5px;text-align:right;white-space:nowrap;}
+    .o_chaineAlliance tbody td:nth-child(2) {grid-area:1 / 2 / auto / -1;justify-self:end;font-size:12px;font-weight:bold;text-align:right;white-space:nowrap;}
+    .o_chaineAlliance td:is([data-t="Part du jour"], [data-t="Place libre / capacité"], [data-t="En route"], [data-t="Reçu"])::before {font-size:9.5px;white-space:nowrap;}
+    .o_chaineAlliance :is(tbody, tfoot) td:is([data-t="Place libre / capacité"], [data-t="En route"], [data-t="Reçu"]) {
+        padding:4px 2px;border-top:1px solid rgba(189, 141, 70, 0.45);font-size:12px;text-align:center;}
+    .o_chaineAlliance td[data-t="Place libre / capacité"] {grid-area:2 / 1;}
+    .o_chaineAlliance td[data-t="En route"] {grid-area:2 / 2;}
+    .o_chaineAlliance td[data-t="Reçu"] {grid-area:2 / 3;}
+    .o_chaineAlliance tbody td:is([data-t="En route"], [data-t="Reçu"]), .o_chaineAlliance tfoot td[data-t="Reçu"] {border-left:1px solid rgba(189, 141, 70, 0.45);}
+    .o_chaineAlliance tfoot td[data-t="En route"] {grid-column:1 / span 2;}
+    .o_chaineAlliance td[data-t="En route"] > span {white-space:normal;}
+    /* les trois colonnes sont toutes affichées dès que l'une est renseignée */
+    .o_chaineAlliance tbody tr:has(> td:is([data-t="Place libre / capacité"], [data-t="En route"], [data-t="Reçu"]):not(.o_cVide)) > td:is([data-t="Place libre / capacité"], [data-t="En route"], [data-t="Reçu"]) {display:block;}
     .o_chaineAlliance td.o_cALivrer, .o_chaineAlliance tfoot td[data-t="À livrer"] {position:relative;grid-area:3 / 1 / auto / -1;border-top:1px dashed rgba(189, 141, 70, 0.7);padding-top:5px;font-size:15px;font-weight:bold;}
     .o_chaineAlliance td.o_cALivrer small {font-size:12px;font-weight:normal;}
+    .o_chaineAlliance .o_livrerQte {display:none;}
     .o_chaineAlliance td.o_cALivrer .o_chaineAction {position:absolute;right:0;top:6px;margin:0;}
 
     /* historique des convois : une carte par jour, une tuile par convoi sous le nom du destinataire */
@@ -76,16 +84,19 @@
     .o_histoTable tfoot tr td {text-align:left;}
     .o_histoTable tfoot tr:first-child td {display:inline-block;margin-right:10px;}
 
-    /* armée : une tuile par unité, deux par rangée ; nom, total, puis chaque lieu avec son nombre */
-    table.o_ar_tableau > tbody {display:grid;grid-template-columns:repeat(auto-fill, minmax(140px, 1fr));gap:7px;}
-    table.o_ar_tableau > tbody > tr {display:flex;flex-direction:column;gap:2px;margin:0;padding:7px 8px;}
-    table.o_ar_tableau > tbody > tr:has(td[colspan]) {grid-column:1 / -1;}
-    :is(.o_ar_tableau, .o_ar_sorties) tr:nth-child(n) {background:rgba(255, 250, 235, 0.4);}
-    .o_ar_tableau tr.o_ar_stat:nth-child(n) {background:rgba(189, 141, 70, 0.22);}
-    .o_ar_tableau tr:nth-child(n) td {align-self:stretch;border:0;text-align:left;}
-    .o_ar_tableau tr:nth-child(n) td:first-child {font-size:12px;}
-    .o_ar_tableau tr td:last-child:not(:first-child) {order:1;font-size:14px;white-space:nowrap;}
-    .o_ar_tableau tr td[data-t]:not(.o_cVide) {order:2;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 6px;font-size:12px;white-space:nowrap;}
+    /* armée : le tableau reste un tableau, resserré ; lieux de garnison sans unité masqués, abréviations posées par VueArmee.ajuster */
+    .o_ar_tableau {font-size:12px;}
+    .o_ar_tableau td {padding:5px 3px;}
+    .o_ar_tableau td.o_ar_colVide {display:none;}
+    .o_ar_tableau td.o_left {white-space:normal;line-height:1.2;}
+    .o_ar_tableau tr.o_ar_entete td {font-size:10px;white-space:normal;vertical-align:bottom;}
+    .o_ar_large {font-size:11px;}
+    .o_ar_large td {padding:5px 2px;}
+    .o_ar_large .o_ar_nb::before {font-size:11px;}
+    .o_ar_serre tr.o_ar_entete td {font-size:9px;}
+    .o_ar_serre td {padding:5px 1px;}
+    .o_ar_serre :is(.o_ar_nb, .o_ar_nom)::before {font-size:10px;}
+    .o_ar_sorties tr:nth-child(n) {background:rgba(255, 250, 235, 0.4);}
     /* sorties, bilan et journal : intitulé, dates et durée, puis composition */
     .o_ar_sorties tr {grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);}
     .o_ar_sorties:not(.o_ar_journal, .o_ar_bilan) tr {grid-template-columns:minmax(0, 1fr) auto;gap:5px 6px;}

@@ -236,7 +236,8 @@ class ApiFourmizzz
             return cache;
         };
         // vérification récente : rien à demander au serveur
-        if(meta && Date.now() - meta.verifieLe < ApiFourmizzz.DELAI_VERIFICATION){
+        // (ou téléchargement échoué il y a peu : le cache sert en attendant, sans nouvel essai à chaque appel)
+        if(meta && (Date.now() - meta.verifieLe < ApiFourmizzz.DELAI_VERIFICATION || Math.abs(Date.now() - (meta.echecLe || 0)) < ApiFourmizzz.PAUSE_ECHEC)){
             if(!avecDonnees) return undefined;
             const cache = await lireCache();
             if(cache) return cache;
@@ -287,6 +288,7 @@ class ApiFourmizzz
             if(avecDonnees && !ancien) ancien = await lireAncien();
             if(ancien || (!avecDonnees && meta && await ApiFourmizzz._existeSur("cache", "data:" + type))){
                 console.warn("Allianzzz : téléchargement de l'export impossible, utilisation du cache.", erreur);
+                await ApiFourmizzz._ecrireSur("cache", "meta:" + type, {...meta, echecLe : Date.now()});
                 return avecDonnees ? ancien : undefined;
             }
             throw erreur;
@@ -554,6 +556,8 @@ class ApiFourmizzz
 ApiFourmizzz.VERSION_BASE = 2;
 ApiFourmizzz.ATTENTE_BLOCAGE = 10000;
 ApiFourmizzz.DELAI_VERIFICATION = 60 * 60 * 1000;
+// après un téléchargement échoué, délai avant un nouvel essai (ms)
+ApiFourmizzz.PAUSE_ECHEC = 10 * 60 * 1000;
 ApiFourmizzz._memo = {};
 ApiFourmizzz._memoVerif = {};
 // paquets de l'index des joueurs (~160 joueurs, ~35 Ko par paquet pour 40 000 joueurs)

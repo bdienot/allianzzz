@@ -9,9 +9,17 @@
 .o_ar_journal td {vertical-align:top;}
 .o_ar_journal td:first-child, .o_ar_journal td:nth-child(5) {white-space:normal;}
 .o_ar_journal td:last-child {white-space:nowrap;}
-.o_ar_bloc {overflow-x:auto;}
+.o_ar_bloc, .o_ar_defile {overflow-x:auto;}
+/* largeur insuffisante (VueArmee.ajuster) : nombres abrégés, puis noms abrégés ; le texte exact reste dans la page */
+.o_ar_large .o_ar_nb, .o_ar_serre .o_ar_nom {font-size:0;}
+.o_ar_large .o_ar_nb::before, .o_ar_serre .o_ar_nom::before {content:attr(data-court);font-size:12px;}
+.o_ar_serre td.o_left img {display:none;}
+/* onglet Armée de la synthèse : toute la largeur */
+#o_fm_contenuArmee .o_fm_bloc {max-width:none;box-sizing:border-box;}
 .o_ar_tableau tr:nth-child(even), .o_ar_sorties tr:nth-child(even) {background:rgba(0, 0, 0, 0.05);}
 .o_ar_tableau tr.o_ar_stat td {border-top:1px solid var(--o-couleur3, #dee2e6);}
+/* séparations verticales discrètes entre les colonnes de l'armée */
+.o_ar_tableau td + td {border-left:1px solid rgba(189, 141, 70, 0.35);}
 .o_ar_tableau td.o_right, .o_ar_sorties td.o_right {text-align:right;}
 .o_ar_tableau td.o_left, .o_ar_sorties td.o_left {text-align:left;}
 .o_ar_titre td {padding-top:8px;}

@@ -1,0 +1,34 @@
+/* Présentation commune des tableaux de l'extension, sur le modèle de la chaîne de l'alliance (.o_chaineAlliance table) :
+   cadre arrondi, bandeau de titres, fine ligne entre les lignes, total séparé. Hors téléphone : les tableaux y sont
+   présentés en tuiles (css/mobile.css). Chargé après les autres feuilles, avant mobile.css. */
+@media not all and (max-width:41em) {
+    :is(.o_livraisonsDirectes, .o_tdcTable, .o_ar_tableau, .o_ar_sorties, .o_fm_table, .o_fm_ressources), #o_histo .o_histo_tableau {
+        border:1px solid var(--o-couleur3, #bd8d46);border-radius:6px;border-collapse:separate;border-spacing:0;overflow:hidden;
+        background:rgba(255, 255, 255, 0.35);box-shadow:none;font-size:12px;line-height:1.4;
+    }
+    :is(.o_livraisonsDirectes, .o_tdcTable, .o_ar_tableau, .o_ar_sorties, .o_fm_table, .o_fm_ressources) :is(th, td), #o_histo .o_histo_tableau :is(th, td) {
+        box-sizing:border-box;padding:3px 7px;vertical-align:middle;border-bottom:0;
+    }
+    /* bandeau de titres */
+    :is(.o_livraisonsDirectes, .o_tdcTable, .o_fm_table, .o_fm_ressources) thead :is(th, td), :is(.o_ar_tableau, .o_ar_sorties) tr.o_ar_entete td, #o_histo .o_histo_tableau thead th {
+        background:var(--o-couleur2, #c9ad63);font-size:12px;font-weight:bold;
+    }
+    :is(.o_livraisonsDirectes, .o_tdcTable, .o_fm_table, .o_fm_ressources) thead tr, #o_histo .o_histo_tableau thead tr {background:none;border:0;}
+    /* une fine ligne entre les lignes, sans alternance de fonds */
+    :is(.o_livraisonsDirectes, .o_tdcTable, .o_ar_tableau, .o_ar_sorties, .o_fm_table, .o_fm_ressources) tbody tr:not(:first-child) td, #o_histo .o_histo_tableau tbody tr:not(:first-child) td {
+        border-top:1px solid rgba(189, 141, 70, 0.45);
+    }
+    :is(.o_ar_tableau, .o_ar_sorties) tr:nth-child(even), :is(.o_livraisonsDirectes, .o_tdcTable) tr.ligne_paire, #o_histo .o_histo_tableau .o_histo_ligne {background:none !important;}
+    #o_histo .o_histo_tableau .o_histo_ligne:hover {background:rgba(189, 141, 70, 0.15) !important;}
+    /* nombres alignés à droite, chiffres de même largeur */
+    :is(.o_livraisonsDirectes, .o_tdcTable, .o_ar_tableau, .o_ar_sorties, .o_fm_table, .o_fm_ressources) :is(th, td).o_right {text-align:right;font-variant-numeric:tabular-nums;}
+    :is(.o_livraisonsDirectes, .o_tdcTable) :is(th, td):not(.o_right) {text-align:left;}
+    .o_livraisonsDirectes :is(th, td) + :is(th, td) {padding-left:7px;}
+    /* total */
+    :is(.o_livraisonsDirectes, .o_tdcTable, .o_fm_table) tfoot td {font-weight:bold;border-top:1px solid var(--o-couleur3, #bd8d46);}
+    /* titres de groupe dans un tableau (sorties par type, armées en colonie) */
+    .o_ar_sorties tr.o_ar_titre td {background:rgba(189, 141, 70, 0.18);padding-top:4px;padding-bottom:4px;}
+    /* lignes à jauge de la synthèse : un peu plus d'air */
+    .o_fm_activites td {padding:6px 8px;}
+    .o_fm_ressources {margin-bottom:15px;}
+}

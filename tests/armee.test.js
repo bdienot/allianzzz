@@ -141,7 +141,7 @@ const CLE = "chrome:allianzzz_armee_S4";
             verifier("colonies : troupes de chaque colonie, zéro sans troupe", lues.length === 2 && lues[0].nom === "Sam" && lues[0].unite[0] === 323855307 && lues[0].unite[2] === 156327 && lues[0].unite[11] === 6 && lues[0].unite[13] === 610444 && lues[1].nom === "Vide" && lues[1].unite.every((nb) => nb === 0), JSON.stringify(lues));
             verifier("colonie : liste illisible, composition inconnue", pageColo(["Sam", "12 Licornes"])[0].unite === null);
             const vide = new Array(14).fill(0), compte = {garnison : unite(5), lieux : [unite(5), vide, vide], chasse : vide, attaque : vide, colonie : lues[0].unite};
-            verifier("tableau : colonne « En colonie » seulement avec une armée en colonie", /En colonie/.test(VA.tableau(compte)) && !/En colonie/.test(VA.tableau({...compte, colonie : vide})) && /Armées en colonie \(1\)/.test(VA.sorties([], [lues[0]])));
+            verifier("tableau : colonnes Chasse, Attaque et Colonie toujours présentes, même vides", /Colonie/.test(VA.tableau(compte)) && /<td class="o_right">Chasse<\/td><td class="o_right">Attaque<\/td><td class="o_right">Colonie<\/td>/.test(VA.tableau({...compte, colonie : vide})) && /Armées en colonie \(1\)/.test(VA.sorties([], [lues[0]])));
             // rappel fait depuis un autre appareil : l'armée disparue de la colonie est celle des renforts inconnus
             TD.sauvegarder([]);
             TD.synchroniserColonies(lues, T0 - 1000);
@@ -213,8 +213,8 @@ const CLE = "chrome:allianzzz_armee_S4";
     vue.html(VA.tableau(compte));
     const cellules = (tr) => w.$(tr).children("td").map((i, td) => w.$(td).text().trim()).get();
     const ligneJsn = cellules(vue.find("tr").eq(1)), entete = cellules(vue.find("tr").eq(0));
-    verifier("tableau : colonnes Terrain, Dôme, Loge, En chasse, En attaque, Total", entete.join("|") == "Unités|Terrain|Dôme|Loge|En chasse|En attaque|Total", entete.join("|"));
-    verifier("tableau : JSN en loge + en chasse = total", ligneJsn[0] == "Jeune Soldate Naine" && ligneJsn[3].replace(/\D/g, "") == "122826676" && ligneJsn[4].replace(/\D/g, "") == "250000" && ligneJsn[6].replace(/\D/g, "") == "123076676", ligneJsn.join("|"));
+    verifier("tableau : colonnes Terrain, Dôme, Loge, Chasse, Attaque, Colonie, Total", entete.join("|") == "Unités|Terrain|Dôme|Loge|Chasse|Attaque|Colonie|Total", entete.join("|"));
+    verifier("tableau : JSN en loge + en chasse = total", ligneJsn[0] == "Jeune Soldate Naine" && ligneJsn[3].replace(/\D/g, "") == "122826676" && ligneJsn[4].replace(/\D/g, "") == "250000" && ligneJsn[7].replace(/\D/g, "") == "123076676", ligneJsn.join("|"));
     verifier("tableau : seules les unités possédées sont listées (JSN, SN) + 5 lignes de forces", vue.find("tr").length == 1 + 2 + 5, vue.find("tr").length);
     const conso = cellules(vue.find("tr").last());
     // loge 15 % : (122 826 676 × 16 + 2 569 × 20) × 0,15 ; chasse 5 % : 250 000 × 16 × 0,05 ; attaque 5 % : 40 × 20 × 0,05

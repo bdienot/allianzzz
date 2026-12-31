@@ -47,21 +47,43 @@ class RequeteJeu
             const {options, resolve, reject, suivi} = RequeteJeu._file.shift();
             if(suivi) suivi.attente(0);
             RequeteJeu._signaler();
-            const depuis = Date.now() - RequeteJeu._derniere;
-            if(depuis < RequeteJeu.DELAI_MINIMAL)
+            // dernière requête de cet onglet ou d'un autre (date partagée), ou chargement de la page elle-même
+            for(let essais = 0 ; essais < 5 ; essais++){
+                const depuis = Date.now() - RequeteJeu._precedente();
+                if(depuis >= RequeteJeu.DELAI_MINIMAL || depuis < 0) break;
                 await new Promise((r) => setTimeout(r, RequeteJeu.DELAI_MINIMAL - depuis));
+            }
+            RequeteJeu._noter();
             try{
                 resolve(await Promise.resolve($.ajax(options)));
             }catch(erreur){
                 reject(erreur);
             }finally{
-                RequeteJeu._derniere = Date.now();
+                RequeteJeu._noter();
             }
         }
         RequeteJeu._active = false;
     }
 }
+/**
+* Moment (ms) de la dernière requête au jeu connue : de cet onglet, d'un autre onglet du même serveur, ou chargement de la page.
+*/
+RequeteJeu._precedente = function()
+{
+    let partagee = 0;
+    try{ partagee = parseInt(localStorage.getItem(RequeteJeu.CLE)) || 0; }catch(e){}
+    // date en avance (horloge modifiée) : ignorée, elle bloquerait la file
+    if(partagee > Date.now() + RequeteJeu.DELAI_MINIMAL) partagee = 0;
+    return Math.max(RequeteJeu._derniere, partagee);
+};
+RequeteJeu._noter = function()
+{
+    RequeteJeu._derniere = Date.now();
+    try{ localStorage.setItem(RequeteJeu.CLE, String(RequeteJeu._derniere)); }catch(e){}
+};
+RequeteJeu.CLE = "allianzzz_derniereRequete";
 RequeteJeu.DELAI_MINIMAL = 2000;
 RequeteJeu._file = [];
 RequeteJeu._active = false;
-RequeteJeu._derniere = 0;
+// la page vient d'être demandée au jeu : la première requête de l'extension attend aussi
+RequeteJeu._derniere = typeof performance !== "undefined" && performance.timeOrigin ? Math.round(performance.timeOrigin) : 0;
