@@ -57,8 +57,8 @@ Code source (licence GPL v3) : https://github.com/bdienot/allianzzz
   5. `5-membres-synthese.png` : la liste des membres et la Synthèse
 - **Petite image promotionnelle** (440 × 280) : `store/images/promo-440x280.png`.
 
-Les pseudos et l'alliance y sont remplacés, ainsi que la place libre de quelques membres. Retirez les anciennes captures :
-elles montrent les demandes de convois, supprimées en 1.0.2.
+Captures de la version 1.0.5. Les pseudos et l'alliance y sont remplacés ; les chiffres sont ceux du jeu. Retirez les
+anciennes captures : elles montrent l'ancienne présentation des tableaux.
 
 ## Onglet « Pratiques de confidentialité »
 
