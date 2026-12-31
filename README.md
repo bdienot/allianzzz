@@ -54,13 +54,13 @@ données → Exporter**, puis **Importer…** dans la nouvelle installation.
 La production de bois de l'alliance (terrain de chasse × 48 par jour) est partagée en parts égales : chaque membre a une
 part du jour à recevoir ou à envoyer. Il n'y a pas de demande : seules les livraisons comptent, au jour de leur arrivée
 (heure de Paris). La part est indicative ; tout ce qui est livré est compté, en dessous ou au-dessus.
-- **Tableau de la chaîne** (page Commerce et boîte Convois) : pour chaque membre, sa part, la place libre et le total de son entrepôt,
+- **Tableau de la chaîne** (page Convois et boîte Convois) : pour chaque membre, sa part, la place libre et le total de son entrepôt,
   le bois reçu aujourd'hui, les convois en route (bois, heure d'arrivée, expéditeur) et ce qu'il est encore utile de livrer.
 - **À livrer** : ce qui manque à la part, sans dépasser la place libre, une fois déduit tout ce qui est en route, même pour
   demain. La place est inconnue pour un joueur sans l'extension : seule sa part théorique est affichée, sans montant à livrer.
 - **« Livrer »** relit le forum, puis remplit le formulaire du jeu selon votre stock et vos ouvrières ; vous lancez le convoi.
 - **Convois repérés** : avec l'extension, l'expéditeur note chaque convoi envoyé à un membre, avec ou sans « Livrer » ; le
-  destinataire note ceux que son expéditeur n'a pas notés, en route (page Commerce, « Vous allez recevoir … ») ou reçus
+  destinataire note ceux que son expéditeur n'a pas notés, en route (page Convois, « Vous allez recevoir … ») ou reçus
   (messages du jeu, relus au plus toutes les 2 minutes, sur 6 jours). Vu des deux côtés, un convoi ne compte qu'une
   fois. Seul un convoi entre deux joueurs sans l'extension reste invisible.
 - **Corrections** : un convoi annulé est retiré ; si la quantité reçue diffère de celle notée, la quantité reçue la remplace.
@@ -84,7 +84,7 @@ Tout est rangé sur le forum de l'alliance, dans la section visible « Convois A
 
 ### Bandeau d'icônes ###
 Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'importe quelle page :
-- **Convois** : votre part du jour et la chaîne de l'alliance, comme sur la page Commerce. « Livrer » ouvre la page Commerce avec
+- **Convois** : votre part du jour et la chaîne de l'alliance, comme sur la page Convois. « Livrer » ouvre la page Convois avec
   le formulaire rempli. Une pastille additionne les membres à livrer et les convois en route vers vous.
 - **Armée** : armée complète (terrain, dôme, loge, chasses, attaques) et sorties en cours.
 - **Historique TDC** : terrain actuel, variation sur 24 heures, 7 et 30 jours, derniers événements.
@@ -127,7 +127,7 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
   requêtes terminées sur celles prévues (`Progression`), sans aucune requête de plus.
 - **Téléphone** : sous 656 px de large (seuil du jeu), les fenêtres prennent la largeur de l'écran et les tableaux passent en tuiles (celui de l'armée reste un tableau, resserré)
   (`css/mobile.css`). Sur téléphone, l'extension ne s'installe que dans Firefox pour Android.
-- **Affichage immédiat** : les fenêtres Convois et Armée et la page Commerce montrent dès l'ouverture les derniers chiffres
+- **Affichage immédiat** : les fenêtres Convois et Armée et la page Convois montrent dès l'ouverture les derniers chiffres
   connus du navigateur, signalés comme tels, puis les corrigent sur place une fois le jeu et le forum lus.
 
 ## Organisation du code ##

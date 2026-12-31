@@ -23,8 +23,8 @@ L'extension agit uniquement sur les pages `https://*.fourmizzz.fr`. Pour fonctio
 - la liste des membres de votre alliance (pseudo, rang, terrain, activité) ;
 - les rapports de combat et de chasse de votre messagerie de jeu, pour l'historique du terrain de chasse ;
 - les messages « Convoi reçu » de votre messagerie de jeu (expéditeur, quantités, heure), quand vous ouvrez la page
-  Commerce ou la fenêtre Convois ;
-- les convois en cours de la page Commerce (joueur, quantités, durée) ;
+  Convois du jeu ou la fenêtre Convois ;
+- les convois en cours de la page Convois (joueur, quantités, durée) ;
 - les sujets de la section « Convois Allianzzz » du forum de votre alliance ;
 - les exports publics de l'API de Fourmizzz (classements des joueurs et des alliances).
 
@@ -63,7 +63,7 @@ L'extension n'envoie des données qu'aux serveurs du jeu :
 - automatiquement, elle écrit sur le forum de votre alliance :
   - **la place libre et la capacité de vos entrepôts de bois et de pommes**, avec l'heure et la version de l'extension, dans votre message du sujet
     « *** STOCKAGE *** », modifié quand elles changent, depuis n'importe quelle page du jeu ;
-  - **les convois entre vous et les membres de votre alliance**, quand vous ouvrez la page Commerce ou la fenêtre Convois : ceux que vous avez envoyés, et ceux qui sont en route vers
+  - **les convois entre vous et les membres de votre alliance**, quand vous ouvrez la page Convois ou la fenêtre Convois : ceux que vous avez envoyés, et ceux qui sont en route vers
     vous ou reçus et que leur expéditeur n'a pas notés. L'expéditeur, le destinataire, les quantités et l'heure d'arrivée
     sont écrits dans le journal de la semaine, qui peut être un de vos anciens sujets de cette section, renommé. Un convoi
     annulé, ou reçu avec une autre quantité, est retiré par un message ;
