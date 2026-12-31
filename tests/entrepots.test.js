@@ -6,7 +6,6 @@ function fenetre(fichiers)
 {
     const w = new JSDOM('<!DOCTYPE html><body></body>', {runScripts: 'outside-only', url: 'https://s1.fourmizzz.fr/alliance.php'}).window;
     for(const f of [require.resolve('jquery'), require.resolve('moment'), require.resolve('numeral')]) w.eval(fs.readFileSync(f, 'utf8'));
-    w.eval(fs.readFileSync(R + '/js/lib/moment-duration-format.js', 'utf8'));
     w.eval(`var TOAST_SUCCESS = {}, TOAST_ERROR = {}; var monProfil = {parametre : {forumMembre : {valeur : 42}}, niveauConstruction : new Array(13).fill(-1)};`);
     const src = require('./outils/constantes')(R) + fichiers.map((f) => fs.readFileSync(R + '/' + f, 'utf8')).join('\n;\n'); // L3 : CONSTR / RECH / NB_UNITES
     const classes = [...src.matchAll(/^class (\w+)/gm)].map((m) => `window.${m[1]} = ${m[1]};`).join('');

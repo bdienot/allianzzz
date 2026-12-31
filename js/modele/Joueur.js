@@ -196,9 +196,27 @@ class Joueur
         if(data.hasOwnProperty(cle))
             this[cle] = data[cle];
         // -1 : jamais lu ; null : page lue sans ses niveaux
-        if(this[cle].every((elt) => elt === null || !(Number(elt) >= 0)))
-            return RequeteJeu.fetch({url : location.origin + "/" + page});
-        return null;
+        if(!this.niveauxInconnus(cle)) return null;
+        // page déjà demandée sans succès il y a peu : pas redemandée à chaque page du jeu
+        if(Math.abs(Date.now() - (Number(localStorage.getItem(Joueur.CLE_ECHEC + cle)) || 0)) < Joueur.PAUSE_ECHEC) return null;
+        return RequeteJeu.fetch({url : location.origin + "/" + page});
+    }
+    niveauxInconnus(cle)
+    {
+        return this[cle].every((elt) => elt === null || !(Number(elt) >= 0));
+    }
+    /**
+    * Après la lecture des pages au démarrage : retient l'échec si des niveaux restent inconnus (page illisible, erreur
+    * réseau), pour ne réessayer que PAUSE_ECHEC plus tard. Une page quittée avant la réponse ne compte pas.
+    */
+    noterNiveaux()
+    {
+        for(const cle of ["niveauConstruction", "niveauRecherche"]){
+            if(this.niveauxInconnus(cle)){
+                if(!localStorage.getItem(Joueur.CLE_ECHEC + cle) || Math.abs(Date.now() - Number(localStorage.getItem(Joueur.CLE_ECHEC + cle))) >= Joueur.PAUSE_ECHEC) localStorage.setItem(Joueur.CLE_ECHEC + cle, String(Date.now()));
+            }else localStorage.removeItem(Joueur.CLE_ECHEC + cle);
+        }
+        return this;
     }
     /**
     * Récupére les niveaux des constructions du joueur ainsi que la construction en cours.
@@ -299,3 +317,6 @@ class Joueur
         return ApiFourmizzz.rechercher(elt);
     }
 }
+// niveaux restés inconnus après une lecture : date du dernier essai, et délai avant le suivant
+Joueur.CLE_ECHEC = "allianzzz_echec_";
+Joueur.PAUSE_ECHEC = 10 * 60 * 1000;

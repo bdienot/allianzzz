@@ -446,6 +446,10 @@ class ApiFourmizzz
                     if(entree && entree.length > 2) joueur = entree[2];
                     else if(entree) lireParId(entree[1]);
                 };
+            }else if(champ === "colonies"){
+                // nombre de colonies par colonisateur ; index écrit avant ce compte : inutilisable pour lui
+                const requete = store.get("colonies");
+                requete.onsuccess = () => {joueur = requete.result ? requete.result[valeur] || 0 : undefined;};
             }else lireParId(valeur);
             transaction.oncomplete = () => {
                 const v = version.result ? version.result.v : null;
@@ -460,7 +464,7 @@ class ApiFourmizzz
     * en cas d'échec, l'ancien index reste intact. Mêmes règles que _indexJoueurs (le dernier joueur d'un pseudo ou d'un id l'emporte).
     *
     * Les joueurs sont rangés par paquets (quelques centaines d'écritures au lieu d'une par joueur, bien plus rapide) :
-    * "i:n" → [joueur, ...] (paquet de l'id), "p:n" → [[pseudo en minuscules, id], ...] (paquet du pseudo ;
+    * "colonies" → {id du colonisateur : nombre de colonies}, "i:n" → [joueur, ...] (paquet de l'id), "p:n" → [[pseudo en minuscules, id], ...] (paquet du pseudo ;
     * le joueur est recopié en 3e position si son id est aussi porté par un autre joueur), "version" → {v}.
     */
     static _ecrireIndexJoueurs(version, joueurs)
@@ -474,12 +478,17 @@ class ApiFourmizzz
             if(!seaux.has(cle)) seaux.set(cle, []);
             seaux.get(cle).push(element);
         };
-        for(const joueur of parId.values()) ajouter("i:" + ApiFourmizzz._seau(String(joueur.id)), joueur);
+        const colonies = {};
+        for(const joueur of parId.values()){
+            ajouter("i:" + ApiFourmizzz._seau(String(joueur.id)), joueur);
+            if(joueur.masterPlayerId) colonies[joueur.masterPlayerId] = (colonies[joueur.masterPlayerId] || 0) + 1;
+        }
         for(const [cle, joueur] of parPseudo) ajouter("p:" + ApiFourmizzz._seau(cle), parId.get(joueur.id) === joueur ? [cle, joueur.id] : [cle, joueur.id, joueur]);
         return ApiFourmizzz._operation("indexJoueurs", "readwrite", (s, transaction) => {
             try{
                 s.clear();
                 for(const [cle, seau] of seaux) s.put(seau, cle);
+                s.put(colonies, "colonies");
                 s.put({v : version}, "version");
             }catch(erreur){
                 transaction.abort();
@@ -520,6 +529,13 @@ class ApiFourmizzz
     */
     static async nombreColonies(id)
     {
+        // compte gardé dans l'index persistant : sans relire tout l'export des joueurs (plusieurs Mo)
+        if(!ApiFourmizzz._memo.players){
+            try{
+                const nombre = await ApiFourmizzz._lireIndexJoueurs("colonies", String(id));
+                if(Number.isFinite(nombre)) return nombre;
+            }catch(erreur){ /* index illisible : chemin complet */ }
+        }
         return (await ApiFourmizzz._indexJoueurs()).liste.filter((joueur) => String(joueur.masterPlayerId) === String(id)).length;
     }
     /**

@@ -652,6 +652,18 @@ class TroupesDehors
     {
         return {garnison : TroupesDehors.lireArmee(page), lieux : [1, 2, 3].map((lieu) => TroupesDehors.lireArmee(page, lieu))};
     }
+    /**
+    * Ressources.php lue par un autre service (synthèse) : ses chasses sont gardées comme si lirePages l'avait lue, pour
+    * ne pas redemander la même page au jeu.
+    */
+    static retenirRessources(page, t = Date.now())
+    {
+        if(!page.find(TroupesDehors.REPERE_RESSOURCES).length) return;
+        let cache = {};
+        try{ cache = JSON.parse(sessionStorage.getItem(CLE_PAGES_TROUPES)) || {}; }catch(e){}
+        cache.ressources = {t, chasses : TroupesDehors.extraireChasses(page, t)};
+        TroupesDehors.memoriserPages(cache);
+    }
     static memoriserPages(cache)
     {
         try{ sessionStorage.setItem(CLE_PAGES_TROUPES, JSON.stringify(cache)); }catch(e){}
@@ -738,7 +750,11 @@ class TroupesDehors
     */
     static synchroniserPage()
     {
-        const t = Date.now();
+        // une seule fois, à l'instant du chargement : relue plus tard (fenêtre Armée ouverte sur une page restée affichée),
+        // la liste passerait pour celle du moment, et une sortie lancée depuis dans un autre onglet pour annulée
+        if(TroupesDehors._pageLue) return;
+        TroupesDehors._pageLue = true;
+        const t = TroupesDehors.CHARGEMENT;
         let cache = null;
         try{ cache = JSON.parse(sessionStorage.getItem(CLE_PAGES_TROUPES)) || {}; }catch(e){ cache = {}; }
         if(location.pathname === "/Armee.php" && $(TroupesDehors.REPERE_ARMEE).length){
@@ -799,13 +815,18 @@ class TroupesDehors
                 e.preventDefault();
                 etat = "lecture";
                 const bouton = e.originalEvent && e.originalEvent.submitter;
-                Promise.resolve(RequeteJeu.fetch({url : location.origin + "/Armee.php", timeout : 4000}))
-                    .then((html) => TroupesDehors.enregistrerChasse(TroupesDehors.lireArmee(Dom.parseHtml(html), 1), terrain))
+                // lecture prioritaire, et la chasse part au bout de 3 secondes quoi qu'il arrive : l'attente dans la file
+                // (messagerie ou forum en cours de lecture) ne retient pas le clic du joueur
+                const partir = () => {
+                    if(etat !== "lecture") return;
+                    etat = "envoi";
+                    form.requestSubmit(bouton || undefined);
+                };
+                setTimeout(partir, TroupesDehors.ATTENTE_CHASSE);
+                Promise.resolve(RequeteJeu.fetch({url : location.origin + "/Armee.php", timeout : 4000, priorite : true}))
+                    .then((html) => { if(etat === "lecture") TroupesDehors.enregistrerChasse(TroupesDehors.lireArmee(Dom.parseHtml(html), 1), terrain); })
                     .catch(() => {})
-                    .finally(() => {
-                        etat = "envoi";
-                        form.requestSubmit(bouton || undefined);
-                    });
+                    .finally(partir);
             });
         });
     }
@@ -815,3 +836,7 @@ TroupesDehors.REPERE_ARMEE = "table.simulateur";
 TroupesDehors.REPERE_RESSOURCES = "#boite_tdc";
 // sans colonie, la page du jeu n'a que son menu
 TroupesDehors.REPERE_COLONIES = ".caseColonie, #menu";
+// instant du chargement de la page : celui des listes qu'elle affiche
+TroupesDehors.CHARGEMENT = Date.now();
+// sans Compte+, délai au bout duquel une chasse part même si la page Armée n'a pas pu être relue (ms)
+TroupesDehors.ATTENTE_CHASSE = 3000;

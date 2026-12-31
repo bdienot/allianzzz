@@ -13,7 +13,7 @@ w.HTMLElement.prototype.scrollIntoView = function(){ w.defile = (w.defile || 0) 
 w.confirm = () => true;
 require("./outils/faux_chrome_storage")(w);
 const lancer = (f, src) => vm.runInContext(src, ctx, {filename : f});
-for(const f of ["jquery.min.js", "../compat.js", "numeral.js", "numeral-locale-fr.js", "moment.min.js", "moment-locale-fr.js", "moment-duration-format.js"])
+for(const f of ["jquery.min.js", "../compat.js", "numeral.js", "numeral-locale-fr.js", "moment.min.js", "moment-locale-fr.js"])
     lancer(f, fs.readFileSync(path.join(repo, "js/lib", f), "utf8"));
 const exposer = (src) => src + "\n;" + [...src.matchAll(/^(?:class|const) (\w+)/gm)].map((m) => `globalThis.${m[1]} = ${m[1]};`).join("");
 lancer("init0", `numeral.locale("fr"); moment.locale("fr"); var VERSION = "2.6.0"; $.fx.off = true;

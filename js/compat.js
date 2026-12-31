@@ -1,6 +1,7 @@
 /*
  * compat.js
- * Petits remplacements de bibliothèques, chargés juste après jQuery et avant Chart.js.
+ * Petits remplacements de bibliothèques, chargés avant Chart.js (page de synthèse seulement, la seule à dessiner des
+ * graphiques : première entrée content_scripts du manifeste).
  **********************************************************************/
 
 // Chart.js appelle requestAnimationFrame sans son objet : dans un script d'extension, l'appel

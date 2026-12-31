@@ -26,7 +26,7 @@ w.HTMLElement.prototype.getBoundingClientRect = () => ({x : 0, y : 0, top : 0, l
 w.ResizeObserver = class { observe(){} unobserve(){} disconnect(){} }; // absent de jsdom
 const erreurs = [];
 w.console.warn = (...a) => erreurs.push(a.map(String).join(" "));
-for(const f of ["js/lib/chart.min.js", "js/lib/numeral.js", "js/lib/numeral-locale-fr.js", "js/lib/moment.min.js", "js/lib/moment-locale-fr.js", "js/lib/moment-duration-format.js"]) w.eval(lire(f));
+for(const f of ["js/lib/chart.min.js", "js/lib/numeral.js", "js/lib/numeral-locale-fr.js", "js/lib/moment.min.js", "js/lib/moment-locale-fr.js"]) w.eval(lire(f));
 w.eval("numeral.locale('fr'); moment.locale('fr');");
 for(const f of ["js/commun/Temps.js", "js/vue/Graphique.js", "js/vue/VueHistorique.js"]) w.eval(lire(f) + `;window.${path.basename(f, ".js")} = ${path.basename(f, ".js")};`);
 const {Graphique, VueHistorique, Temps, numeral, moment} = w;

@@ -85,6 +85,7 @@ class SyntheseFourmiliere
     {
         const maj = SyntheseFourmiliere.lireCache();
         maj[cle] = {t : Date.now(), d : donnees};
+        maj._pseudo = SyntheseFourmiliere._pseudo();
         try{ sessionStorage.setItem(SyntheseFourmiliere.CLE_CACHE, JSON.stringify(maj)); }catch(e){ /* stockage plein : sans cache */ }
     }
 
@@ -111,11 +112,20 @@ class SyntheseFourmiliere
         if(entree && Date.now() - entree.t < SyntheseFourmiliere.DUREE_CACHE) return Promise.resolve(entree.d);
         progression?.etape(nom);
         return Promise.resolve(RequeteJeu.fetch({url : `${location.origin}/${page}`, dataType : "html", timeout : 15000, suivi : progression})).then((html) => {
-            const donnees = extraire(Dom.parseHtml(html));
+            const doc = Dom.parseHtml(html);
+            // réponse qui n'est pas la page attendue (session expirée, maintenance, erreur) : prise pour une page vide,
+            // elle remplacerait la dernière bonne lecture par « aucune ponte » ou « 0 ouvrière »
+            if(!doc.find(SyntheseFourmiliere.REPERES[page]).length) throw new Error("page du jeu illisible");
+            const donnees = extraire(doc);
             SyntheseFourmiliere._garder(page, donnees);
             return donnees;
         // page illisible : la dernière lecture, même ancienne, vaut mieux que rien
-        }, () => entree ? entree.d : parDefaut).finally(() => progression?.avancer());
+        }).catch(() => entree ? entree.d : parDefaut).finally(() => progression?.avancer());
+    }
+    // pseudo du joueur connecté, auquel le cache de l'onglet est lié
+    static _pseudo()
+    {
+        return typeof monProfil !== "undefined" && monProfil ? String(monProfil.pseudo).trim().toLowerCase() : "";
     }
     /**
     * Données gardées pour la session, par page du jeu : {page : {t : date de lecture, d : données}}.
@@ -126,7 +136,11 @@ class SyntheseFourmiliere
     */
     static lireCache()
     {
-        try{ return JSON.parse(sessionStorage.getItem(SyntheseFourmiliere.CLE_CACHE)) || {}; }catch(e){ return {}; }
+        try{
+            const cache = JSON.parse(sessionStorage.getItem(SyntheseFourmiliere.CLE_CACHE)) || {};
+            // autre compte dans le même onglet : ses pontes et ses niveaux ne sont pas ceux du joueur
+            return cache._pseudo === SyntheseFourmiliere._pseudo() ? cache : {};
+        }catch(e){ return {}; }
     }
     /**
     * Périme les données gardées pour une page du jeu (appelé quand on la visite) : elles seront relues, mais restent
@@ -151,13 +165,17 @@ class SyntheseFourmiliere
     */
     chargerDonneesRessources()
     {
+        // ouvrières déjà connues (aperçu) gardées pendant la lecture : elles ne repassent pas à 0
+        const {ouvrieresNourriture, ouvrieresMateriaux} = this.donneesRessources || {};
         this.analyserProductionLocale();
+        if(ouvrieresNourriture !== undefined) this.donneesRessources = {...this.donneesRessources, ouvrieresNourriture, ouvrieresMateriaux};
         // champs du jeu : chiffres, éventuellement séparés par des espaces
         const entier = (champ) => parseInt(String(champ.val() || "").replace(/\D/g, "")) || 0;
-        return this._extraire("Ressources.php", (page) => ({
-            ouvrieresNourriture : entier(page.find("#RecolteNourriture")),
-            ouvrieresMateriaux : entier(page.find("#RecolteMateriaux"))
-        }), {}, "Ressources").then((ouvrieres) => {
+        return this._extraire("Ressources.php", (page) => {
+            // la même page donne les chasses en cours à l'onglet Armée
+            try{ TroupesDehors.retenirRessources(page); }catch(erreur){ console.warn("Allianzzz : chasses de la page Ressources non retenues", erreur); }
+            return {ouvrieresNourriture : entier(page.find("#RecolteNourriture")), ouvrieresMateriaux : entier(page.find("#RecolteMateriaux"))};
+        }, {}, "Ressources").then((ouvrieres) => {
             this.donneesRessources = {...this.donneesRessources, ...ouvrieres};
             return this.donneesRessources;
         });
@@ -553,3 +571,5 @@ SyntheseFourmiliere.DUREE_CACHE = 120000;
 SyntheseFourmiliere.PAGES = ["Ressources.php", "Reine.php", "construction.php", "laboratoire.php"];
 // informations de l'API gardées avec celles des pages
 SyntheseFourmiliere.CLE_JOUEUR = "joueur";
+// ce qui prouve qu'une réponse est bien la page du jeu demandée
+SyntheseFourmiliere.REPERES = {"Ressources.php" : "#RecolteNourriture", "Reine.php" : "form[action='Reine.php'], .tableau_leger", "construction.php" : ".desciption_amelioration", "laboratoire.php" : ".desciption_amelioration"};

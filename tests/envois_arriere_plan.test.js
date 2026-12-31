@@ -128,6 +128,7 @@ verifier("envoi absorbé par celui de la page, puis revu par un autre onglet : u
     const soumettre = () => { const ev = new P.w.Event("submit", {bubbles : true, cancelable : true}); form.dispatchEvent(ev); if(ev.defaultPrevented) bloques++; else envoyes++; };
     soumettre();
     soumettre();
+    await pause(20);
     finirLecture("<html><body><table class='simulateur'></table></body></html>");
     await pause(20);
     verifier("chasse hors Compte+ : second clic pendant la relecture retenu, un seul envoi", bloques === 2 && envoyes === 1, JSON.stringify({bloques, envoyes}));

@@ -11,18 +11,18 @@
     "host_permissions" : ["https://*.fourmizzz.fr/*"],
     "background" : {"service_worker" : "js/background.js"},
     "content_scripts" : [{
+        "matches" : ["https://*.fourmizzz.fr/fourmiliere.php*"],
+        "js" : ["js/compat.js", "js/lib/chart.min.js"]
+    }, {
         "matches" : ["https://*.fourmizzz.fr/*"],
         "css" : ["css/allianzzz.css", "css/historique.css",
             "css/armee.css", "css/tableaux.css", "css/mobile.css"],
         "js" : [
             "js/lib/jquery.min.js",
-            "js/compat.js",
-            "js/lib/chart.min.js",
             "js/lib/numeral.js",
             "js/lib/numeral-locale-fr.js",
             "js/lib/moment.min.js",
             "js/lib/moment-locale-fr.js",
-            "js/lib/moment-duration-format.js",
             "js/donnees/constantes.js",
             "js/commun/Donnees.js",
             "js/donnees/couts.js",

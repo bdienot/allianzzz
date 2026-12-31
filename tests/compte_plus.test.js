@@ -3,7 +3,6 @@ const R=(process.argv[2] || require("path").join(__dirname, ".."));
 const dom=new JSDOM('<!DOCTYPE html><body></body>',{runScripts:'outside-only'});const w=dom.window;
 for(const f of [require.resolve('jquery'),require.resolve('moment')]) w.eval(fs.readFileSync(f,'utf8'));
 w.eval(fs.readFileSync(require.resolve('numeral'),'utf8'));
-w.eval(fs.readFileSync(R+'/js/lib/moment-duration-format.js','utf8'));
 w.eval(['Texte','Temps','Dom','Jeu'].map(c=>fs.readFileSync(R+'/js/commun/'+c+'.js','utf8')+';window.'+c+'='+c+';').join('\n'));
 w.eval(fs.readFileSync(R+'/js/boite/ComptePlus.js','utf8')+';window.BoiteComptePlus=BoiteComptePlus;');
 let ok=0,ko=0;const chk=(n,c)=>{c?ok++:ko++;console.log((c?'OK ':'KO ')+n)};

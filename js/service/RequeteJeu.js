@@ -47,15 +47,15 @@ class RequeteJeu
             const {options, resolve, reject, suivi} = RequeteJeu._file.shift();
             if(suivi) suivi.attente(0);
             RequeteJeu._signaler();
-            // dernière requête de cet onglet ou d'un autre (date partagée), ou chargement de la page elle-même
-            for(let essais = 0 ; essais < 5 ; essais++){
-                const depuis = Date.now() - RequeteJeu._precedente();
-                if(depuis >= RequeteJeu.DELAI_MINIMAL || depuis < 0) break;
-                await new Promise((r) => setTimeout(r, RequeteJeu.DELAI_MINIMAL - depuis));
-            }
-            RequeteJeu._noter();
+            // sous un verrou commun aux onglets du serveur : deux onglets qui liraient la même date partiraient ensemble
             try{
-                resolve(await Promise.resolve($.ajax(options)));
+                await Donnees.verrouiller(RequeteJeu.CLE, RequeteJeu._attendre);
+            }catch(erreur){
+                await RequeteJeu._attendre();
+            }
+            try{
+                // sans durée limite, une requête restée sans réponse bloquerait toutes les suivantes
+                resolve(await Promise.resolve($.ajax({timeout : RequeteJeu.DUREE_LIMITE, ...options})));
             }catch(erreur){
                 reject(erreur);
             }finally{
@@ -76,6 +76,19 @@ RequeteJeu._precedente = function()
     if(partagee > Date.now() + RequeteJeu.DELAI_MINIMAL) partagee = 0;
     return Math.max(RequeteJeu._derniere, partagee);
 };
+/**
+* Attend que DELAI_MINIMAL soit passé depuis la dernière requête (de cet onglet ou d'un autre, ou chargement de la page
+* elle-même), puis note le départ de celle-ci.
+*/
+RequeteJeu._attendre = async function()
+{
+    for(let essais = 0 ; essais < 5 ; essais++){
+        const depuis = Date.now() - RequeteJeu._precedente();
+        if(depuis >= RequeteJeu.DELAI_MINIMAL || depuis < 0) break;
+        await new Promise((r) => setTimeout(r, RequeteJeu.DELAI_MINIMAL - depuis));
+    }
+    RequeteJeu._noter();
+};
 RequeteJeu._noter = function()
 {
     RequeteJeu._derniere = Date.now();
@@ -83,6 +96,8 @@ RequeteJeu._noter = function()
 };
 RequeteJeu.CLE = "allianzzz_derniereRequete";
 RequeteJeu.DELAI_MINIMAL = 2000;
+// durée limite d'une requête qui n'en précise pas (ms)
+RequeteJeu.DUREE_LIMITE = 20000;
 RequeteJeu._file = [];
 RequeteJeu._active = false;
 // la page vient d'être demandée au jeu : la première requête de l'extension attend aussi

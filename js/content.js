@@ -78,7 +78,7 @@ function brancherGestionnaires()
 function demarrerServices()
 {
     // liste relue après l'affichage de la boîte : redessinée pour montrer tout de suite les nouvelles données
-    Alliance.recupererMembres().then(() => window.boiteComptePlus?.afficherMembresAlliance?.())
+    Alliance.recupererMembres().then(() => Alliance.relus && window.boiteComptePlus?.afficherMembresAlliance?.())
         .catch((erreur) => console.warn("Allianzzz : impossible de charger les membres d'alliance :", erreur));
     window.historiqueGlobal = new Historique();
     // après une réinstallation, la messagerie est relue en entier (Donnees.verifierInstallation)
@@ -139,6 +139,7 @@ function demarrer()
         if(constructions) securiser("constructions", () => monProfil.chargerConstruction(constructions, false));
         if(recherches) securiser("recherches", () => monProfil.chargerRecherche(recherches, false));
         if(constructions || recherches) securiser("sauvegarde profil", () => monProfil.sauvegarder());
+        securiser("niveaux inconnus", () => monProfil.noterNiveaux());
         demarrerServices();
         brancherGestionnaires();
         enrichirPage(afficherOutils());

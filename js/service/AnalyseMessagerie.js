@@ -51,8 +51,9 @@ class AnalyseMessagerie
         if (!forcer && Date.now() - derniereAnalyse < AnalyseMessagerie.DELAI_ANALYSE) {
             return this._entrees;
         }
-        // date posée avant la lecture : un autre onglet n'analyse pas en même temps
-        localStorage.setItem(STOCKAGE.HISTORIQUE_ANALYSE, Date.now());
+        // analyse réservée pour quelques secondes, à nouveau à chaque conversation lue : un autre onglet n'analyse pas en
+        // même temps, et une lecture interrompue (page quittée) reprend dès la page suivante au lieu d'attendre 15 minutes
+        AnalyseMessagerie.reserver();
 
         // sur messagerie.php, la liste affichée est celle que renverrait la requête : on l'analyse directement
         // (copie dont on retire les ajouts de l'extension, pour garder les mêmes signatures de lignes)
@@ -68,12 +69,25 @@ class AnalyseMessagerie
                 this._progression?.avancer();
             }
             await this._analyserListe($liste);
+            // lecture allée au bout : prochaine analyse après le délai normal (reessayerBientot peut l'avancer ensuite)
+            localStorage.setItem(STOCKAGE.HISTORIQUE_ANALYSE, Date.now());
         } catch (erreur) {
             console.warn("Allianzzz : erreur lors de l'analyse de la messagerie :", erreur);
             AnalyseMessagerie.reessayerBientot();
             throw erreur;
         }
         return this._entrees;
+    }
+
+    /**
+     * Réserve l'analyse à cette page pour DUREE_RESERVE.
+     *
+     * @static
+     * @method reserver
+     */
+    static reserver()
+    {
+        localStorage.setItem(STOCKAGE.HISTORIQUE_ANALYSE, Date.now() - AnalyseMessagerie.DELAI_ANALYSE + AnalyseMessagerie.DUREE_RESERVE);
     }
 
     /**
@@ -182,6 +196,7 @@ class AnalyseMessagerie
     async recupererDetailMessage(msgId, cibleRebellion = null)
     {
         let page;
+        AnalyseMessagerie.reserver();
         try {
             page = await AnalyseMessagerie._requete({
                 url: `${location.origin}/messagerie.php`,
@@ -694,6 +709,8 @@ class AnalyseMessagerie
 AnalyseMessagerie.DELAI_ANALYSE = 15 * 60 * 1000;
 // après une analyse échouée : nouvel essai au bout de 5 minutes
 AnalyseMessagerie.DELAI_NOUVEL_ESSAI = 5 * 60 * 1000;
+// durée pendant laquelle une analyse en cours empêche les autres pages d'en lancer une (renouvelée à chaque conversation)
+AnalyseMessagerie.DUREE_RESERVE = 20 * 1000;
 /**
 * Marque (localStorage, un par serveur) de la relecture unique de toutes les conversations pour le journal de l'armée
 * (« 2 » : relecture refaite, la première a pu être marquée faite alors que l'enregistrement du journal avait échoué).

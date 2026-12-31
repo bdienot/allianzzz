@@ -300,6 +300,7 @@ class PageFourmiliere
     */
     _dessinerArmee(compte, historique, etat = "")
     {
+        this._armeeDessinee = [compte, historique, etat];
         const conteneur = $("#o_fm_contenuArmee"), filtre = this._filtreJournal || "", enCours = /en cours/.test(etat),
             bouton = (type, libelle) => `<button type="button" class="o_button o_ar_filtre${filtre === type ? " o_ar_filtreActif" : ""}" aria-pressed="${filtre === type}" data-type="${type}">${libelle}</button>`;
         conteneur.html(`
@@ -321,8 +322,9 @@ class PageFourmiliere
         conteneur.find(".o_ar_saisir, #o_ar_actualiser").prop("disabled", enCours);
         $("#o_ar_actualiser").click(() => this.afficherArmee(true));
         conteneur.find(".o_ar_filtre").click((e) => {
+            // filtre du journal : mêmes données redessinées, sans rien relire
             this._filtreJournal = $(e.currentTarget).data("type");
-            this.afficherArmee();
+            this._dessinerArmee(...this._armeeDessinee);
         });
     }
     /**

@@ -170,9 +170,11 @@ Les fichiers de `js/lib/` ne portent pas de numéro de version dans leur nom ; l
 |---|---|---|---|
 | `jquery.min.js` | jQuery | 4.1.0 | MIT |
 | `moment.min.js`, `moment-locale-fr.js` | Moment.js | 2.31.0 | MIT |
-| `moment-duration-format.js` | moment-duration-format | 2.3.2 | MIT |
 | `numeral.js`, `numeral-locale-fr.js` | Numeral.js | 2.0.6 | MIT |
 | `chart.min.js` | Chart.js | 4.6.3 | MIT |
+
+Chart.js n'est chargé que sur la page de synthèse (`fourmiliere.php`), la seule à dessiner des graphiques : il a sa
+propre entrée dans `content_scripts` du manifeste, avec `js/compat.js`. Les autres pages du jeu ne le lisent pas.
 
 Pour mettre à jour une bibliothèque : remplacer le fichier par celui du paquet npm du même nom, mettre le tableau à
 jour, puis lancer les tests.

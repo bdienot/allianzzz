@@ -15,7 +15,6 @@ function contexte(html, url)
     w.moment = require("moment"); w.numeral = require("numeral");
     w.jQuery = w.$ = require("jquery")(w);
     const ctx = dom.getInternalVMContext();
-    vm.runInContext(fs.readFileSync(path.join(repo, "js/lib/moment-duration-format.js"), "utf8"), ctx);
     if(!w.numeral.locales.fr) vm.runInContext(fs.readFileSync(path.join(repo, "js/lib/numeral-locale-fr.js"), "utf8"), ctx);
     w.numeral.locale("fr");
     w.chrome = {runtime : {getURL : (p) => "chrome-extension://x/" + p, getManifest : () => ({version : "0"})}};
@@ -301,6 +300,8 @@ const CLE = "chrome:allianzzz_armee_S4";
     // ce que le formulaire enregistre à l'envoi, juste avant que le jeu ne réponde
     hw.TroupesDehors.enregistrerChasse(unite(10), 1);
     await pause(5);
+    // la page de réponse se charge après l'envoi
+    hw.TroupesDehors.CHARGEMENT = Date.now();
     hw.TroupesDehors.surveiller(); await pause(10);
     const sr = hw.TroupesDehors.sorties(), mini = sr.find((x) => x.id == 5571819);
     verifier("réponse réelle du jeu : la chasse de 1 cm² est liée à son id dès la page de réponse", mini && mini.unite && mini.unite[0] == 10 && mini.terrain == 1 && sr.length == 4 && sr.filter((x) => !x.unite).length == 3, JSON.stringify(sr));

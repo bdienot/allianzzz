@@ -382,13 +382,24 @@ class ForumConvois
     * @param {Boolean} chercher ignorer l'id retenu
     * @return {Promise<String|null>}
     */
-    async section(chercher = false)
+    section(chercher = false)
     {
-        const retenu = localStorage.getItem(ForumConvois.CLE_SECTION);
-        // l'id retenu est revérifié une fois par session : une section plus ancienne a pu être retrouvée
-        let verifiee = false;
-        try{ verifiee = sessionStorage.getItem(ForumConvois.CLE_VERIFIEE) === "1"; }catch(e){}
-        if(retenu && !chercher && verifiee) return retenu;
+        const retenu = localStorage.getItem(ForumConvois.CLE_SECTION),
+            // l'id retenu est revérifié une fois par jour : une section plus ancienne a pu être retrouvée
+            verifiee = Math.abs(Date.now() - (Number(localStorage.getItem(ForumConvois.CLE_VERIFIEE)) || 0)) < ForumConvois.DUREE_VERIFIEE;
+        if(retenu && !chercher && verifiee) return Promise.resolve(retenu);
+        // recherche déjà en cours (rappel des convois et stockage partent ensemble au chargement d'une page) : partagée
+        if(!chercher && ForumConvois._recherche) return ForumConvois._recherche;
+        const recherche = this._chercherSection(chercher, retenu);
+        if(!chercher){
+            const fin = () => { if(ForumConvois._recherche === recherche) ForumConvois._recherche = null; };
+            ForumConvois._recherche = recherche;
+            recherche.then(fin, fin);
+        }
+        return recherche;
+    }
+    async _chercherSection(chercher, retenu)
+    {
         const page = await this._suivre("Sections du forum", () => RequeteJeu.fetch({url : location.origin + "/alliance.php?forum_menu", priorite : this._priorite}));
         let sections = ForumConvois.lireSections(Dom.parseHtml(page));
         if(!sections.length){
@@ -400,7 +411,7 @@ class ForumConvois
         // aucune section lue (forum injoignable, page inattendue) : rien n'est conclu, l'id retenu reste
         if(!sections.length) return chercher ? null : retenu;
         const id = ForumConvois.idSection(sections);
-        try{ sessionStorage.setItem(ForumConvois.CLE_VERIFIEE, "1"); }catch(e){}
+        localStorage.setItem(ForumConvois.CLE_VERIFIEE, String(Date.now()));
         if(id) ForumConvois.memoriserSection(id);
         else localStorage.removeItem(ForumConvois.CLE_SECTION);
         return id;
@@ -421,16 +432,36 @@ class ForumConvois
     /**
     * Sujets de la section, null si la section n'est pas la nôtre (supprimée, renommée ou inaccessible).
     */
-    async _liste(id)
+    _liste(id)
     {
         if(this._listeCache && this._listeCache.id === id && Date.now() - this._listeCache.quand < ForumConvois.DUREE_CACHE_LISTE)
-            return this._listeCache.sujets;
+            return Promise.resolve(this._listeCache.sujets);
+        // même liste déjà demandée par un autre lecteur de la page : une seule requête
+        const enCours = ForumConvois._listeEnCours;
+        if(enCours && enCours.id === id && enCours.client === this._client) return enCours.promesse;
+        const promesse = this._lireListe(id), fin = () => { if(ForumConvois._listeEnCours && ForumConvois._listeEnCours.promesse === promesse) ForumConvois._listeEnCours = null; };
+        ForumConvois._listeEnCours = {id, client : this._client, promesse};
+        promesse.then(fin, fin);
+        return promesse;
+    }
+    async _lireListe(id)
+    {
         const racine = ForumAlliance.contenuReponse(await this._suivre("Liste des sujets", () => this._client.consulterSection(id))),
             active = racine.find(`span.forum${id}`).first().text().replace(/\s+/g, " ").trim();
         if(ForumAlliance.accesRefuse(racine) || !ForumConvois.estSection(active)) return null;
         const sujets = ForumConvois.lireListe(racine);
-        this._listeCache = {id, sujets, quand : Date.now()};
+        this._listeCache = {id, sujets, quand : Date.now(), client : this._client};
         return sujets;
+    }
+    // liste des sujets de la section : une seule pour tous les lecteurs de la page qui partagent le même client
+    get _listeCache()
+    {
+        const cache = ForumConvois._listePartagee;
+        return cache && cache.client === this._client ? cache : null;
+    }
+    set _listeCache(cache)
+    {
+        ForumConvois._listePartagee = cache;
     }
     /**
     * La prochaine lecture redemande la liste des sujets au forum.
@@ -911,6 +942,11 @@ ForumConvois.JOURS_RELEVE = 6;
 ForumConvois.CLE_CREATION = "allianzzz_convoisCreationTentee";
 // (la pause entre requêtes est assurée par RequeteJeu)
 ForumConvois.DUREE_CACHE_LISTE = 30000;
+// liste des sujets gardée pour tous les lecteurs de la page (rappel, stockage, tableau), et lectures en cours
+ForumConvois._listePartagee = null;
+ForumConvois._listeEnCours = null;
+ForumConvois._recherche = null;
+ForumConvois.DUREE_VERIFIEE = 86400000;
 ForumConvois._enCreation = false;
 // données des versions précédentes (demandes de part), plus utilisées
 try{ for(const cle of ["convoisMois", "convoisTitres", "convoisBilans", "chaineJour", "chaineDemande", "chaineHistorique"]) localStorage.removeItem("allianzzz_" + cle); }catch(e){}

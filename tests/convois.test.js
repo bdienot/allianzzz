@@ -182,7 +182,7 @@ const decoder = (o) => {
     await fc.convois("2026-12-12", "", maintenant);
     verifier("sujet changé (nouvelle réponse) : relu", appels.join() === "S950,T500", appels.join());
     // id retenu revérifié une fois par session : une section plus ancienne retrouvée remplace la récente
-    w.sessionStorage.removeItem(F.CLE_VERIFIEE); w.localStorage.setItem(F.CLE_SECTION, "960"); appels = [];
+    w.localStorage.removeItem(F.CLE_VERIFIEE); w.localStorage.setItem(F.CLE_SECTION, "960"); appels = [];
     lusC = await fc.convois("2026-12-12", "", maintenant);
     verifier("nouvelle session : id retenu revérifié dans la liste des sections, la bonne retenue", appels.slice(0, 2).join() === "GET,S950" && w.localStorage.getItem(F.CLE_SECTION) === "950" && lusC.length === 1, appels.join());
     appels = [];
@@ -195,13 +195,13 @@ const decoder = (o) => {
     // page du forum sans la liste des sections (s4, déc. 2026 : le jeu la charge ensuite par callGetForum(), sans argument)
     const pageSansListe = pageForum;
     pageForum = "<html><body><div id='alliance'></div><script>callGetForum();</script></body></html>";
-    w.sessionStorage.removeItem(F.CLE_VERIFIEE); w.localStorage.setItem(F.CLE_SECTION, "950"); appels = [];
+    w.localStorage.removeItem(F.CLE_VERIFIEE); w.localStorage.setItem(F.CLE_SECTION, "950"); appels = [];
     lusC = await fc.convois("2026-12-12", "", maintenant);
     verifier("liste des sections absente de la page : demandée au forum sans argument", appels.slice(0, 3).join() === "GET,Sundefined,S950" && w.localStorage.getItem(F.CLE_SECTION) === "950" && lusC.length === 1, appels.join());
     // forum qui ne renvoie aucune section : l'id retenu n'est pas oublié
     const consulter = faux.consulterSection;
     faux.consulterSection = (id) => id === undefined ? (appels.push("S?"), Promise.resolve(docXml(xml("")))) : consulter(id);
-    w.sessionStorage.removeItem(F.CLE_VERIFIEE); appels = [];
+    w.localStorage.removeItem(F.CLE_VERIFIEE); appels = [];
     lusC = await fc.convois("2026-12-12", "", maintenant);
     verifier("aucune section lue : section retenue gardée et lue", w.localStorage.getItem(F.CLE_SECTION) === "950" && lusC.length === 1 && appels.includes("S950"), appels.join());
     faux.consulterSection = consulter;
@@ -428,14 +428,14 @@ const decoder = (o) => {
     const lecture = await echoue(new FA().consulterSection("950")), lectureSujet = await echoue(new FA().consulterSujet("500"));
     verifier("page de connexion au lieu du forum : la lecture échoue (pas une section ou un sujet vides)", /session expirée/.test(lecture || "") && /session expirée/.test(lectureSujet || ""), lecture);
     // sujet lu sans aucun message : pas gardé en mémoire, relu la fois suivante
-    w.localStorage.clear(); w.sessionStorage.clear(); w.localStorage.setItem(F.CLE_SECTION, "950"); w.sessionStorage.setItem(F.CLE_VERIFIEE, "1");
+    w.localStorage.clear(); w.sessionStorage.clear(); w.localStorage.setItem(F.CLE_SECTION, "950"); w.localStorage.setItem(F.CLE_VERIFIEE, String(Date.now()));
     appels = [];
     const fcVide = new F({...faux, consulterSujet : (id) => { appels.push("T" + id); return Promise.resolve(docXml(xml("", "forum"))); }});
     await fcVide.convois("2026-12-12", "", maintenant); await fcVide.convois("2026-12-12", "", maintenant);
     verifier("sujet lu sans message : relu à la lecture suivante, le convoi ne disparaît pas pour de bon", appels.filter((a) => a === "T500").length === 2, appels.join());
     // section retenue renommée depuis (« Archives ») : rien n'y est publié
     const ecritsAilleurs = [];
-    w.localStorage.setItem(F.CLE_SECTION, "980"); w.sessionStorage.setItem(F.CLE_VERIFIEE, "1");
+    w.localStorage.setItem(F.CLE_SECTION, "980"); w.localStorage.setItem(F.CLE_VERIFIEE, String(Date.now()));
     w.$.ajax = () => Promise.resolve(pageForum);
     const fcRenomme = new F({...faux,
         consulterSection : (id) => id === "980" ? Promise.resolve(docXml(xml(`<span class="forum980 ligne_paire">Archives</span><form id="form_cat"><table></table></form>`))) : faux.consulterSection(id),

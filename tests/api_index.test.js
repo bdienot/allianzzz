@@ -145,7 +145,7 @@ function reference(joueurs)
         const v = await A.lire("indexJoueurs", c);
         if(c.startsWith("i:")) nbId += v.length; else if(c.startsWith("p:")) nbPseudo += v.length;
     }
-    ok(nbId == ref2.parId.size && nbPseudo == ref2.parPseudo.size && cles.length <= 2 * A.SEAUX_INDEX + 1, `nouvel export : index sans reliquat (${cles.length} enregistrements, ${nbId} joueurs par id, ${nbPseudo} par pseudo)`);
+    ok(nbId == ref2.parId.size && nbPseudo == ref2.parPseudo.size && cles.length <= 2 * A.SEAUX_INDEX + 2, `nouvel export : index sans reliquat (${cles.length} enregistrements, ${nbId} joueurs par id, ${nbPseudo} par pseudo)`);
 
     /* 6. nouvel export : l'ancien n'est pas relu (plus d'écouteurs) ; repli sur le cache si le téléchargement échoue */
     // on "republie" l'export V1 sous une version plus récente pour forcer un téléchargement

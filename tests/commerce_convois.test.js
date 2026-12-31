@@ -67,6 +67,8 @@ verifier("pseudo contenant « dans » : quantités et durée lues correctement",
         w.monProfil.pseudo = pseudo;
         w.$("#o_convois").remove();
         w.Chaine.RELEVE = Date.now();
+        // nouvelle page : la liste des sujets gardée par la précédente n'existe plus
+        F._listePartagee = null;
         const vue = new CC(lignes, new F(forum.client), options);
         if(options.horsCommerce) await vue.charger(); else await vue.executer();
         await vue.enregistrement;

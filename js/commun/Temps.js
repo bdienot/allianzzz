@@ -71,7 +71,14 @@ class Temps
     */
     static intToTime(val)
     {
-        return val ? moment.duration(Math.floor(Math.abs(val)), 's').format("Y[A ]d[J ]h[h ]m[m ]s[s]").split(" ").filter((elt) => {return parseInt(elt);}).join(" ") : "0 sec";
+        let reste = Math.floor(Math.abs(val)) || 0;
+        const morceaux = [];
+        for(const [unite, taille] of [["A", 365 * 86400], ["J", 86400], ["h", 3600], ["m", 60], ["s", 1]]){
+            const n = Math.floor(reste / taille);
+            reste -= n * taille;
+            if(n) morceaux.push(n + unite);
+        }
+        return morceaux.join(" ") || "0 sec";
     }
     /**
     * Convertit une durée écrite en nombre de secondes : somme de chaque « nombre + unité » du texte, où qu'il soit

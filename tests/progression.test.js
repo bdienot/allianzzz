@@ -90,7 +90,7 @@ const texte = (zone) => $(zone + " .o_progressionTexte").text();
 
     // ---- 4. Convois : liste puis sujets du forum ----
     w.localStorage.setItem(ForumConvois.CLE_SECTION, "7");
-    w.sessionStorage.setItem(ForumConvois.CLE_VERIFIEE, "1");
+    w.localStorage.setItem(ForumConvois.CLE_VERIFIEE, String(Date.now()));
     $("body").append("<div id='o_convoisEtat'>Chargement des convois…</div><div id='o_convoisListes'></div>");
     const attentes = [], client = {}, retenir = () => new Promise((r) => attentes.push(r));
     client.consulterSection = client.consulterSujet = retenir;

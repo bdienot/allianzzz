@@ -56,7 +56,7 @@ module.exports = (w) => {
         // section connue et vérifiée, caches vides
         ouvrir(){
             w.localStorage.setItem(w.ForumConvois.CLE_SECTION, "970");
-            w.sessionStorage.setItem(w.ForumConvois.CLE_VERIFIEE, "1");
+            w.localStorage.setItem(w.ForumConvois.CLE_VERIFIEE, String(Date.now()));
         }
     };
     return forum;

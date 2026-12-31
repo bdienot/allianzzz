@@ -14,7 +14,6 @@ w.jQuery = w.$ = require("jquery")(w);
 w.monProfil = {niveauConstruction : [0, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 10], parametre : {}};
 w.IMG_POMME = "P"; w.IMG_MAT = "M";
 const ctx = dom.getInternalVMContext();
-vm.runInContext(fs.readFileSync(path.join(repo, "js/lib/moment-duration-format.js"), "utf8"), ctx);
 vm.runInContext(require("./outils/constantes")(repo), ctx); // L3 : CONSTR / RECH / NB_UNITES
 for(const f of ["js/commun/Texte.js", "js/commun/Temps.js", "js/commun/Dom.js", "js/commun/Jeu.js", "js/service/Production.js", "js/donnees/couts.js", "js/page/Commerce.js"]){
     let src = fs.readFileSync(path.join(repo, f), "utf8");

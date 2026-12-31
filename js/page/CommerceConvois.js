@@ -76,6 +76,8 @@ class CommerceConvois
         // chaque convoi en cours ne justifie qu'un convoi compté : de deux convois identiques vers le même joueur, celui
         // qui a été annulé n'est pas masqué par l'autre
         return envoyes.filter((e) => {
+            // annulation déjà constatée sur la page : à publier même après l'heure d'arrivée prévue
+            if(e.constate) return true;
             const i = libres.findIndex((c) => CommerceConvois.estEnCours(e, [c]));
             if(i >= 0){
                 libres.splice(i, 1);
@@ -135,6 +137,7 @@ class CommerceConvois
         // convois à recevoir : gardés pour la boîte Convois des autres pages
         this._entrantsLisibles = CommerceConvois.lisibles(this._convois, false);
         this._envoisLisibles = CommerceConvois.lisibles(this._convois, true);
+        this.constaterAnnulations();
         Donnees.ecrireStockage(CommerceConvois.CLE_ENTRANTS, this._convois.filter((c) => !c.envoi).map((c) => ({de : c.joueur, bois : c.materiaux, nourriture : c.nourriture, arrivee : c.fin.valueOf()})));
         await this.charger();
         // « Livrer » cliqué dans la boîte Convois d'une autre page
@@ -458,6 +461,18 @@ class CommerceConvois
         return this;
     }
     /**
+    * Au chargement de la page : retient les envois que la page montre annulés. L'annulation est publiée ensuite, même si
+    * la page est quittée avant la lecture du forum et que l'heure d'arrivée prévue est passée entre-temps.
+    */
+    constaterAnnulations(maintenant = Date.now())
+    {
+        const envoyes = Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []), annules = CommerceConvois.annules(envoyes, this._convois, maintenant, this._envoisLisibles).filter((e) => !e.constate);
+        if(!annules.length) return this;
+        for(const e of annules) e.constate = true;
+        Donnees.ecrireStockage(CommerceConvois.CLE_ENVOYES, envoyes);
+        return this;
+    }
+    /**
     * Retire du forum les convois du joueur annulés dans le jeu, et oublie ceux qui sont arrivés, sauf s'ils ne
     * sont pas encore notés (page quittée juste après l'envoi) : ils le seront ensuite. L'annulation n'est publiée
     * que si le convoi figure encore dans les journaux qui viennent d'être lus : publiée lors d'un chargement interrompu
@@ -468,7 +483,7 @@ class CommerceConvois
     */
     async annulations(maintenant = Date.now())
     {
-        const envoyes = Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []).filter((e) => e.fin > maintenant || (!e.sujet && !e.annule && maintenant - e.fin < CommerceConvois.DUREE_NON_NOTE)),
+        const envoyes = Donnees.lireStockage(CommerceConvois.CLE_ENVOYES, []).filter((e) => e.fin > maintenant || (e.constate ? maintenant - e.fin < CommerceConvois.DUREE_CONSTAT : !e.sujet && !e.annule && maintenant - e.fin < CommerceConvois.DUREE_NON_NOTE)),
             annules = CommerceConvois.annules(envoyes, this._convois, maintenant, this._envoisLisibles);
         // « Annuler » cliqué mais convoi toujours en cours : pas annulé
         for(const e of envoyes) if(e.annule && !annules.includes(e)) delete e.annule;
@@ -509,8 +524,12 @@ class CommerceConvois
     {
         if(!this._lu) return;
         try{
+            // convois de la page relevés à son chargement : après « Actualiser », un convoi parti ou annoncé depuis n'y est
+            // pas, et ne doit pas passer pour annulé
+            const juger = !this._horsCommerce && !this._juge;
+            this._juge = true;
             const poste = await Donnees.avecVerrou([CommerceConvois.CLE_ANNONCES], async () => [
-                !this._horsCommerce && await this.annulations(), !this._horsCommerce && await this.retirerAnnules(), await this.noterReleves(), await this._forum.cloreAnciennes()].some(Boolean));
+                juger && await this.annulations(), juger && await this.retirerAnnules(), await this.noterReleves(), await this._forum.cloreAnciennes()].some(Boolean));
             await this._forum.publierFiche(Chaine.entrepot(CONSTR.ENTREPOT_MATERIAUX), Chaine.entrepot(CONSTR.ENTREPOT_NOURRITURE), Date.now(), {releve : Chaine.RELEVE});
             if(poste && await this._lire()) this.afficher();
         }catch(erreur){
@@ -636,8 +655,9 @@ class CommerceConvois
         let resume = Donnees.lireStockage(CommerceConvois.CLE_RESUME);
         CommerceConvois.dessinerResume(resume, conteneur);
         if(location.pathname === "/commerce.php" || (resume && Date.now() - resume.date < CommerceConvois.DUREE_RESUME)) return;
-        // date posée avant la lecture : un autre onglet ne relit pas en même temps
-        Donnees.ecrireStockage(CommerceConvois.CLE_RESUME, {...(resume || {}), date : Date.now()});
+        // lecture réservée une minute : un autre onglet ne relit pas en même temps, et une page quittée avant la fin
+        // n'empêche pas la suivante de relire (la date entière n'est posée qu'une fois le forum lu)
+        Donnees.ecrireStockage(CommerceConvois.CLE_RESUME, {...(resume || {}), date : Date.now() - CommerceConvois.DUREE_RESUME + CommerceConvois.RESERVE_RESUME});
         try{
             const vue = new CommerceConvois([], new ForumConvois(), {horsCommerce : true}), notes = await vue._forum.convois(Chaine.jour());
             if(notes) vue._notes = notes;
@@ -646,6 +666,8 @@ class CommerceConvois
             CommerceConvois.dessinerResume(resume, conteneur);
         }catch(erreur){
             console.warn("Allianzzz : rappel des convois non mis à jour", erreur);
+            // forum illisible : nouvel essai dans 10 minutes, pas à chaque page
+            Donnees.ecrireStockage(CommerceConvois.CLE_RESUME, {...(Donnees.lireStockage(CommerceConvois.CLE_RESUME) || {}), date : Date.now() - CommerceConvois.DUREE_RESUME + ForumConvois.PAUSE_ECHEC});
         }
     }
 }
@@ -664,7 +686,10 @@ CommerceConvois.CLE_RESUME = "allianzzz_convoisResume";
 CommerceConvois.CLE_LIVRER = "allianzzz_convoiALivrer";
 // relecture des convois pour le rappel : au plus tous les quarts d'heure
 CommerceConvois.DUREE_RESUME = 15 * 60 * 1000;
+CommerceConvois.RESERVE_RESUME = 60 * 1000;
 // une livraison prévue est oubliée au bout de 30 minutes
 CommerceConvois.DUREE_PREVU = 30 * 60 * 1000;
 // un convoi arrivé sans avoir été noté peut encore l'être pendant 2 jours
 CommerceConvois.DUREE_NON_NOTE = 2 * 86400000;
+// une annulation constatée mais pas encore publiée le reste pendant 7 jours (durée des journaux lus)
+CommerceConvois.DUREE_CONSTAT = 7 * 86400000;

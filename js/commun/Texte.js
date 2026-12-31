@@ -25,6 +25,8 @@ class Texte
     {
         if(html == null) return "";
         if(typeof html !== "string") return String(html);
+        // texte sans balise ni entité : rien à analyser
+        if(!/[<&]/.test(html)) return html;
         return new DOMParser().parseFromString(html, "text/html").body.textContent || "";
     }
     /**

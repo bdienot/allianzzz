@@ -13,7 +13,6 @@ function contexte(url = "https://s4.fourmizzz.fr/fourmiliere.php", html = "<!DOC
     w.jQuery = w.$ = require("jquery")(w);
     w.chrome = {runtime : {getURL : (p) => "chrome-extension://x/" + p, getManifest : () => ({version : "0"})}};
     require("./outils/faux_chrome_storage")(w);
-    vm.runInContext(fs.readFileSync(path.join(repo, "js/lib/moment-duration-format.js"), "utf8"), ctx);
     w.charger = (fichiers) => {
         for(const f of fichiers){
             let src = fs.readFileSync(path.join(repo, f), "utf8");

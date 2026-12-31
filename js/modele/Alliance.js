@@ -27,6 +27,8 @@ class Alliance
                     return cache.membres;
             } catch (e) {}
         }
+        // liste relue : la boîte Alliance, déjà dessinée avec l'ancienne, est à redessiner
+        Alliance.relus = true;
         try {
             return await Alliance._recupererMembresPage();
         } catch (erreur) {
