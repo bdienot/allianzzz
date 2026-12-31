@@ -7,3 +7,6 @@
 # Tests : dépendances et pages réelles du jeu (données personnelles)
 tests/node_modules/
 tests/donnees/
+
+# anciennes captures des boutiques
+store/images/anciennes/
