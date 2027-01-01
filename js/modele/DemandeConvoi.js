@@ -158,6 +158,18 @@ class DemandeConvoi
             + DemandeConvoi.ligne("s", {m : entier(bois, "libre"), c : entier(bois, "capacite"), n : entier(nourriture, "libre"), k : entier(nourriture, "capacite"), a : instant});
     }
     /**
+    * Premier message du sujet « STOCKAGE » : il présente le sujet aux membres, sans ligne pour l'extension (le stockage
+    * de chaque joueur est dans une réponse).
+    */
+    static presentationStockage()
+    {
+        return "[b]Sujet tenu par l'extension Allianzzz[/b]\n\n"
+            + "Chaque joueur qui utilise l'extension a ici un message, mis à jour automatiquement : la capacité et la place libre de ses entrepôts de bois et de nourriture.\n"
+            + "Ces chiffres servent à calculer ce qu'il reste à livrer à chacun, pour ne pas envoyer plus de bois qu'un entrepôt ne peut en recevoir.\n\n"
+            + "Merci de ne pas répondre dans ce sujet et de ne pas modifier ces messages à la main.\n"
+            + "Mode d'emploi : [url=https://allianzzz.fr/convois]https://allianzzz.fr/convois[/url]";
+    }
+    /**
     * @return {Object|null} {libre, capacite (bois), nourriture : {libre, capacite} ou null, date (ms)}
     */
     static lireStockage(texte)

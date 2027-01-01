@@ -296,22 +296,45 @@ const decoder = (o) => {
     await publier(8e6, T);
     const sto = forum.sujets[0];
     verifier("premier stockage : sujet créé, important, premier message modifiable par son auteur seul", forum.sujets.length === 1 && sto.titre === "*** STOCKAGE ***" && sto.important === true && sto.modifiable === false, JSON.stringify(sto));
+    verifier("premier message : présentation du sujet, sans ligne pour l'extension ; mon stockage est une réponse", sto.messages.length === 2 && sto.messages[0].texte === D.presentationStockage()
+        && !D.lireLigne(sto.messages[0].texte) && sto.messages[0].texte.endsWith("[url=https://allianzzz.fr/convois]https://allianzzz.fr/convois[/url]") && D.lireStockage(sto.messages[1].texte).libre === 8e6 && forum.ecritures.length === 2, forum.ecritures.join(" | ").slice(0, 200));
     await publier(2e6, T + 60000);
-    verifier("moins de 2 minutes après : pas réécrit", forum.ecritures.length === 1);
+    verifier("moins de 2 minutes après : pas réécrit", forum.ecritures.length === 2);
     await publier(7.9e6, T + H);
-    verifier("place presque inchangée : pas réécrit", forum.ecritures.length === 1);
+    verifier("place presque inchangée : pas réécrit", forum.ecritures.length === 2);
     await publier(5e6, T + H);
-    verifier("place changée : même message, le sujet reste important", forum.sujets.length === 1 && sto.messages.length === 1 && D.lireStockage(sto.messages[0].texte).libre === 5e6 && sto.important === true && sto.modifiable === false);
+    verifier("place changée : même message, le sujet reste important", forum.sujets.length === 1 && sto.messages.length === 2 && D.lireStockage(sto.messages[1].texte).libre === 5e6 && sto.messages[0].texte === D.presentationStockage() && sto.important === true && sto.modifiable === false);
     await publier(5e6, T + 2 * H, 20e6, {libre : 500, capacite : 1000});
-    verifier("pommes changées : réécrit", D.lireStockage(sto.messages[0].texte).nourriture.libre === 500);
+    verifier("pommes changées : réécrit", D.lireStockage(sto.messages[1].texte).nourriture.libre === 500);
     await publier(5e6, T + 9 * H, 20e6, {libre : 500, capacite : 1000});
-    verifier("inchangé depuis 6 heures : date rafraîchie", D.lireStockage(sto.messages[0].texte).date === T + 9 * H);
+    verifier("inchangé depuis 6 heures : date rafraîchie", D.lireStockage(sto.messages[1].texte).date === T + 9 * H);
+    {
+        // sujet d'une version précédente : mon stockage est dans le premier message
+        const avant = {sujets : forum.sujets.slice(), fiche : w.localStorage.getItem(F.CLE_FICHE)};
+        forum.sujets.length = 0; forum.ecritures.length = 0; w.localStorage.removeItem(F.CLE_FICHE); w.localStorage.removeItem(F.CLE_STOCKAGE);
+        const vieux = forum.sujets[forum.sujets.push({id : "7001", titre : "*** STOCKAGE ***", auteur : moiF, important : true, modifiable : false, messages : [
+            {id : 7001, date : forum.date, auteur : moiF, premier : true, texte : D.messageStockage({libre : 1e6, capacite : 20e6}, null, T)},
+            {id : 7002, date : forum.date, auteur : "Bob", texte : D.messageStockage({libre : 3e6, capacite : 9e6}, null, T)}]}) - 1];
+        await publier(6e6, T + 10 * H);
+        const fiches = await fichesDe(T + 10 * H);
+        verifier("stockage dans le premier message (version précédente) : présentation à la place, mon stockage en réponse, celui des autres gardé", vieux.messages.length === 3 && vieux.messages[0].texte === D.presentationStockage()
+            && D.lireStockage(vieux.messages[2].texte).libre === 6e6 && fiches.get("fourmilion").libre === 6e6 && fiches.get("bob").libre === 3e6 && vieux.important === true, forum.ecritures.join(" | ").slice(0, 200));
+        await publier(2e6, T + 12 * H);
+        verifier("ensuite : ma réponse est modifiée, la présentation ne bouge plus", vieux.messages.length === 3 && D.lireStockage(vieux.messages[2].texte).libre === 2e6 && vieux.messages[0].texte === D.presentationStockage());
+        // sujet créé mais absent de la liste relue : rien n'est retenu comme publié, le message part au passage suivant
+        forum.sujets.length = 0; forum.ecritures.length = 0; w.localStorage.removeItem(F.CLE_FICHE); w.localStorage.removeItem(F.CLE_STOCKAGE);
+        forum.perdre = true;
+        const ecrite = await publier(6e6, T + 20 * H);
+        forum.perdre = false;
+        verifier("sujet créé mais introuvable : pas compté comme publié", ecrite === false && !JSON.parse(w.localStorage.getItem(F.CLE_FICHE)).capacite);
+        forum.sujets.splice(0, forum.sujets.length, ...avant.sujets); forum.ecritures.length = 0; w.localStorage.setItem(F.CLE_FICHE, avant.fiche); w.localStorage.removeItem(F.CLE_STOCKAGE);
+    }
     // suivi depuis les autres pages du jeu
     const avantSuivi = [forum.listes, forum.lus.length, forum.ecritures.length].join();
     await publier(5.1e6, T + 9.5 * H, 20e6, {libre : 505, capacite : 1000}, {rapide : true});
     verifier("changement de moins de 1 % : aucune requête", [forum.listes, forum.lus.length, forum.ecritures.length].join() === avantSuivi);
     await publier(4.7e6, T + 9.5 * H, 20e6, {libre : 505, capacite : 1000}, {rapide : true});
-    verifier("changement de plus de 1 % : publié", D.lireStockage(sto.messages[0].texte).libre === 4.7e6);
+    verifier("changement de plus de 1 % : publié", D.lireStockage(sto.messages[1].texte).libre === 4.7e6);
     await publier(5e6, T + 9.6 * H, 20e6, {libre : 500, capacite : 1000});
     // extension mise à jour, stock inchangé : message réécrit une seule fois
     const manifeste = w.chrome.runtime.getManifest, avantMaj = forum.ecritures.length;
@@ -319,14 +342,14 @@ const decoder = (o) => {
     await publier(5e6, T + 9.7 * H, 20e6, {libre : 500, capacite : 1000}, {rapide : true});
     const apresMaj = forum.ecritures.length;
     await publier(5e6, T + 9.8 * H, 20e6, {libre : 500, capacite : 1000}, {rapide : true});
-    verifier("extension mise à jour : message réécrit une seule fois, avec sa version", apresMaj === avantMaj + 1 && forum.ecritures.length === apresMaj && /\(version 9\.9\.9\)/.test(sto.messages[0].texte) && sto.messages.length === 1, `${avantMaj} ${apresMaj} ${forum.ecritures.length}`);
+    verifier("extension mise à jour : message réécrit une seule fois, avec sa version", apresMaj === avantMaj + 1 && forum.ecritures.length === apresMaj && /\(version 9\.9\.9\)/.test(sto.messages[1].texte) && sto.messages.length === 2, `${avantMaj} ${apresMaj} ${forum.ecritures.length}`);
     w.chrome.runtime.getManifest = manifeste;
     const anciens = {profil : w.monProfil.niveauConstruction, entrepot : C.entrepot, global : w.forumGlobal, id : w.localStorage.getItem(F.CLE_SECTION)};
     C.entrepot = (e) => e === w.CONSTR.ENTREPOT_NOURRITURE ? {libre : 500, capacite : 1000} : {libre : 9e6, capacite : 20e6}; w.forumGlobal = forum.client;
     w.localStorage.removeItem(F.CLE_SECTION);
     const chercher = F.prototype.section; let cherches = 0;
     F.prototype.section = async function(c){ if(c) cherches++; return c ? null : chercher.call(this, c); };
-    verifier("section inconnue et introuvable : cherchée une fois par heure, rien n'est publié", (await F.suivreStockage(forum.client)) === false && (await F.suivreStockage(forum.client)) === false && cherches === 1 && D.lireStockage(sto.messages[0].texte).libre === 5e6);
+    verifier("section inconnue et introuvable : cherchée une fois par heure, rien n'est publié", (await F.suivreStockage(forum.client)) === false && (await F.suivreStockage(forum.client)) === false && cherches === 1 && D.lireStockage(sto.messages[1].texte).libre === 5e6);
     w.localStorage.removeItem(F.CLE_RECHERCHE);
     F.prototype.section = async () => { cherches++; throw new Error("coupure"); };
     const panne = () => F.suivreStockage(forum.client).catch(() => "erreur");
@@ -338,17 +361,17 @@ const decoder = (o) => {
     F.prototype.section = async function(c){ if(c){ cherches++; F.memoriserSection(anciens.id); return anciens.id; } return chercher.call(this, c); };
     w.localStorage.setItem(F.CLE_RECHERCHE, String(Date.now() - F.PAUSE_RECHERCHE));
     w.Chaine.RELEVE = Date.now();
-    verifier("extension tout juste installée : section trouvée depuis une page ordinaire, stockage publié", (await F.suivreStockage(forum.client)) === true && cherches === 2 && D.lireStockage(sto.messages[0].texte).libre === 9e6);
+    verifier("extension tout juste installée : section trouvée depuis une page ordinaire, stockage publié", (await F.suivreStockage(forum.client)) === true && cherches === 2 && D.lireStockage(sto.messages[1].texte).libre === 9e6);
     F.prototype.section = chercher;
     C.entrepot = (e) => e === w.CONSTR.ENTREPOT_NOURRITURE ? {libre : 500, capacite : 1000} : {libre : 4e6, capacite : 20e6};
     w.localStorage.removeItem(F.CLE_FICHE);
     w.localStorage.setItem(F.CLE_SECTION, anciens.id);
     w.Chaine.RELEVE = Date.now();
     const suivi = await F.suivreStockage(forum.client);
-    verifier("autre page du jeu : stockage affiché publié", suivi === true && D.lireStockage(sto.messages[0].texte).libre === 4e6, String(suivi));
+    verifier("autre page du jeu : stockage affiché publié", suivi === true && D.lireStockage(sto.messages[1].texte).libre === 4e6, String(suivi));
     C.entrepot = anciens.entrepot; w.forumGlobal = anciens.global;
     // relevés anciens, forum illisible, message supprimé
-    const J = Date.now() + 3600000, S = () => D.lireStockage(sto.messages[0].texte);
+    const J = Date.now() + 3600000, S = () => D.lireStockage(sto.messages[1].texte);
     await publier(12e6, J, 20e6, null, {releve : J - 1000});
     await publier(3e6, J + 600000, 20e6, null, {releve : J - 1800000});
     verifier("page restée ouverte : son vieux stock n'écrase pas le nouveau", S().libre === 12e6, String(S().libre));
@@ -368,20 +391,20 @@ const decoder = (o) => {
     // sujet supprimé du forum : republié depuis la page Commerce, même sans changement
     const gardes = forum.sujets.splice(0, forum.sujets.length);
     await publier(9e6, J + 1200000, 20e6, null);
-    verifier("stockage supprimé du forum : republié à la page Commerce", forum.sujets.length === 1 && D.lireStockage(forum.sujets[0].messages[0].texte).libre === 9e6, JSON.stringify(forum.sujets));
+    verifier("stockage supprimé du forum : republié à la page Commerce", forum.sujets.length === 1 && D.lireStockage(forum.sujets[0].messages[1].texte).libre === 9e6, JSON.stringify(forum.sujets));
     forum.sujets.splice(0, forum.sujets.length, ...gardes); w.localStorage.removeItem(F.CLE_STOCKAGE);
     w.localStorage.removeItem(F.CLE_FICHE); await publier(5e6, T + 9.7 * H, 20e6, {libre : 500, capacite : 1000});
     verifier("bois inconnu : rien", !(await publier(NaN, T + 20 * H)) && !(await nouveau().publierFiche(null, null, T + 20 * H)));
     // autres joueurs : un message chacun, modifié ensuite
     const deBob = (libre, t) => { w.localStorage.removeItem(F.CLE_FICHE); return comme("Bob", () => publier(libre, t)); };
     await deBob(1e6, T + 9 * H); await deBob(3e6, T + 10 * H);
-    verifier("autre joueur : son message ajouté, puis modifié", sto.messages.length === 2 && sto.messages[1].auteur === "Bob" && D.lireStockage(sto.messages[1].texte).libre === 3e6 && forum.ecritures.at(-1) === "modif" + sto.messages[1].id, forum.ecritures.join().slice(-200));
+    verifier("autre joueur : son message ajouté, puis modifié", sto.messages.length === 3 && sto.messages[2].auteur === "Bob" && D.lireStockage(sto.messages[2].texte).libre === 3e6 && forum.ecritures.at(-1) === "modif" + sto.messages[2].id, forum.ecritures.join().slice(-200));
     let fiches = await fichesDe(T + 10 * H);
     verifier("stockage de chacun relu", fiches.size === 2 && fiches.get("fourmilion").libre === 5e6 && fiches.get("bob").libre === 3e6);
-    sto.messages[1].texte = D.messageStockage({libre : 4e6, capacite : 20e6}, null, T + 10 * H + 1);
+    sto.messages[2].texte = D.messageStockage({libre : 4e6, capacite : 20e6}, null, T + 10 * H + 1);
     forum.lus.length = 0;
     verifier("message modifié : copie gardée 5 minutes, puis relue", (await fichesDe(T + 10 * H + 60000)).get("bob").libre === 3e6 && !forum.lus.length && (await fichesDe(T + 10 * H + 6 * 60000)).get("bob").libre === 4e6);
-    sto.messages[1].texte = D.messageStockage({libre : 6e6, capacite : 20e6}, null, T + 10 * H + 2);
+    sto.messages[2].texte = D.messageStockage({libre : 6e6, capacite : 20e6}, null, T + 10 * H + 2);
     const force = nouveau(); force.oublierListe(); await force.convois("2026-12-18", "", T + 10 * H + 7 * 60000);
     verifier("« Actualiser » ou « Livrer » : relu tout de suite", force.fiches.get("bob").libre === 6e6);
     forum.panneSujet = sto.id;
@@ -397,7 +420,7 @@ const decoder = (o) => {
     verifier("ancien sujet « Entrepôt de » du joueur : réécrit en stockage et épinglé, celui d'un autre laissé", forum.sujets.length === 2 && refait.titre === "*** STOCKAGE ***" && refait.important && (await fichesDe(T)).get("fourmilion").libre === 5e6 && /^Entrepôt de Bob/.test(forum.sujets[0].titre));
     await deBob(1e6, T);
     await comme("Bob", () => nouveau().noter(T, D.messageLivraison({id : "bb", materiaux : 1, arrivee : T}, "Alice")));
-    verifier("stockage déjà là : message ajouté, l'ancien sujet devient un journal", refait.messages.length === 2 && forum.sujets.length === 2 && forum.sujets[0].titre === "Livraisons du 14/12/2026 au 20/12/2026", forum.sujets.map((x) => x.titre).join());
+    verifier("stockage déjà là : message ajouté, l'ancien sujet devient un journal", refait.messages.length === 3 && forum.sujets.length === 2 && forum.sujets[0].titre === "Livraisons du 14/12/2026 au 20/12/2026", forum.sujets.map((x) => x.titre).join());
     w.localStorage.removeItem(F.CLE_STOCKAGE); w.localStorage.removeItem(F.CLE_FICHE);
 
     // ---- historique d'un joueur ----

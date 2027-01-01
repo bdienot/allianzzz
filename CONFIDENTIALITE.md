@@ -62,7 +62,8 @@ L'extension n'envoie des données qu'aux serveurs du jeu :
 
 - automatiquement, elle écrit sur le forum de votre alliance :
   - **la place libre et la capacité de vos entrepôts de bois et de pommes**, avec l'heure et la version de l'extension, dans votre message du sujet
-    « *** STOCKAGE *** », modifié quand elles changent, depuis n'importe quelle page du jeu ;
+    « *** STOCKAGE *** », modifié quand elles changent, depuis n'importe quelle page du jeu (le premier message de ce
+    sujet, écrit par l'extension du joueur qui le crée, ne contient qu'un texte de présentation) ;
   - **les convois entre vous et les membres de votre alliance**, quand vous ouvrez la page Convois ou la fenêtre Convois : ceux que vous avez envoyés, et ceux qui sont en route vers
     vous ou reçus et que leur expéditeur n'a pas notés. L'expéditeur, le destinataire, les quantités et l'heure d'arrivée
     sont écrits dans le journal de la semaine, qui peut être un de vos anciens sujets de cette section, renommé. Un convoi

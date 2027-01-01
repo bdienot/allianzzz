@@ -278,13 +278,28 @@ class ForumConvois
             retenir({date : maintenant});
             const message = DemandeConvoi.messageStockage(bois, nourriture, releve), ancien = !sujet && liste.find((s) => ForumConvois.ancienneFiche(s.titre) && ForumConvois.egal(s.auteur, monProfil.pseudo)),
                 titre = ForumConvois.TITRE_STOCKAGE;
-            await this._suivre("Votre stockage", () => ancien ? this._client.modifierSujet(titre, message, ancien.id, epingle)
-                : !sujet ? this._client.creerSujet(titre, message, id, "important", false)
-                : !fiche ? this._client.envoyerMessage(sujet.id, message)
-                : fiche.premier ? this._client.modifierSujet(titre, message, sujet.id, epingle) : this._client.modifierMessage(fiche.message, message));
+            // le premier message du sujet le présente ; le stockage de chaque joueur, celui de l'auteur compris, est une réponse
+            const presentation = DemandeConvoi.presentationStockage();
+            let ajoute = true;
+            await this._suivre("Votre stockage", async () => {
+                if(fiche && !fiche.premier) return this._client.modifierMessage(fiche.message, message);
+                let cible = sujet ? sujet.id : ancien ? ancien.id : null;
+                // stockage écrit dans le premier message par une version précédente, ou ancien sujet du joueur : présentation à la place
+                if(ancien || (fiche && fiche.premier)) await this._client.modifierSujet(titre, presentation, cible, epingle);
+                else if(!sujet){
+                    await this._client.creerSujet(titre, presentation, id, "important", false);
+                    this._listeCache = null;
+                    const cree = ForumConvois.sujetStockage(await this._liste(id) || []);
+                    cible = cree ? cree.id : null;
+                }
+                // sujet créé mais pas encore listé : le message est ajouté au prochain passage
+                if(cible) await this._client.envoyerMessage(cible, message);
+                else ajoute = false;
+            });
             this._listeCache = null;
             this._relire = true;
             localStorage.removeItem(ForumConvois.CLE_STOCKAGE);
+            if(!ajoute) return;
             retenir({date : maintenant, releve, ...bois, nourriture});
             ecrite = true;
         });

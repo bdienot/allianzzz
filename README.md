@@ -72,7 +72,7 @@ part du jour à recevoir ou à envoyer. Il n'y a pas de demande : seules les liv
 - **Limites** : seul le bois est partagé, et la part de la colonie d'un membre colonisé n'est pas reportée.
 
 Tout est rangé sur le forum de l'alliance, dans la section visible « Convois Allianzzz » :
-- **Un sujet épinglé, « \*\*\* STOCKAGE \*\*\* »** : un message par joueur, avec la place libre et la capacité de ses entrepôts de
+- **Un sujet épinglé, « \*\*\* STOCKAGE \*\*\* »** : son premier message présente le sujet ; viennent ensuite une réponse par joueur, avec la place libre et la capacité de ses entrepôts de
   bois et de pommes. Son extension modifie ce message, depuis n'importe quelle page du jeu, dès qu'une place libre change d'au moins 1 % (deux
   minutes au moins entre deux modifications) ; la production et
   les convois arrivés depuis sont déduits par les autres, et la place n'est plus utilisée après 24 heures.
