@@ -155,16 +155,44 @@ verifier("heure d'arrivée : date ajoutée un autre jour", Chaine.heureParis(T +
 {
     const un = cv("Yoyo", "Alpha", 12088532, T - H), jours = [un, cv("Dragonox", "Alpha", 9160073, T - 15 * H), cv("Alpha", "Beta", 100, T - 2 * H, {nourriture : 7000}), cv("Yoyo", "Alpha", 451847, T + 2 * H), cv("Yoyo", "<b>Z</b>", 30, T + 8 * H), cv("Hex", "Beta", 0, T - 30 * H, {nourriture : 500000})];
     const h = w.$("<div>").html(VueChaine.historiqueDetaille(jours, "Alpha", T)), tables = h.find("table"), txt = (q) => q.text().replace(/\s+/g, " ").trim();
-    verifier("historique : un tableau par jour d'arrivée, demain d'abord", tables.toArray().map((t) => txt(w.$(t).find("caption"))).join("|") === "Demain, mardi 29 décembre|Aujourd'hui, lundi 28 décembre|Dimanche 27 décembre", tables.toArray().map((t) => txt(w.$(t).find("caption"))).join("|"));
+    verifier("historique : un tableau par jour d'arrivée, demain d'abord", tables.toArray().map((t) => txt(w.$(t).find("caption .o_jourBouton"))).join("|") === "Demain, mardi 29 décembre|Aujourd'hui, lundi 28 décembre|Dimanche 27 décembre", tables.toArray().map((t) => txt(w.$(t).find("caption .o_jourBouton"))).join("|"));
     const auj = tables.eq(1), lignes = auj.find("tbody tr").toArray().map((tr) => w.$(tr).find("td").toArray().map((td) => txt(w.$(td))).join(";"));
     verifier("jour : mes convois d'abord, dans l'ordre d'arrivée, total du destinataire", lignes.join("|") === "Alphatotal 21 700 452;Dragonox;9 160 073;-;05h00;Arrivé|Yoyo;12 088 532;-;19h00;Arrivé|Yoyo;451 847;-;22h00;En route|Beta;Alpha;100;7 000;18h00;Arrivé", lignes.join("|"));
     verifier("jour : bois arrivé, en route, et par expéditeur", /Bois arrivé ?21 248 705 ?En route : 451 847/.test(txt(auj.find("tfoot"))) && /Par expéditeur : Yoyo 12 540 379, Dragonox 9 160 073, Alpha 100/.test(txt(auj.find("tfoot"))), txt(auj.find("tfoot")));
     verifier("jour sans bois : pommes affichées, pas de total par expéditeur", /500 000/.test(txt(tables.eq(2))) && !tables.eq(2).find(".o_histoPar").length);
+    {
+        const replies = () => tables.toArray().map((t) => w.$(t).hasClass("o_histoReplie")).join();
+        verifier("historique : jours repliés, sauf ceux qui ont un convoi en route ; replié, le titre résume le jour", replies() === "false,false,true"
+            && /^4 convois, 21 700 552 bois$/.test(txt(auj.find(".o_histoResume"))) && tables.eq(2).find(".o_jourBouton").attr("aria-expanded") === "false", replies() + " " + txt(auj.find(".o_histoResume")));
+        VueChaine.brancher(h);
+        tables.eq(2).find("caption").trigger("click");
+        tables.eq(1).find(".o_jourBouton").trigger(w.$.Event("keydown", {key : "Enter"}));
+        const apres = replies(), redessin = w.$("<div>").html(VueChaine.historiqueDetaille(jours, "Alpha", T)).find("table").toArray().map((t) => w.$(t).hasClass("o_histoReplie")).join();
+        verifier("historique : le titre déplie ou replie le jour (clic ou Entrée), choix gardé au redessin", apres === "false,true,false" && redessin === apres && tables.eq(2).find(".o_jourBouton").attr("aria-expanded") === "true", apres + " / " + redessin);
+        VueChaine._choix.clear();
+    }
     verifier("historique : pseudos échappés, vide sans convoi", !h.find("tbody b").length && /Aucun convoi/.test(VueChaine.historiqueDetaille([], "Alpha", T)));
     const route = w.$("<div>").html(VueChaine.enCours(jours, "Alpha", T)), passe = w.$("<div>").html(VueChaine.historique(jours, "Alpha", T));
     verifier("Synthèse : convois en route, le prochain d'abord", route.find("tbody tr").length === 2 && /451 847/.test(txt(route.find("tbody tr").first())));
-    verifier("Synthèse : résumé par jour, « convois » au pluriel, « convoi » au singulier", passe.find("table").first().find("tbody tr").length === 2 && / 3 convois$/.test(txt(passe.find("summary").eq(0))) && / 1 convoi$/.test(txt(passe.find("summary").eq(1)))
-        && w.$(passe.find("table").first().find("tbody tr").first()).find("td").toArray().map((td) => txt(w.$(td))).slice(1).join("|") === "3|21 248 705|100|21 248 605", txt(passe));
+    verifier("Synthèse : résumé par jour, « convois » au pluriel, « convoi » au singulier", passe.find(".o_parJour > tbody > tr.o_jourLigne").length === 2 && !passe.find("details").length
+        && w.$(passe.find("tr.o_jourLigne").first()).children("td").toArray().map((td) => txt(w.$(td))).slice(1).join("|") === "3|21 248 705|100|21 248 605", txt(passe));
+    {
+        const detail = passe.find(".o_parJour > tbody > tr.o_jourDetail"), l1 = passe.find("tr.o_jourLigne").first();
+        verifier("Synthèse : détail de chaque jour dans le tableau, sous sa ligne, replié", detail.length === 2 && detail.toArray().every((d) => d.hidden && w.$(d).prev().is(".o_jourLigne"))
+            && detail.eq(0).find("tbody tr").length === 3 && detail.eq(1).find("tbody tr").length === 1 && l1.find(".o_jourBouton").attr("aria-expanded") === "false");
+        VueChaine.brancher(passe);
+        l1.find(".o_jourBouton").trigger("click");
+        const ouvert = !detail[0].hidden && detail[1].hidden && l1.find(".o_jourBouton").attr("aria-expanded") === "true";
+        const redessine = w.$("<div>").html(VueChaine.historique(jours, "Alpha", T)).find("tr.o_jourDetail");
+        l1.trigger("click");
+        verifier("Synthèse : la date n'est pas un bouton du navigateur, Entrée la déplie quand même", !passe.find("button.o_jourBouton").length && (() => {
+            l1.find(".o_jourBouton").trigger(w.$.Event("keydown", {key : "Enter"}));
+            const ok = !detail[0].hidden;
+            l1.trigger("click");
+            return ok;
+        })());
+        verifier("Synthèse : un clic déplie le jour, il reste déplié au redessin, un second clic le replie", ouvert && !redessine[0].hidden && redessine[1].hidden && detail[0].hidden && !VueChaine._ouverts.size);
+    }
     const mois = VueChaine.historiqueJoueur([{mois : "2026-12", total : 300, nb : 2, par : [{de : "<b>W</b>", bois : 300, nb : 2}], route : 40, partiel : false}, {mois : "2026-11", total : 100, nb : 1, par : [{de : "<b>W</b>", bois : 100, nb : 1}], route : 0, partiel : true}], "Bob"), div = w.$("<div>").html(mois);
     verifier("historique d'un joueur : total, mois, expéditeurs cumulés, pseudos neutralisés", /400 bois reçus en 3 convois/.test(div.text().replace(/\s+/g, " ")) && /partiel/.test(mois) && /40 en route/.test(div.text()) && !div.find("td b").length);
     verifier("historique d'un joueur : rien trouvé", /Aucun convoi/.test(VueChaine.historiqueJoueur([], "Bob")));
@@ -202,7 +230,7 @@ verifier("message du jeu : heure d'été, pseudo à tiret et espace, pommes seul
         w.$("#boite_tdc").remove();
         verifier("page Ressources sans chasse : liste vidée ; autre page : rien", notes.join() === "chasse0", notes.join());
     }
-    // ---- 7. Onglet Chaîne de la Synthèse ----
+    // ---- 7. Onglet Convois de la Synthèse ----
     const src = fs.readFileSync(path.join(repo, "js/page/Fourmiliere.js"), "utf8");
     vm.runInContext(src + "\n;" + [...src.matchAll(/^class (\w+)/gm)].map((m) => "globalThis." + m[1] + " = " + m[1] + ";").join(""), ctx, {filename : "Fourmiliere.js"});
     const P = F.prototype, demandes = [], periodes = [];
@@ -211,7 +239,7 @@ verifier("message du jeu : heure d'été, pseudo à tiret et espace, pommes seul
     w.$("body").append("<div id='o_fm_contenuChaine'></div>");
     const page = Object.create(w.PageFourmiliere.prototype);
     page.afficherChaine(7); await attendre();
-    verifier("onglet Chaîne : en cours et historique, sans demandes", periodes[0] === F.jourAvant(Chaine.jour(), 6) && w.$("#o_fm_contenuChaine h3").toArray().map((x) => x.textContent.replace(/^\S+ /, "")).join() === "En cours,Historique,Historique par joueur", w.$("#o_fm_contenuChaine h3").text());
+    verifier("onglet Convois : en cours et historique, sans demandes", periodes[0] === F.jourAvant(Chaine.jour(), 6) && w.$("#o_fm_contenuChaine h3").toArray().map((x) => x.textContent.replace(/^\S+ /, "")).join() === "En cours,Historique,Historique par joueur", w.$("#o_fm_contenuChaine h3").text());
     const choix = w.$("#o_ch_pseudo option").toArray().map((o) => o.value);
     verifier("historique par joueur : liste des joueurs, rien de lu avant le clic", w.$("#o_ch_joueur").length === 1 && choix.includes("Exmembre") && !demandes.length, choix.join());
     w.$("#o_ch_pseudo").val("Exmembre"); w.$("#o_ch_joueurAfficher").click(); await attendre();

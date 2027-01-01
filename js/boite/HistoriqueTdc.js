@@ -5,7 +5,7 @@
 
 /**
 * Résumé de l'historique TDC enregistré (Historique, StockageHistorique). L'historique complet (graphique, filtres)
-* reste dans l'onglet Historique TDC de la synthèse.
+* reste dans l'onglet TDC de la synthèse.
 *
 * @class BoiteTdc
 * @extends Boite

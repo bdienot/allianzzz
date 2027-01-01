@@ -18,11 +18,12 @@ class Dock
         */
         this._boites = {convois : new BoiteConvois(), armee : new BoiteArmee(), tdc : new BoiteTdc(), parametre : new BoiteParametre()};
         /**
-        * [data-boite, icône, infobulle]
+        * [data-boite, icône, infobulle, adresse] : avec une adresse, l'icône est un lien vers une page, sans fenêtre
         */
-        const items = [["convois", "📦", "Convois de l'alliance"], ["armee", "⚔️", "Armée"], ["tdc", "📈", "Historique TDC"], ["parametre", "⚙️", "Préférences"]];
+        const items = [["convois", "📦", "Convois de l'alliance"], ["armee", "⚔️", "Armée"], ["tdc", "📈", "Historique TDC"],
+            ["synthese", "📊", "Synthèse de la fourmilière", "fourmiliere.php#o_synthese"], ["parametre", "⚙️", "Préférences"]];
         this._html = `<div id="o_bandeau" class="${Dock.estEnBas() ? "o_toolbarBas" : "o_toolbarDroite"}" ${Dock.estMasquee() ? "style='display:none'" : ""}>
-            ${items.map(([boite, icone, titre], i) => `<div id="o_toolbarItem${i + 1}" class="o_toolbarItem" data-boite="${boite}" title="${titre}"><span class="o_toolbarIcone">${icone}</span>${boite === "convois" ? "<span id='o_badgeConvois' class='o_toolbarBadge' style='display:none'></span>" : ""}</div>`).join("\n            ")}
+            ${items.map(([boite, icone, titre, adresse], i) => { const balise = adresse ? "a" : "div"; return `<${balise} id="o_toolbarItem${i + 1}" class="o_toolbarItem" data-boite="${boite}" title="${titre}"${adresse ? ` href="${adresse}"` : ""}><span class="o_toolbarIcone">${icone}</span>${boite === "convois" ? "<span id='o_badgeConvois' class='o_toolbarBadge' style='display:none'></span>" : ""}</${balise}>`; }).join("\n            ")}
             </div>`;
     }
     /**

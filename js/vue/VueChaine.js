@@ -1,6 +1,6 @@
 /*
  * vue/VueChaine.js
- * Convois de l'alliance (ForumConvois.convois) : onglet « Chaîne » de la Synthèse et historique de la page Commerce.
+ * Convois de l'alliance (ForumConvois.convois) : onglet « Convois » de la Synthèse et historique de la page Commerce.
  * Un convoi est rangé au jour de son arrivée.
  */
 
@@ -55,8 +55,9 @@ class VueChaine
         return VueChaine.tableConvois(route, moi, maintenant, "Aucun convoi en route.");
     }
     /**
-    * Historique jour par jour : bois arrivé ce jour-là, envoyé et reçu par le joueur, puis le détail des convois arrivés, du
-    * plus récent au plus ancien.
+    * Historique jour par jour : bois arrivé ce jour-là, envoyé et reçu par le joueur, du plus récent au plus ancien. Un clic
+    * sur la ligne d'un jour déplie, juste dessous, le détail de ses convois (VueChaine.brancher). Les jours dépliés le
+    * restent quand le tableau est redessiné.
     */
     static historique(convois, moi, maintenant = Date.now())
     {
@@ -64,16 +65,40 @@ class VueChaine
         if(!arrives.length) return `<p class="o_ar_vide">Aucun convoi arrivé sur la période.</p>`;
         const jours = [...new Set(arrives.map((c) => c.jour))].sort().reverse();
         const somme = (liste) => liste.reduce((t, c) => t + c.bois, 0);
-        const resume = `<table class="o_maxWidth o_livraisonsDirectes o_parJour" cellspacing=0><thead><tr class="ligne_paire"><th>Jour</th><th class="o_right">Convois</th>
+        return `<table class="o_maxWidth o_livraisonsDirectes o_parJour" cellspacing=0><thead><tr class="ligne_paire"><th>Jour</th><th class="o_right">Convois</th>
             <th class="o_right">Bois livré</th><th class="o_right">Envoyé par moi</th><th class="o_right">Reçu par moi</th></tr></thead><tbody>${jours.map((j, i) => {
-                const duJour = arrives.filter((c) => c.jour === j);
-                return `<tr class="${i % 2 ? "ligne_paire" : ""}"><td>${VueChaine.jour(j)}</td><td class="o_right" data-t="Convois">${duJour.length}</td><td class="o_right" data-t="Bois livré">${VueChaine.nb(somme(duJour))}</td>
+                const duJour = arrives.filter((c) => c.jour === j), ouvert = VueChaine._ouverts.has(j);
+                return `<tr class="o_jourLigne${i % 2 ? " ligne_paire" : ""}" data-jour="${j}"><td><span class="o_jourBouton" role="button" tabindex="0" aria-expanded="${ouvert}" title="Afficher ou masquer les convois de ce jour">${VueChaine.jour(j)}</span></td><td class="o_right" data-t="Convois">${duJour.length}</td><td class="o_right" data-t="Bois livré">${VueChaine.nb(somme(duJour))}</td>
                     <td class="o_right" data-t="Envoyé par moi">${VueChaine.nb(somme(duJour.filter((c) => VueChaine.estMoi(c.donneur, moi))))}</td>
-                    <td class="o_right" data-t="Reçu par moi">${VueChaine.nb(somme(duJour.filter((c) => VueChaine.estMoi(c.destinataire, moi))))}</td></tr>`;
+                    <td class="o_right" data-t="Reçu par moi">${VueChaine.nb(somme(duJour.filter((c) => VueChaine.estMoi(c.destinataire, moi))))}</td></tr>
+                    <tr class="o_jourDetail"${ouvert ? "" : " hidden"}><td colspan="5">${VueChaine.tableConvois(duJour, moi, maintenant, "")}</td></tr>`;
             }).join("")}</tbody></table>`;
-        const detail = jours.map((j) => `<details class="o_marginT15"><summary>${VueChaine.jour(j)} : ${((n) => n + (n > 1 ? " convois" : " convoi"))(arrives.filter((c) => c.jour === j).length)}</summary>
-            ${VueChaine.tableConvois(arrives.filter((c) => c.jour === j), moi, maintenant, "")}</details>`).join("");
-        return resume + detail;
+    }
+    /**
+    * Rend dépliables les jours affichés dans un conteneur (VueChaine.historique et VueChaine.historiqueDetaille) : un clic sur la ligne d'un jour (ou
+    * Entrée sur sa date) montre ou masque le détail placé dessous. À appeler une fois par conteneur, avant ou après
+    * le dessin.
+    *
+    * @param {jQuery} conteneur élément qui reçoit le tableau
+    */
+    static brancher(conteneur)
+    {
+        conteneur.off("click.o_jour").on("click.o_jour", ".o_parJour > tbody > tr.o_jourLigne", (e) => {
+            const ligne = $(e.currentTarget), jour = ligne.attr("data-jour"), ouvert = !VueChaine._ouverts.has(jour);
+            ouvert ? VueChaine._ouverts.add(jour) : VueChaine._ouverts.delete(jour);
+            ligne.find(".o_jourBouton").attr("aria-expanded", String(ouvert));
+            ligne.next(".o_jourDetail").prop("hidden", !ouvert);
+        }).on("click.o_jour", ".o_histoTable > caption", (e) => {
+            // page Convois : un tableau par jour, replié ou déplié par son titre
+            const table = $(e.currentTarget).closest("table"), ouvert = table.hasClass("o_histoReplie");
+            VueChaine._choix.set(table.attr("data-jour"), ouvert);
+            table.toggleClass("o_histoReplie", !ouvert).find(".o_jourBouton").attr("aria-expanded", String(ouvert));
+        }).off("keydown.o_jour").on("keydown.o_jour", ".o_jourBouton", (e) => {
+            // la date n'est pas un bouton du navigateur (le jeu lui donnerait son style) : Entrée et Espace font le clic
+            if(e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            $(e.currentTarget).trigger("click");
+        });
     }
     /**
     * Convois reçus par un joueur, mois par mois et par expéditeur.
@@ -109,7 +134,8 @@ class VueChaine
     }
     /**
     * Tableau d'un jour : une ligne par convoi, regroupées par destinataire (ceux du joueur d'abord) avec son total, puis les
-    * totaux du jour et de chaque expéditeur.
+    * totaux du jour et de chaque expéditeur. Le titre replie ou déplie le tableau (VueChaine.brancher) ; replié, il résume
+    * le jour. Un jour qui a un convoi en route est déplié d'office.
     */
     static tableJour(jour, convois, moi, maintenant)
     {
@@ -137,11 +163,22 @@ class VueChaine
                     <td class="o_histoEtat"><span class="o_histoBadge ${enRoute(c) ? "o_histoRoute" : "o_histoArrive"}">${enRoute(c) ? "En route" : "Arrivé"}</span></td></tr>`;
             }).join("");
         }).join("");
-        return `<table class="o_maxWidth o_histoTable" cellspacing=0>
-            <caption>${proche ? `${proche}, ${titre}` : titre.charAt(0).toUpperCase() + titre.slice(1)}</caption>
+        // replié, sauf un jour qui a un convoi en route ; le choix fait au clic l'emporte tant que la page reste ouverte
+        const ouvert = VueChaine._choix.has(jour) ? VueChaine._choix.get(jour) : route.length > 0;
+        return `<table class="o_maxWidth o_histoTable${ouvert ? "" : " o_histoReplie"}" cellspacing=0 data-jour="${jour}">
+            <caption><span class="o_jourBouton" role="button" tabindex="0" aria-expanded="${ouvert}" title="Afficher ou masquer les convois de ce jour">${proche ? `${proche}, ${titre}` : titre.charAt(0).toUpperCase() + titre.slice(1)}</span>
+                <span class="o_histoResume">${convois.length} ${convois.length > 1 ? "convois" : "convoi"}, ${nb(somme(convois))} bois</span></caption>
             <thead><tr><th>Destinataire</th><th>Expéditeur</th><th class="o_right">Bois</th><th class="o_right">Nourriture</th><th>Arrivée</th><th>État</th></tr></thead>
             <tbody>${lignes}</tbody>
             <tfoot><tr><td colspan="2">Bois arrivé</td><td class="o_right">${nb(somme(arrives))}</td><td colspan="3">${route.length ? `En route : ${nb(somme(route))}` : ""}</td></tr>
             ${expediteurs.length ? `<tr class="o_histoPar"><td colspan="6">Par expéditeur : ${expediteurs.map((g) => `${Texte.echapper(g.pseudo)} <span>${nb(g.bois)}</span>`).join(", ")}</td></tr>` : ""}</tfoot></table>`;
     }
 }
+/**
+* Jours dépliés dans l'historique de la Synthèse (AAAA-MM-JJ), gardés tant que la page reste ouverte.
+*/
+VueChaine._ouverts = new Set();
+/**
+* Jours de l'historique de la page Convois repliés ou dépliés au clic (AAAA-MM-JJ → déplié ?), gardés tant que la page reste ouverte.
+*/
+VueChaine._choix = new Map();

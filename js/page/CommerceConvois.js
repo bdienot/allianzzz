@@ -333,6 +333,7 @@ class CommerceConvois
                 $("#o_convoisHistorique").html(`<p class="o_chaineTitre">Historique des convois</p><p class="o_ar_filtres"><span class="o_segments">${periode(7)}${periode(14)}${periode(30)}</span>
                     <button type="button" id="o_histoActualiser" class="o_button" ${enCours ? "disabled" : ""}>Actualiser</button></p><div id="o_histoEtat">${attente}</div>${VueChaine.historiqueDetaille(convois, CommerceConvois.moi(), maintenant)}
                     <p class="o_chaineNote">Tous les convois entre membres repérés grâce à l'extension, au jour de leur arrivée et avec leur chargement réel. Votre nom est en gras.</p>`);
+                VueChaine.brancher($("#o_convoisHistorique"));
                 $("#o_convoisHistorique .o_histo_periode").click((e) => this.chargerHistorique(Number($(e.currentTarget).attr("data-jours"))));
                 $("#o_histoActualiser").click(() => {
                     this._forum.oublierListe();

@@ -117,10 +117,14 @@
     .o_livraisonsDirectes tbody td:nth-child(3) {grid-area:1 / 2;font-weight:bold;text-align:right;white-space:nowrap;}
     .o_livraisonsDirectes tbody td:nth-child(2) {grid-area:2 / 1;overflow-wrap:anywhere;}
     .o_livraisonsDirectes tbody td:nth-child(4) {grid-area:2 / 2;font-size:12px;text-align:right;}
-    .o_parJour tbody tr {grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);}
-    .o_parJour tbody td:nth-child(n) {grid-area:auto;text-align:left;font-size:13px;}
-    .o_parJour tbody td:nth-child(1) {align-self:center;font-size:14px;}
-    .o_parJour tbody td:nth-child(3) {grid-column:1 / -1;}
+    .o_parJour > tbody > tr {grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);}
+    .o_parJour > tbody > tr > td:nth-child(n) {grid-area:auto;text-align:left;font-size:13px;}
+    .o_parJour > tbody > tr > td:nth-child(1) {align-self:center;font-size:14px;}
+    .o_parJour > tbody > tr > td:nth-child(3) {grid-column:1 / -1;}
+    /* détail d'un jour déplié : ses convois en tuiles, sans cadre autour, en retrait sous la tuile du jour */
+    .o_parJour > tbody > tr.o_jourDetail {display:block;margin:0 0 7px 12px;padding:0;background:none;border:0;}
+    .o_parJour > tbody > tr.o_jourDetail > td {padding:0 !important;font-weight:normal;}
+    .o_jourBouton {font-weight:bold;}
     details.o_marginT15 > summary {padding:8px 0;}
 
     /* page Armée : seul le total s'ajoute au tableau du jeu (le détail est dans « Sorties en cours ») */

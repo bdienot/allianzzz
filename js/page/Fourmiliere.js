@@ -114,7 +114,7 @@ class PageFourmiliere
     // ========================================
 
     /**
-    * Crée les onglets Synthèse, Historique TDC, Armée et Chaîne.
+    * Crée les onglets Synthèse, TDC, Armée et Convois.
     *
     * @method creerOnglets
     */
@@ -124,9 +124,9 @@ class PageFourmiliere
             <div class="o_fm_onglets">
                 <div class="o_fm_ongletsBarre">
                     <button id="o_fm_onglet_synthese" class="o_fm_onglet o_fm_actif"><span class="o_fm_icone">📊</span> Synthèse</button>
-                    <button id="o_fm_onglet_historique" class="o_fm_onglet"><span class="o_fm_icone">📈</span> Historique TDC</button>
+                    <button id="o_fm_onglet_historique" class="o_fm_onglet"><span class="o_fm_icone">📈</span> TDC</button>
                     <button id="o_fm_onglet_armee" class="o_fm_onglet"><span class="o_fm_icone">⚔️</span> Armée</button>
-                    <button id="o_fm_onglet_chaine" class="o_fm_onglet"><span class="o_fm_icone">🔗</span> Chaîne</button>
+                    <button id="o_fm_onglet_chaine" class="o_fm_onglet"><span class="o_fm_icone">🔗</span> Convois</button>
                 </div>
             </div>
             <div id="o_fm_contenuOnglets" class="o_fm_contenu">
@@ -161,7 +161,7 @@ class PageFourmiliere
         return this;
     }
     /**
-    * Affiche l'onglet Chaîne : convois de l'alliance en route et historique des derniers jours,
+    * Affiche l'onglet Convois : convois de l'alliance en route et historique des derniers jours,
     * d'après le forum de l'alliance (lecture seule).
     *
     * @method afficherChaine
@@ -172,6 +172,7 @@ class PageFourmiliere
         const conteneur = $("#o_fm_contenuChaine");
         if(typeof ForumConvois === "undefined" || typeof VueChaine === "undefined") return this;
         this._joursChaine = jours;
+        VueChaine.brancher(conteneur);
         // seule la dernière lecture demandée s'affiche (clics rapides sur 7 / 14 / 30 jours ou Actualiser)
         const jeton = this._jetonChaine = (this._jetonChaine || 0) + 1, debut = ForumConvois.jourAvant(Chaine.jour(), jours - 1);
         const moi = typeof monProfil !== "undefined" && monProfil ? monProfil.pseudo : "", maintenant = Date.now(),
@@ -206,7 +207,7 @@ class PageFourmiliere
             if(forum.incomplet) conteneur.prepend("<p class='o_ar_vide'>Un sujet du forum n'a pas pu être lu : l'historique est incomplet.</p>");
         }).catch((erreur) => {
             if(jeton !== this._jetonChaine) return;
-            console.warn("Allianzzz : onglet Chaîne non affiché", erreur);
+            console.warn("Allianzzz : onglet Convois non affiché", erreur);
             // les derniers convois connus restent affichés
             if(!apercu.length) conteneur.empty();
             conteneur.prepend("<p class='o_ar_vide'>Le forum n'a pas pu être lu (erreur réseau ou session expirée). Rechargez la page pour réessayer.</p>");
@@ -214,7 +215,7 @@ class PageFourmiliere
         return this;
     }
     /**
-    * Bloc « Historique par joueur » de l'onglet Chaîne : rien n'est lu avant le clic sur « Afficher ».
+    * Bloc « Historique par joueur » de l'onglet Convois : rien n'est lu avant le clic sur « Afficher ».
     */
     _blocJoueur(convois, moi)
     {
@@ -652,6 +653,6 @@ class PageFourmiliere
     }
 }
 /**
-* id du conteneur de l'onglet Historique TDC (sans #).
+* id du conteneur de l'onglet TDC (sans #).
 */
 PageFourmiliere.ID_HISTORIQUE = "o_fm_contenuHistorique";

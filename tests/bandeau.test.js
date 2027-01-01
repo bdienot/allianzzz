@@ -34,7 +34,9 @@ const $ = w.jQuery;
     const dock = new Dock();
     dock.afficher();
     const items = $("#o_bandeau .o_toolbarItem").map((i, e) => $(e).attr("data-boite")).get();
-    verifier("bandeau : Convois, Armée, Historique TDC, Préférences", items.join() === "convois,armee,tdc,parametre", items.join());
+    verifier("bandeau : Convois, Armée, Historique TDC, Synthèse, Préférences", items.join() === "convois,armee,tdc,synthese,parametre", items.join());
+    verifier("bandeau : la Synthèse est un lien vers la page, les autres icônes ouvrent une fenêtre",
+        $("#o_bandeau a.o_toolbarItem").length === 1 && $("#o_bandeau a[data-boite=synthese]").attr("href") === "fourmiliere.php#o_synthese" && $("#o_bandeau div.o_toolbarItem").length === 4);
     verifier("bandeau : pastille des membres à livrer et convois en route (dernier résumé)", $("#o_badgeConvois").text() === "3" && $("#o_badgeConvois").css("display") !== "none");
     // préférence « barre masquée » : appelée par la souris, donc toujours visible sur écran tactile
     {

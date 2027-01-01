@@ -65,7 +65,8 @@ part du jour à recevoir ou à envoyer. Il n'y a pas de demande : seules les liv
   fois. Seul un convoi entre deux joueurs sans l'extension reste invisible.
 - **Corrections** : un convoi annulé est retiré ; si la quantité reçue diffère de celle notée, la quantité reçue la remplace.
 - **Historique des convois** (7, 14 ou 30 jours) : un tableau par jour d'arrivée, avec le total de chaque destinataire et de
-  chaque expéditeur. La nourriture y figure, sans compter dans la part.
+  chaque expéditeur. La nourriture y figure, sans compter dans la part. Chaque jour se replie ou se déplie d'un clic sur
+  sa date ; seuls les jours qui ont un convoi en route sont dépliés d'office.
 - **Rappel** des membres à livrer et des convois en route vers vous, sous les membres de l'alliance et en pastille sur l'icône
   Convois (forum relu au plus tous les quarts d'heure).
 - **Limites** : seul le bois est partagé, et la part de la colonie d'un membre colonisé n'est pas reportée.
@@ -83,11 +84,12 @@ Tout est rangé sur le forum de l'alliance, dans la section visible « Convois A
 - **Création de la section** : automatique, par l'extension du premier administrateur du forum qui ouvre le forum.
 
 ### Bandeau d'icônes ###
-Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'importe quelle page :
+Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'importe quelle page, et mène à la Synthèse :
 - **Convois** : votre part du jour et la chaîne de l'alliance, comme sur la page Convois. « Livrer » ouvre la page Convois avec
   le formulaire rempli. Une pastille additionne les membres à livrer et les convois en route vers vous.
 - **Armée** : armée complète (terrain, dôme, loge, chasses, attaques) et sorties en cours.
 - **Historique TDC** : terrain actuel, variation sur 24 heures, 7 et 30 jours, derniers événements.
+- **Synthèse** : lien vers la page de synthèse de la fourmilière (la même que l'entrée « Synthèse » du menu Fourmilière).
 - **Préférences** : alliance (section des convois, rappel des convois), apparence (position et affichage du bandeau, couleurs, effet
   d'ouverture des fenêtres), export et import des données.
 
@@ -98,8 +100,8 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
 - **Synthèse** de la fourmilière (ressources, reine, constructions, recherches, armée, historique TDC, chaîne), par l'entrée
   « Synthèse » ajoutée au menu « Fourmilière » du jeu. Elle s'ouvre sur `fourmiliere.php#o_synthese` (onglets
   `#o_armee`, `#o_historique` et `#o_chaine`) ; sans ce marqueur, la page « Ma Fourmilière » du jeu reste telle quelle.
-  L'onglet **Chaîne** suit les convois de l'alliance d'après le forum (lecture seule) : convois en route, historique sur 7, 14
-  ou 30 jours, et bois reçu par un joueur, mois par mois et par expéditeur (un mois terminé n'est lu qu'une fois).
+  L'onglet **Convois** suit les convois de l'alliance d'après le forum (lecture seule) : convois en route, historique sur 7, 14
+  ou 30 jours (un clic sur un jour déplie ses convois dans le tableau), et bois reçu par un joueur, mois par mois et par expéditeur (un mois terminé n'est lu qu'une fois).
 - **Historique TDC** : lecture des rapports de la messagerie (attaques, invasions, butins, chasses, rébellions),
   graphique d'évolution, statistiques et filtres ; historique conservé sans limite, uniquement sur votre ordinateur.
 - **Armée** : colonnes « En chasse », « En attaque » et « Total » ajoutées au tableau du jeu, et sorties en cours

@@ -249,6 +249,12 @@ body.o_barreSurPage :is(#o_convois, #o_fm_contenuOnglets) {margin-right:var(--o-
     position : relative;
     vertical-align : top;
 }
+/* icône qui mène à une page (Synthèse) : un lien, présenté comme les autres icônes */
+#o_bandeau a.o_toolbarItem
+{
+    text-decoration : none;
+    color : inherit;
+}
 #o_bandeau .o_toolbarIcone
 {
     display : block;
@@ -304,6 +310,13 @@ body.o_barreSurPage :is(#o_convois, #o_fm_contenuOnglets) {margin-right:var(--o-
 .o_livraisonsDirectes tr.o_mienne td, .o_chaineAlliance tr.o_mienne td {font-weight:bold;}
 .o_livraisonsDirectes th + th, .o_livraisonsDirectes td + td {padding-left:12px;}
 .o_livraisonsDirectes tfoot td {border-top:1px solid; font-weight:bold;}
+/* historique par jour de la Synthèse : ligne d'un jour dépliable, détail de ses convois dessous */
+.o_parJour tr[hidden] {display:none !important;}
+.o_parJour tr.o_jourLigne {cursor:pointer;}
+.o_jourBouton {cursor:pointer;}
+.o_jourBouton::before {content:"▸";display:inline-block;width:1.1em;}
+.o_jourBouton[aria-expanded="true"]::before {content:"▾";}
+.o_parJour > tbody > tr.o_jourDetail > td {padding:2px 0 12px 18px !important;border-top:0 !important;font-weight:normal;}
 .o_chaineCompteur {display:flex;justify-content:space-between;font-weight:bold;font-size:0.92em;}
 .o_chaineBarre {height:10px;border-radius:5px;overflow:hidden;background:var(--o-couleur2, #c9ad63);}
 .o_chaineBarre > div {height:100%;background:var(--o-titre, #787423);}
@@ -337,7 +350,11 @@ body.o_barreSurPage :is(#o_convois, #o_fm_contenuOnglets) {margin-right:var(--o-
 .o_chaineHistorique {margin-top:18px;padding-top:12px;border-top:1px solid var(--o-couleur3, #bd8d46);}
 /* même présentation que le tableau de la chaîne au-dessus : fond clair, lignes serrées, texte normal */
 .o_histoTable {margin:10px 0 0;table-layout:fixed;border:1px solid var(--o-couleur3, #bd8d46);border-radius:6px;border-collapse:separate;border-spacing:0;overflow:hidden;background:rgba(255, 255, 255, 0.35);font-size:12px;line-height:1.4;}
-.o_histoTable caption {padding:4px 2px;text-align:left;font-size:13px;font-weight:bold;}
+.o_histoTable caption {padding:4px 2px;text-align:left;font-size:13px;font-weight:bold;cursor:pointer;}
+/* jour replié : seul son titre reste, avec le résumé du jour */
+.o_histoTable.o_histoReplie :is(thead, tbody, tfoot) {display:none !important;}
+.o_histoTable .o_histoResume {display:none;margin-left:8px;font-size:12px;font-weight:normal;opacity:0.85;}
+.o_histoTable.o_histoReplie .o_histoResume {display:inline;}
 .o_histoTable th, .o_histoTable td {box-sizing:border-box;padding:3px 8px;text-align:left;vertical-align:middle;}
 /* mêmes largeurs de colonnes d'un jour à l'autre */
 .o_histoTable th:nth-child(1), .o_histoTable th:nth-child(2) {width:22%;}
