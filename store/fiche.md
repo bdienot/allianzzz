@@ -103,6 +103,19 @@ forum de l'alliance du joueur, dans le jeu. Rien n'est envoyé à l'auteur ni à
 > only runs on *.fourmizzz.fr and requires a game account. It reads game pages and posts convoy tracking messages on the
 > player's own alliance forum; nothing is sent to third parties.
 
+**Notes de la version 1.0.6** :
+
+> - Bandeau : une icône ouvre la Synthèse, juste avant les Préférences.
+> - Convois : dans l'historique, chaque jour se replie ou se déplie d'un clic sur sa date ; les jours qui ont un convoi en
+>   route restent dépliés.
+> - Synthèse : les onglets s'appellent « TDC » et « Convois » ; le détail d'un jour se déplie dans le tableau des jours.
+> - Forum : le premier message du sujet « STOCKAGE » présente le sujet ; le stockage de chaque joueur est dans sa réponse.
+> - Pages plus légères : le module de graphiques n'est chargé que sur la Synthèse.
+> - Convois : un clic sur « Actualiser » ne retire plus du forum un convoi bien réel ; une annulation est toujours publiée.
+> - Chasse sans Compte+ : un clic ne peut plus la lancer deux fois.
+> - Synthèse : une page du jeu illisible n'efface plus les données déjà connues.
+> - Requêtes au jeu : deux onglets ne l'interrogent plus en même temps.
+
 **Notes de la version 1.0.5** :
 
 > - Synthèse : les données connues s'affichent tout de suite, avec une barre de progression détaillée pendant la mise à jour,

@@ -6,7 +6,7 @@ Elle ajoute au jeu des outils pour jouer en alliance : membres de l'alliance sou
 
 Elle ajoute également des fonctionnalités pratiques pour le joueur : suivi de l'armée en chasse et en attaque, historique du terrain de chasse (TDC), synthèse de la fourmilière. 
 
-Version actuelle : **1.0.5**.
+Version actuelle : **1.0.6**.
 
 Site officiel : <https://allianzzz.fr>
 
