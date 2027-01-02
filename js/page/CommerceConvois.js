@@ -309,9 +309,9 @@ class CommerceConvois
         return `<div class="o_chaine"><p class="o_chaineTitre">Votre part du jour</p>${bloc}
             ${this._lu ? "" : this._apercu ? "" : `<p class="o_chaineDetail o_red">Le forum n'a été lu qu'en partie : rechargez la page avant de livrer.</p>`}
             <div class="o_chaineAlliance"><p class="o_chaineTitre">Chaîne de l'alliance (${etats.length} membres)${this._apercu ? ` <small class="o_chaineApercu">Derniers chiffres connus, mise à jour en cours…</small>` : ""}</p>
-            <table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Membre</th><th class="o_right">Part du jour</th><th class="o_right">Place libre / capacité</th><th class="o_right">Reçu aujourd'hui</th><th class="o_right">En route (arrivée)</th><th class="o_right">À livrer</th></tr></thead>
+            <div class="o_chaineDefile"><table class="o_maxWidth" cellspacing=0><thead><tr class="ligne_paire"><th>Membre</th><th class="o_right">Part du jour</th><th class="o_right">Place libre / capacité</th><th class="o_right">Reçu aujourd'hui</th><th class="o_right">En route (arrivée)</th><th class="o_right">À livrer</th></tr></thead>
             <tbody>${lignes}</tbody>
-            <tfoot><tr><td colspan="3">Total de l'alliance</td>${[["recu", "Reçu"], ["route", "En route"], ["aLivrer", "À livrer"]].map(([cle, nom]) => `<td class="o_right${total(cle) === "-" ? " o_cVide" : ""}" data-t="${nom}">${total(cle)}</td>`).join("")}</tr></tfoot></table>
+            <tfoot><tr><td colspan="3">Total de l'alliance</td>${[["recu", "Reçu"], ["route", "En route"], ["aLivrer", "À livrer"]].map(([cle, nom]) => `<td class="o_right${total(cle) === "-" ? " o_cVide" : ""}" data-t="${nom}">${total(cle)}</td>`).join("")}</tr></tfoot></table></div>
             <p class="o_chaineNote">Part : terrain de chasse × ${Chaine.BOIS_PAR_CM2} bois par jour, partagé en parts égales (« + » à recevoir, « − » à envoyer). À livrer : ce qui manque à la part, sans dépasser la place libre, une fois déduit tout ce qui est en route.
             Un convoi compte le jour de son arrivée. Place libre « inconnue » : joueur sans l'extension, seule sa part théorique est affichée. Seuls les convois dont l'expéditeur ou le destinataire a l'extension sont vus.</p></div></div>`;
     }

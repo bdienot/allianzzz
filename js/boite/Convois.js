@@ -16,7 +16,8 @@ class BoiteConvois extends Boite
 {
     constructor()
     {
-        super("o_boiteConvois", "Convois de l'alliance", `<div class="o_boiteConvoisContenu"><div id="o_convoisEtat"></div><div id="o_convoisListes"></div></div>`);
+        super("o_boiteConvois", "Convois de l'alliance", `<div class="o_boiteConvoisContenu"><div id="o_convoisEtat"></div><div id="o_convoisListes"></div>
+            <p class="o_ar_pied"><a href="fourmiliere.php#o_chaine">Historique des convois</a> · <a href="commerce.php">Page Convois</a></p></div>`);
     }
     /**
     * Affiche la boîte et relit les convois sur le forum à chaque ouverture.

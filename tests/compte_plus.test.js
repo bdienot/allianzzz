@@ -51,7 +51,7 @@ const icA=(l)=>w.$('<div>'+B.iconeAttaquable({lienAttaque:l})+'</div>');
 chk('membres : icône « Attaquable » ouvre l\'attaque du membre', icA('ennemie.php?Attaquer=4242&lieu=1').find('.o_membreAttaquer').attr('data-o-href')==='ennemie.php?Attaquer=4242&lieu=1' && icA('ennemie.php?Attaquer=4242&lieu=1').find('img[src*="icone_degat_attaque"]').length===1);
 chk('membres : sans lien sûr, icône « Attaquable » non cliquable', [undefined,'','javascript:x','ennemie.php?Attaquer=1&lieu=1\' onclick=\'x'].every((l)=>!icA(l).find('[data-o-href]').length && icA(l).find('img').length===1));
 // titre de la liste des membres : « Alliance » suivi du tag lu dans l'entête du jeu (#tag_alliance)
-w.eval("var Alliance = {membresActuels : () => ({Bob : {etat : 'Actif', terrain : 1000}}), tagActuel : () => String(Jeu.alliance || '').trim()}; var monProfil = {pseudo : 'Moi'};");
+w.eval("var Alliance = {membresActuels : () => ({Bob : {etat : 'Actif', terrain : 1000}}), portee : (p, m) => ({terrain : String(m.terrain), attaque : false, defense : false}), tagActuel : () => String(Jeu.alliance || '').trim()}; var monProfil = {pseudo : 'Moi'};");
 const titreMembres=(tag)=>{w.document.body.innerHTML=(tag===null?'':'<span id="tag_alliance">'+tag+'</span>')+'<div id="boiteComptePlus"></div>';
     B.prototype.creerBoiteAlliance.call(Object.assign(Object.create(B.prototype),{afficherRappelConvois(){return this;},surveillerPlacement(){}}));
     return w.$('#o_boiteAlliance').css('display')==='none' ? null : w.$('#o_titreAlliance').text();};

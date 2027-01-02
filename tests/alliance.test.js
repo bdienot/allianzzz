@@ -38,12 +38,16 @@ verifier("lien d'attaque du jeu relevé ; aucun lien sans icône", colo.Dragonox
 /* ---------- liste enregistrée sans lien d'attaque (version précédente) : relue sans attendre l'heure ---------- */
 w.eval("Jeu.alliance = 'GDD'; var STOCKAGE = {ALLIANCE : 'a'}; var cacheAlliance; var Donnees = {lireStockage : () => cacheAlliance, ecrireStockage(){}}; var appelsPage = 0;"
     + "RequeteJeu.fetch = function(){ appelsPage++; return Promise.reject('mock'); };");
-const relue = (membres, source, tag) => { w.eval("appelsPage = 0"); w.cacheAlliance = {membres, timestamp : new Date().toISOString(), source, tag}; w.Alliance.recupererMembres(); return w.appelsPage === 1; };
+const relue = (membres, source, tag) => { w.eval("appelsPage = 0"); w.cacheAlliance = {membres, timestamp : new Date().toISOString(), source, tag}; w.Alliance.recupererMembres().catch(() => {}); return w.appelsPage === 1; };
 verifier("cache récent sans lien d'attaque : relu ; avec liens, ou venu de l'API : gardé",
     relue({A : {attaque : true}}) && !relue({A : {attaque : true, lienAttaque : "ennemie.php?Attaquer=1&lieu=1"}}) && !relue({A : {attaque : false}}) && !relue({A : {attaque : true}}, "api"));
 
 /* ---------- alliance quittée ou changée, joueur sans alliance ---------- */
 const avecLien = {A : {attaque : true, lienAttaque : "ennemie.php?Attaquer=1&lieu=1"}};
+{
+    const agee = (minutes) => { w.eval("appelsPage = 0"); w.cacheAlliance = {membres : avecLien, timestamp : new Date(Date.now() - minutes * 60000).toISOString(), tag : "GDD"}; w.Alliance.recupererMembres().catch(() => {}); return w.appelsPage === 1; };
+    verifier("liste gardée 10 minutes, puis relue", !agee(9) && agee(11));
+}
 verifier("liste d'une autre alliance : relue ; de la même alliance : gardée", relue(avecLien, undefined, "XYZ") && !relue(avecLien, undefined, "GDD"));
 w.eval("Jeu.alliance = '';");
 verifier("joueur sans alliance : aucune requête, aucun membre affichable", !relue({A : {attaque : true}}) && Object.keys(w.Alliance.membresActuels()).length === 0);
@@ -72,5 +76,29 @@ verifier("pseudo « Actifou » et grade « En Vacances… » : pas pris pour des
         Object.keys(hors).length === 0 && messages.length === 1 && lus2.Proche && enr && enr.tag === "GDD" && enr.membres.Proche, JSON.stringify(enr));
 }
 
-console.log(`\n${ok} OK, ${ko} KO`);
-process.exit(ko ? 1 : 0);
+/* ---------- affichage : terrain du joueur pris dans l'entête, portées recalculées ; page des membres suivie ---------- */
+(async () => {
+    w.eval(lire("js/lib/numeral-locale-fr.js") + "\nnumeral.locale('fr');");
+    w.eval("Jeu.terrain = 155115288; monProfil.pseudo = 'Moi'; monProfil.terrain = -1;");
+    const P = (pseudo, m) => JSON.stringify(w.Alliance.portee(pseudo, m));
+    verifier("mon terrain : celui de l'entête du jeu, pas celui de la liste gardée", P("moi", {terrain : "38 196 932", attaque : true, defense : true}) === JSON.stringify({terrain : "155 115 288", attaque : true, defense : true}), P("moi", {terrain : "38 196 932"}));
+    verifier("portée d'un membre : recalculée avec mon terrain de l'instant", P("Petit", {terrain : "60 000 000", attaque : true, defense : true}) === JSON.stringify({terrain : "60 000 000", attaque : false, defense : true})
+        && P("Egal", {terrain : 100000000, attaque : false, defense : false}) === JSON.stringify({terrain : "100000000", attaque : true, defense : true}), P("Petit", {terrain : "60 000 000"}) + P("Egal", {terrain : 100000000}));
+    w.eval("Jeu.terrain = NaN;");
+    verifier("mon terrain inconnu : portées relevées à la lecture de la liste", P("Petit", {terrain : "60 000 000", attaque : true, defense : false}) === JSON.stringify({terrain : "60 000 000", attaque : true, defense : false}));
+    w.eval("Jeu.terrain = 1000000;");
+    // page des membres : tableau lu à son arrivée, puis quand le jeu le remplace ; rien tant qu'il est vide
+    w.localStorage.removeItem("allianzzz_alliance");
+    w.document.body.innerHTML = '<span id="tag_alliance">GDD</span><div id="alliance"><table id="tabMembresAlliance"><tr><th>Pseudo</th><th>Terrain</th></tr></table></div>';
+    const enr = () => JSON.parse(w.localStorage.getItem("allianzzz_alliance")), pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    w.Alliance.suivrePageMembres();
+    const vide = enr();
+    w.document.getElementById("alliance").innerHTML = '<table id="tabMembresAlliance"><tr><th>Pseudo</th><th>Terrain</th></tr><tr><td><a href="Membre.php?Pseudo=Un">Un</a></td><td>1 500 000</td></tr></table>';
+    await pause(450);
+    const un = enr();
+    w.document.getElementById("alliance").innerHTML = '<table id="tabMembresAlliance"><tr><th>Pseudo</th><th>Terrain</th></tr><tr><td><a href="Membre.php?Pseudo=Un">Un</a></td><td>2 500 000</td></tr></table>';
+    await pause(450);
+    verifier("page des membres : liste enregistrée dès que le tableau arrive, puis quand il est remplacé ; pas de liste vide", !vide && un && un.membres.Un.terrain === "1 500 000" && enr().membres.Un.terrain === "2 500 000", JSON.stringify([vide, un, enr()]).slice(0, 300));
+    console.log(`\n${ok} OK, ${ko} KO`);
+    process.exit(ko ? 1 : 0);
+})();

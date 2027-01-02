@@ -126,6 +126,7 @@ const $ = w.jQuery;
     Jeu.naviguer = (url) => { navigation = url; };
     new BoiteConvois().afficher();
     await attendre(5);
+    verifier("Convois : liens vers l'historique de la Synthèse et la page Convois, en pied de fenêtre", $("#o_boiteConvois .o_boiteConvoisContenu > .o_ar_pied a").map((i, a) => $(a).attr("href")).get().join() === "fourmiliere.php#o_chaine,commerce.php");
     verifier("Convois : boîte ouverte avec la chaîne de l'alliance", $("#o_boiteConvois #o_convoisListes").length === 1 && /Votre part du jour/.test($("#o_boiteConvois").text()));
     // « Livrer » depuis la boîte : ouvre la page Commerce avec le membre retenu
     $("#o_boiteConvois .o_livrerPart").first().click(); await attendre(5);

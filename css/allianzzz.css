@@ -345,6 +345,18 @@ body.o_barreSurPage :is(#o_convois, #o_fm_contenuOnglets) {margin-right:var(--o-
     .o_chaineAlliance .o_chaineAction {margin-left:0;}
     #o_boiteConvois .o_chaineAlliance table {font-size:11.5px;}
     #o_boiteConvois .o_chaineAlliance :is(th, td) {padding:3px 4px;}
+    /* fenêtre Convois : seul le tableau de la chaîne défile (titres et total toujours visibles), réduit à la place qui
+       reste ; la fenêtre elle-même ne défile que si l'écran est trop bas pour le reste */
+    #o_boiteConvois .o_boiteConvoisContenu {display:flex;flex-direction:column;max-height:78vh;}
+    #o_boiteConvois #o_convoisListes, #o_boiteConvois :is(.o_chaine, .o_chaineAlliance) {display:flex;flex-direction:column;flex:1 1 auto;min-height:0;}
+    #o_boiteConvois .o_chaine {margin-bottom:0;}
+    #o_boiteConvois #o_convoisEtat, #o_boiteConvois .o_boiteConvoisContenu > .o_ar_pied, #o_boiteConvois :is(.o_chaine > *, .o_chaineAlliance > *) {flex:0 0 auto;}
+    #o_boiteConvois .o_chaine > .o_chaineAlliance, #o_boiteConvois .o_chaineAlliance > .o_chaineDefile {flex:1 1 auto;}
+    #o_boiteConvois .o_chaineDefile {min-height:110px;margin-top:6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
+        border:1px solid var(--o-couleur3, #bd8d46);border-radius:6px;background:rgba(255, 255, 255, 0.35);}
+    #o_boiteConvois .o_chaineDefile table {margin:0;border:0;border-radius:0;overflow:visible;background:none;}
+    #o_boiteConvois .o_chaineDefile thead th {position:sticky;top:0;z-index:1;}
+    #o_boiteConvois .o_chaineDefile tfoot td {position:sticky;bottom:0;z-index:1;background:var(--o-couleur2, #c9ad63);}
 }
 /* historique détaillé des convois (page Commerce) */
 .o_chaineHistorique {margin-top:18px;padding-top:12px;border-top:1px solid var(--o-couleur3, #bd8d46);}

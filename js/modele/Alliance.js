@@ -23,7 +23,7 @@ class Alliance
                 const cache = Donnees.lireStockage(STOCKAGE.ALLIANCE, {});
                 const sansLiens = cache.source !== "api" && Object.values(cache.membres || {}).some((m) => m && m.attaque && m.lienAttaque === undefined);
                 const autreAlliance = cache.tag !== undefined && cache.tag !== tag;
-                if (cache.membres && cache.timestamp && !sansLiens && !autreAlliance && Date.now() - new Date(cache.timestamp).getTime() < 3600 * 1000)
+                if (cache.membres && cache.timestamp && !sansLiens && !autreAlliance && Date.now() - new Date(cache.timestamp).getTime() < Alliance.DUREE_LISTE)
                     return cache.membres;
             } catch (e) {}
         }
@@ -63,6 +63,47 @@ class Alliance
     {
         const entete = Jeu.terrain, profil = typeof monProfil !== "undefined" && monProfil ? Number(monProfil.terrain) : 0;
         return entete > 0 ? entete : (profil > 0 ? profil : 0);
+    }
+
+    /**
+     * Terrain et portée d'un membre de la liste enregistrée, au moment de l'affichage : la liste n'est relue que toutes
+     * les dix minutes, alors que le terrain du joueur bouge à chaque chasse. Le joueur a donc le terrain de l'entête du jeu,
+     * et la portée des autres est recalculée avec lui (à défaut, celle relevée à la lecture de la liste).
+     *
+     * @param {String} pseudo
+     * @param {Object} membre membre enregistré (terrain : cellule du jeu ou nombre de l'API)
+     * @return {Object} {terrain (texte à afficher), attaque, defense}
+     */
+    static portee(pseudo, membre)
+    {
+        const mien = Alliance.monTerrain(), moi = typeof monProfil !== "undefined" && !!monProfil && String(pseudo).toLowerCase() === String(monProfil.pseudo).toLowerCase(),
+            texte = Texte.texteDe(membre.terrain), lu = numeral(texte).value(), terrain = moi && mien > 0 ? mien : lu;
+        if (!(mien > 0) || !(terrain > 0)) return {terrain : texte, attaque : !!membre.attaque, defense : !!membre.defense};
+        return {terrain : moi ? numeral(mien).format("0,0") : texte, attaque : Joueur.estAPortee(mien, terrain), defense : Joueur.estAPortee(terrain, mien)};
+    }
+
+    /**
+     * Sur la page des membres de l'alliance, la liste enregistrée suit le tableau du jeu : lu dès qu'il est affiché (le
+     * jeu le charge à part, ou le remplace quand on change d'onglet), sans requête.
+     */
+    static suivrePageMembres()
+    {
+        if (location.pathname !== "/alliance.php") return;
+        const lus = new WeakSet();
+        let prevu = false;
+        const lire = () => {
+            prevu = false;
+            const table = document.getElementById("tabMembresAlliance");
+            if (!table || lus.has(table) || table.querySelectorAll("tr").length < 2) return;
+            lus.add(table);
+            Alliance.mettreAJourDepuisPage();
+        };
+        lire();
+        new MutationObserver(() => {
+            if (prevu) return;
+            prevu = true;
+            setTimeout(lire, 300);
+        }).observe(document.getElementById("alliance") || document.body, {childList : true, subtree : true});
     }
 
     /**
@@ -227,6 +268,8 @@ class Alliance
             }
 
             const membres = Alliance.analyserMembres(tableMembres[0].outerHTML);
+            // tableau en cours de chargement : la liste connue n'est pas remplacée par une liste vide
+            if (!Object.keys(membres).length) return {};
 
             // Sauvegarder dans localStorage
             Donnees.ecrireStockage(STOCKAGE.ALLIANCE, {
@@ -249,3 +292,7 @@ class Alliance
         }
     }
 }
+/**
+* Durée de validité de la liste des membres enregistrée (ms) : relue en arrière-plan au premier chargement de page qui suit.
+*/
+Alliance.DUREE_LISTE = 10 * 60 * 1000;

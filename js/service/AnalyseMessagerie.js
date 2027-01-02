@@ -103,6 +103,41 @@ class AnalyseMessagerie
     }
 
     /**
+     * Compteurs de non lus de l'en-tête du jeu (messages, rapports de combat, rapports de chasse), comparés à ceux de
+     * la page précédente. Un compteur qui monte avance les lectures, sans requête ici : des rapports avancent
+     * l'analyse de la messagerie, un message fait relire les convois reçus à leur prochaine lecture.
+     * Les délais habituels restent le filet de sécurité (message ouvert par le joueur avant d'être lu ici).
+     *
+     * @static
+     * @method suivreNonLus
+     * @return {Object|null} {rapports, messages} : ce qui a monté ; null si la page n'a pas les compteurs
+     */
+    static suivreNonLus(maintenant = Date.now())
+    {
+        const lire = (id) => {
+            const e = document.getElementById(id);
+            return e ? parseInt(e.textContent.replace(/\D/g, ""), 10) || 0 : null;
+        };
+        const actuels = {messages: lire("NonLuMess"), combats: lire("NonLuRapComb"), chasses: lire("NonLuRapChass")};
+        if (Object.values(actuels).some((n) => n === null)) return null;
+        const avant = Donnees.lireStockage(AnalyseMessagerie.CLE_NON_LUS, null);
+        Donnees.ecrireStockage(AnalyseMessagerie.CLE_NON_LUS, actuels);
+        // première page vue : rien à comparer
+        if (!avant) return {rapports: false, messages: false};
+        const monte = {rapports: actuels.combats > (avant.combats || 0) || actuels.chasses > (avant.chasses || 0), messages: actuels.messages > (avant.messages || 0)};
+        if (monte.rapports) {
+            // sauf si une analyse est en cours ailleurs (réservation de DUREE_RESERVE) : elle lira ces rapports
+            const reste = (parseInt(localStorage.getItem(STOCKAGE.HISTORIQUE_ANALYSE)) || 0) + AnalyseMessagerie.DELAI_ANALYSE - maintenant;
+            if (reste > AnalyseMessagerie.DUREE_RESERVE) localStorage.setItem(STOCKAGE.HISTORIQUE_ANALYSE, maintenant - AnalyseMessagerie.DELAI_ANALYSE);
+        }
+        if (monte.messages) {
+            const garde = Donnees.lireStockage(ConvoisRecus.CLE, null);
+            if (garde && garde.lu) Donnees.ecrireStockage(ConvoisRecus.CLE, {...garde, lu: 0});
+        }
+        return monte;
+    }
+
+    /**
      * Retient les conversations lues par la dernière analyse, pour ne pas les relire : à appeler seulement une fois
      * leurs entrées enregistrées (Historique), sans quoi elles seraient perdues.
      *
@@ -707,6 +742,8 @@ class AnalyseMessagerie
 * Délai minimal entre deux analyses de la messagerie (15 minutes).
 */
 AnalyseMessagerie.DELAI_ANALYSE = 15 * 60 * 1000;
+// compteurs de non lus vus à la page précédente
+AnalyseMessagerie.CLE_NON_LUS = "allianzzz_nonLus";
 // après une analyse échouée : nouvel essai au bout de 5 minutes
 AnalyseMessagerie.DELAI_NOUVEL_ESSAI = 5 * 60 * 1000;
 // durée pendant laquelle une analyse en cours empêche les autres pages d'en lancer une (renouvelée à chaque conversation)

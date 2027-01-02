@@ -78,9 +78,12 @@ function brancherGestionnaires()
 function demarrerServices()
 {
     // liste relue après l'affichage de la boîte : redessinée pour montrer tout de suite les nouvelles données
+    securiser("page des membres", () => Alliance.suivrePageMembres());
     Alliance.recupererMembres().then(() => Alliance.relus && window.boiteComptePlus?.afficherMembresAlliance?.())
         .catch((erreur) => console.warn("Allianzzz : impossible de charger les membres d'alliance :", erreur));
     window.historiqueGlobal = new Historique();
+    // un compteur de non lus qui monte avance la lecture de la messagerie
+    securiser("non lus", () => AnalyseMessagerie.suivreNonLus());
     // après une réinstallation, la messagerie est relue en entier (Donnees.verifierInstallation)
     Donnees.verifierInstallation().catch((erreur) => console.warn("Allianzzz : installation non vérifiée :", erreur))
         .then(() => window.historiqueGlobal.analyserMessagerie(location.pathname === "/messagerie.php"))

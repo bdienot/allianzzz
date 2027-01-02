@@ -158,6 +158,34 @@ const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
         const garde = JSON.parse(w.localStorage.getItem(CC.CLE_ENVOYES));
         verifier("envoi disparu de la page : annulation constatée au chargement", garde.length === 1 && garde[0].constate === true, JSON.stringify(garde));
     }
+    /* ---- compteurs de non lus de l'en-tête ------------------------------------------------------ */
+    {
+        const page = (m, c, h) => `<!DOCTYPE html><body><div id='pseudo'>Moi</div><table><tr><td id='NonLuMess'>${m}</td><td id='NonLuRapComb'>${c}</td><td id='NonLuRapChass'>${h}</td></tr></table></body>`;
+        const w = contexte(undefined, page(0, 1, 0), ["js/service/ConvoisRecus.js", "js/service/AnalyseMessagerie.js"]), A = w.AnalyseMessagerie, t = 1e12;
+        const compteurs = (m, c, h) => { w.document.getElementById("NonLuMess").textContent = m; w.document.getElementById("NonLuRapComb").textContent = c; w.document.getElementById("NonLuRapChass").textContent = h; };
+        const due = () => t - (parseInt(w.localStorage.getItem(w.STOCKAGE.HISTORIQUE_ANALYSE)) || 0) >= A.DELAI_ANALYSE;
+        w.localStorage.setItem(w.STOCKAGE.HISTORIQUE_ANALYSE, t - 60000);
+        w.Donnees.ecrireStockage(w.ConvoisRecus.CLE, {lu : t - 1000, recus : {a : {date : 1}}, conversations : {}});
+        let r = A.suivreNonLus(t);
+        verifier("non lus : première page, rien n'est avancé", r.rapports === false && r.messages === false && !due());
+        r = A.suivreNonLus(t);
+        verifier("non lus : compteurs inchangés, rien n'est avancé", r.rapports === false && !due());
+        compteurs(0, 2, 0); r = A.suivreNonLus(t);
+        verifier("non lus : un rapport de combat en plus avance l'analyse", r.rapports === true && due() && w.Donnees.lireStockage(w.ConvoisRecus.CLE, {}).lu === t - 1000);
+        w.localStorage.setItem(w.STOCKAGE.HISTORIQUE_ANALYSE, t - 60000);
+        compteurs(0, 0, 0); r = A.suivreNonLus(t);
+        verifier("non lus : un compteur qui baisse n'avance rien", r.rapports === false && !due());
+        compteurs(0, 0, 1); r = A.suivreNonLus(t);
+        verifier("non lus : un rapport de chasse en plus avance l'analyse", r.rapports === true && due());
+        w.localStorage.setItem(w.STOCKAGE.HISTORIQUE_ANALYSE, t - A.DELAI_ANALYSE + A.DUREE_RESERVE);
+        compteurs(0, 3, 1); r = A.suivreNonLus(t);
+        verifier("non lus : analyse en cours ailleurs, sa réservation est gardée", r.rapports === true && !due());
+        compteurs(1, 3, 1); r = A.suivreNonLus(t);
+        const garde = w.Donnees.lireStockage(w.ConvoisRecus.CLE, {});
+        verifier("non lus : un message en plus fait relire les convois reçus, sans les oublier", r.messages === true && r.rapports === false && garde.lu === 0 && garde.recus.a.date === 1, JSON.stringify(garde));
+        w.document.getElementById("NonLuMess").remove();
+        verifier("non lus : page sans compteurs, rien n'est conclu ni retenu", A.suivreNonLus(t) === null && w.Donnees.lireStockage(A.CLE_NON_LUS, {}).messages === 1);
+    }
     console.log(`\n${ok} OK, ${ko} KO`);
     process.exit(ko ? 1 : 0);
 })().catch((erreur) => { console.log("ERREUR", erreur); process.exit(1); });

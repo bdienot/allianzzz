@@ -453,7 +453,9 @@ class BoiteComptePlus
         `;
 
         $.each(membres, (pseudo, membre) => {
-            const classes = ["o_membre", BoiteComptePlus.CLASSES_ETAT[membre.etat] || "", pseudo === monProfil.pseudo ? "o_membreMoi" : "", membre.attaque ? "o_membreAttaque" : ""].filter((c) => c).join(" ");
+            // terrain du joueur et portées : ceux de l'instant, pas ceux de la dernière lecture de la liste
+            const portee = Alliance.portee(pseudo, membre);
+            const classes = ["o_membre", BoiteComptePlus.CLASSES_ETAT[membre.etat] || "", pseudo === monProfil.pseudo ? "o_membreMoi" : "", portee.attaque ? "o_membreAttaque" : ""].filter((c) => c).join(" ");
             html += `
                 <button title="${Texte.echapper(pseudo)}" data-o-href="Membre.php?Pseudo=${encodeURIComponent(pseudo)}" class="${classes}">
                     <span class="o_membrePseudo">
@@ -462,10 +464,10 @@ class BoiteComptePlus
                             [T:${Texte.echapper(Texte.texteDe(membre.technologie) || "?")} | F:${Texte.echapper(Texte.texteDe(membre.fourmiliere) || "?")}]
                         </span>
                     </span><br>
-                    <span class="o_membreIcones">${membre.attaque ? BoiteComptePlus.iconeAttaquable(membre) : ""}${membre.defense ? BoiteComptePlus.IMG_MENACE : ""}</span>
+                    <span class="o_membreIcones">${portee.attaque ? BoiteComptePlus.iconeAttaquable(membre) : ""}${portee.defense ? BoiteComptePlus.IMG_MENACE : ""}</span>
                     ${Texte.echapper(Texte.texteDe(membre.rang))}<br>
                     <span class="o_membreTerrain">
-                        ${Texte.echapper(Texte.texteDe(membre.terrain) || "?")} cm²
+                        ${Texte.echapper(portee.terrain || "?")} cm²
                     </span>
                 </button>
             `;
