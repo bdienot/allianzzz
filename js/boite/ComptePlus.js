@@ -454,14 +454,20 @@ class BoiteComptePlus
 
         // entrepôt et version de l'extension de chaque joueur, d'après le sujet du stockage gardé dans le navigateur (sans requête)
         let fiches = new Map();
-        try { if (typeof ForumConvois !== "undefined") fiches = ForumConvois.fichesEnCache(); } catch (e) {}
+        try { if (typeof ForumConvois !== "undefined") fiches = ForumConvois.fichesConnues(); } catch (e) {}
         const entier = (n) => numeral(n).format("0,0"), maintenant = Date.now(),
             // capacité sur trois chiffres au plus, sans espace, pour tenir sur la ligne : 39,3M ; 139M
             court = (n) => n >= 1000 ? numeral(n).format(n / Math.pow(1000, Math.floor(Math.log10(n) / 3)) >= 100 ? "0a" : "0.0a") : entier(n),
             icone = (fichier, nom) => `<img src="images/icone/${fichier}" alt="${nom}" class="o_membreRessource" height="9">`;
+        let mien = null;
+        try {
+            const bois = Chaine.entrepot(CONSTR.ENTREPOT_MATERIAUX), nourriture = Chaine.entrepot(CONSTR.ENTREPOT_NOURRITURE);
+            if (bois) mien = {...bois, nourriture, date : maintenant};
+        } catch (e) {}
         $.each(membres, (pseudo, membre) => {
             // entrepôts : rien pour un joueur sans stockage publié, « ancienne » si sa publication a plus de Chaine.DUREE_FICHE
-            const fiche = fiches.get(String(pseudo).toLowerCase()), ancienne = !!fiche && maintenant - fiche.date > Chaine.DUREE_FICHE,
+            // le joueur lui-même : ses entrepôts de l'instant, lus dans la page, qu'il ait publié son stockage ou non
+            const fiche = pseudo === monProfil.pseudo && mien ? mien : fiches.get(String(pseudo).toLowerCase()), ancienne = !!fiche && maintenant - fiche.date > Chaine.DUREE_FICHE,
                 detail = !fiche ? "" : `Entrepôt de bois : ${entier(fiche.capacite)} (${entier(fiche.libre)} libres)`
                     + (fiche.nourriture ? ` ; de nourriture : ${entier(fiche.nourriture.capacite)} (${entier(fiche.nourriture.libre)} libres)` : "")
                     + ` ; publié le ${Chaine.dateHeureParis(fiche.date)}`,
@@ -474,7 +480,7 @@ class BoiteComptePlus
                 <button title="${Texte.echapper(pseudo)}" data-o-href="Membre.php?Pseudo=${encodeURIComponent(pseudo)}" class="${classes}">
                     <span class="o_membrePseudo">
                         ${pseudo === monProfil.pseudo ? "" : `<span class="o_membreEcrire" data-o-href="messagerie.php?defaut=Ecrire&amp;destinataire=${encodeURIComponent(pseudo)}" title="Envoyer un message à ${Texte.echapper(pseudo)}"><svg viewBox="0 0 20 14" width="13" height="9" role="img" aria-label="Envoyer un message"><rect x="0.75" y="0.75" width="18.5" height="12.5" rx="1.5"/><path d="M1.5 1.5 10 8l8.5-6.5"/></svg></span>`}${Texte.echapper(pseudo.toUpperCase())}
-                        <span class="o_membreIcones">${portee.attaque ? BoiteComptePlus.iconeAttaquable(membre) : ""}${portee.defense ? BoiteComptePlus.IMG_MENACE : ""}</span>
+                        <span class="o_membreIcones">${pseudo === monProfil.pseudo ? "" : (portee.attaque ? BoiteComptePlus.iconeAttaquable(membre) : BoiteComptePlus.IMG_NON_ATTAQUABLE) + (portee.defense ? BoiteComptePlus.IMG_MENACE : BoiteComptePlus.IMG_SANS_MENACE)}</span>
                     </span><br>
                     <span class="o_membreTechno"><span title="Technologie">T ${Texte.echapper(Texte.texteDe(membre.technologie) || "?")}</span> · <span title="Fourmilière">F ${Texte.echapper(Texte.texteDe(membre.fourmiliere) || "?")}</span></span>
                     ${membre.colo ? BoiteComptePlus.IMG_COLONISE : ""}<span class="o_membreRang">${Texte.echapper(Texte.texteDe(membre.rang))}</span><br>
@@ -487,15 +493,25 @@ class BoiteComptePlus
         });
 
         html += "</div></div>";
-        // la liste redessinée (membres relus) garde sa position de défilement
-        const defilement = section.find(".o_membresListe").scrollTop() || 0;
+        // la liste garde sa position de défilement : quand elle est redessinée (membres relus), et d'une page du jeu à
+        // l'autre (position gardée dans l'onglet)
+        const lire = () => { try { return parseInt(sessionStorage.getItem(BoiteComptePlus.CLE_DEFILEMENT), 10) || 0; } catch (e) { return 0; } };
+        const ancienne = section.find(".o_membresListe"), defilement = ancienne.length ? ancienne.scrollTop() || 0 : lire();
         section.html(html);
-        if(defilement) section.find(".o_membresListe").scrollTop(defilement);
+        const liste = section.find(".o_membresListe");
+        if(defilement){
+            liste.scrollTop(defilement);
+            // redonnée une fois la boîte placée : une liste pas encore mise en page ne défile pas
+            setTimeout(() => { if(!liste.scrollTop()) liste.scrollTop(defilement); }, 0);
+        }
+        liste.on("scroll", () => { try { sessionStorage.setItem(BoiteComptePlus.CLE_DEFILEMENT, Math.round(liste.scrollTop())); } catch (e) {} });
         return this.afficherRappelConvois();
     }
 }
 BoiteComptePlus.CLES_SAUVEGARDE = ["ponte", "startPonte", "construction", "expConstruction", "startConstruction", "recherche", "expRecherche", "startRecherche", "attaque", "startAttaque", "convoi", "startConvoi", "chasse", "startChasse"];
 BoiteComptePlus.LISTES = ["ponte", "attaque", "convoi", "chasse"];
+// position de défilement de la liste des membres, gardée dans l'onglet d'une page à l'autre
+BoiteComptePlus.CLE_DEFILEMENT = "allianzzz_membresDefilement";
 // lignes du tableau : [infobulle, page, icône, suffixe des id, libellé initial] ; l'ordre fixe le rang utilisé par majLigne
 BoiteComptePlus.LIGNES = [
     ["Aller sur Reine", "Reine.php", "mini_icone_ponte", "Unite", ""],
@@ -515,6 +531,9 @@ BoiteComptePlus.iconeAttaquable = (membre) => /^ennemie\.php\?Attaquer=\d+&lieu=
     ? `<span class='o_membreAttaquer' data-o-href='${membre.lienAttaque}' title='Attaquer cette Fourmilière'>${BoiteComptePlus.IMG_ATTAQUABLE.replace(/ title='[^']*'/, "")}</span>`
     : BoiteComptePlus.IMG_ATTAQUABLE;
 // membre colonisé : icône d'alerte de la page des membres du jeu
+// épées grisées : les deux épées sont toujours là, en gris clair quand elles ne s'appliquent pas
+BoiteComptePlus.IMG_NON_ATTAQUABLE = "<img src='images/icone/icone_degat_attaque.gif' class='o_membreIcone o_membreIconeGrise' alt='' title='Pas attaquable : hors de votre portée' width='14' height='14'/>";
+BoiteComptePlus.IMG_SANS_MENACE = "<img src='images/icone/icone_degat_defense.gif' class='o_membreIcone o_membreIconeGrise' alt='' title='Ne peut pas vous attaquer : vous êtes hors de sa portée' width='14' height='14'/>";
 BoiteComptePlus.IMG_COLONISE = "<img src='images/attention.gif' class='o_membreColo' alt='Colonisé' title='Colonisé' width='12' height='12'/>";
 BoiteComptePlus.IMG_MENACE = "<img src='images/icone/icone_degat_defense.gif' class='o_membreIcone' alt='Peut vous attaquer' title='Peut vous attaquer : vous êtes à sa portée' width='14' height='14'/>";
 // boîte Alliance : hauteur de la partie unie du fond des boîtes du jeu, hauteur minimale de la liste des membres,

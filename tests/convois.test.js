@@ -307,6 +307,10 @@ const decoder = (o) => {
     verifier("place changée : même message, le sujet reste important", forum.sujets.length === 1 && sto.messages.length === 2 && D.lireStockage(sto.messages[1].texte).libre === 5e6 && sto.messages[0].texte === D.presentationStockage() && sto.important === true && sto.modifiable === false);
     await publier(5e6, T + 2 * H, 20e6, {libre : 500, capacite : 1000});
     verifier("pommes changées : réécrit", D.lireStockage(sto.messages[1].texte).nourriture.libre === 500);
+    {
+        const connues = w.ForumConvois.fichesConnues(), mienne = [...connues.values()][0];
+        verifier("panneau des membres : fiches gardées après une publication, qui oublie la copie du sujet", !w.localStorage.getItem(w.ForumConvois.CLE_STOCKAGE) && !w.ForumConvois.fichesEnCache().size && connues.size === 1 && mienne.capacite === 20e6, JSON.stringify([...connues]) + " / " + w.localStorage.getItem(w.ForumConvois.CLE_STOCKAGE));
+    }
     await publier(5e6, T + 9 * H, 20e6, {libre : 500, capacite : 1000});
     verifier("inchangé depuis 6 heures : date rafraîchie", D.lireStockage(sto.messages[1].texte).date === T + 9 * H);
     {

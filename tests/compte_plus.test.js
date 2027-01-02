@@ -60,7 +60,7 @@ chk('boîte Alliance : à part, juste après la boîte Compte+, titre « Allianc
     && titreMembres('&lt;b&gt;')==='Alliance <b>' && !w.$('#o_titreAlliance b').length
     && titreMembres(null)===null && w.$('#o_membresAlliance').html()==='');
 // troisième ligne d'un membre : terrain, entrepôts de bois et de nourriture, version ; d'après le stockage gardé
-w.eval("var Chaine = {DUREE_FICHE : 86400000, dateHeureParis : () => '02/01 à 10h00'}; var ForumConvois = {fichesEnCache : () => new Map([['bob', {capacite : 39322100, libre : 27469886, nourriture : {capacite : 5000000, libre : 1200}, version : '1.0.6', date : Date.now() - 3600000}], ['lea', {capacite : 1000000, libre : 5, nourriture : null, version : '1.0.4', date : Date.now() - 2 * 86400000}]])}; Alliance.membresActuels = () => ({Bob : {etat : 'Actif', terrain : 1000}, Zoe : {etat : 'Actif', terrain : 2000}, Lea : {etat : 'Actif', terrain : 3000}}); Alliance.portee = (p, m) => ({terrain : '1,00 k', exact : '1 000', attaque : false, defense : false});");
+w.eval("var Chaine = {DUREE_FICHE : 86400000, dateHeureParis : () => '02/01 à 10h00', entrepot : (e) => e === CONSTR.ENTREPOT_MATERIAUX ? {capacite : 2500000, libre : 100} : {capacite : 640000, libre : 5}}; var CONSTR = {ENTREPOT_NOURRITURE : 1, ENTREPOT_MATERIAUX : 2}; var ForumConvois = {fichesConnues : () => new Map([['bob', {capacite : 39322100, libre : 27469886, nourriture : {capacite : 5000000, libre : 1200}, version : '1.0.6', date : Date.now() - 3600000}], ['lea', {capacite : 1000000, libre : 5, nourriture : null, version : '1.0.4', date : Date.now() - 2 * 86400000}]])}; Alliance.membresActuels = () => ({Bob : {etat : 'Actif', terrain : 1000}, Zoe : {etat : 'Actif', terrain : 2000}, Lea : {etat : 'Actif', terrain : 3000}, Moi : {etat : 'Actif', terrain : 4000}}); Alliance.portee = (p, m) => ({terrain : '1,00 k', exact : '1 000', attaque : false, defense : false});");
 w.eval(fs.readFileSync(require('path').join(__dirname,'..','js/lib/numeral-locale-fr.js'),'utf8'));
 w.numeral.locale('fr');
 w.document.body.innerHTML='<span id="tag_alliance">GDD</span><div id="o_membresAlliance"></div>';
@@ -72,7 +72,16 @@ chk('membres : troisième ligne terrain en cm², entrepôts bois et pommes avec 
     && w.$('.o_membre').eq(0).find('.o_membrePseudo > .o_membreEcrire:first-child').attr('data-o-href')==='messagerie.php?defaut=Ecrire&destinataire=Bob'
     && /39 322 100 \(27 469 886 libres\).*5 000 000 \(1 200 libres\)/.test(e0.attr('title')) && /1 000 cm²/.test(w.$('.o_membreTerrain').eq(0).attr('title')), l3(0)+' / '+e0.attr('title'));
 chk('membres : icônes de portée sur la ligne du pseudo, niveaux T et F en clair sur la deuxième', w.$('.o_membre').eq(0).find('.o_membrePseudo > .o_membreIcones').length===1 && w.$('.o_membre').eq(0).children('.o_membreTechno').text().replace(/\s+/g,' ').trim()==='T ? · F ?' && !w.$('.o_membrePastille').length, w.$('.o_membre').eq(0).html());
-chk('membres : sans stockage publié, pas d\'entrepôt ; stockage de plus de 24 h : « ancienne » ; enveloppe pour tous', l3(1)==='1,00 k cm²' && l3(2)==='1,00 k cm²|ancienne' && w.$('.o_membreEcrire').length===3 && !w.$('.o_membre').eq(2).find('.o_membreEntrepot img').length, l3(1)+' / '+l3(2));
+chk('membres : toujours deux épées, grises quand elles ne s\'appliquent pas, aucune sur ma tuile', w.$('.o_membre').not(':eq(3)').get().every(e=>w.$(e).find('.o_membreIcones img.o_membreIcone').length===2) && !w.$('.o_membre').eq(3).find('.o_membreIcone').length && w.$('.o_membreIconeGrise').length>0 && !w.$('.o_membreAttaquer .o_membreIconeGrise').length, w.$('.o_membreIconeGrise').length+' / '+w.$('.o_membre').eq(1).find('.o_membreIcones').html());
+chk('membres : mes entrepôts, lus dans la page sans stockage publié', l3(3)==='1,00 k cm²|2,5M 640k', l3(3));
+chk('membres : sans stockage publié, pas d\'entrepôt ; stockage de plus de 24 h : « ancienne » ; enveloppe pour tous', l3(1)==='1,00 k cm²' && l3(2)==='1,00 k cm²|ancienne' && w.$('.o_membreEcrire').length===3 && !w.$('.o_membre').eq(3).find('.o_membreEcrire').length && !w.$('.o_membre').eq(2).find('.o_membreEntrepot img').length, l3(1)+' / '+l3(2));
+// défilement de la liste des membres : gardé dans l'onglet, repris à la page suivante
+const faux={};Object.defineProperty(w,'sessionStorage',{configurable:true,value:{getItem:(k)=>k in faux?faux[k]:null,setItem:(k,v)=>{faux[k]=String(v);}}});
+w.$('.o_membresListe').scrollTop(120).trigger('scroll');
+const garde=w.sessionStorage.getItem(B.CLE_DEFILEMENT);
+w.document.body.innerHTML='<span id="tag_alliance">GDD</span><div id="o_membresAlliance"></div>';
+B.prototype.afficherMembresAlliance.call(Object.assign(Object.create(B.prototype),{afficherRappelConvois(){return this;}}));
+chk('membres : défilement de la liste gardé et repris à la page suivante', garde==='120' && w.$('.o_membresListe').scrollTop()===120, garde+' / '+w.$('.o_membresListe').scrollTop());
 // infobulle de la ponte : le nom d'unité (lu sur la page, puis enregistré) est échappé
 w.eval("var TEMPS_UNITE = [1, 1]; var indiceNomUnite = () => 1; monProfil.getTDP = () => 0;");
 let titrePonte = null;

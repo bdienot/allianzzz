@@ -205,6 +205,8 @@
 .o_membreIcone {vertical-align:middle;margin-left:2px;}
 /* 14px de haut : toute la hauteur de la ligne du pseudo */
 .o_membreIcones .o_membreIcone {width:auto;height:14px;vertical-align:top;}
+/* épée qui ne s'applique pas (pas attaquable, ou ne peut pas attaquer) : en gris clair */
+.o_membreIcones .o_membreIconeGrise {filter:grayscale(1) brightness(1.5);opacity:0.4;}
 .o_membreAttaquer {cursor:pointer;}
 .o_membreAttaquer:hover .o_membreIcone {filter:brightness(1.3);}
 /* « Colonisé » : à cheval sur la bordure d'état (6 px), hors du flux pour ne pas décaler le pseudo */

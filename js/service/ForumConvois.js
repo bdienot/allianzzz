@@ -221,6 +221,8 @@ class ForumConvois
         if(!lu.messages.length) return lu;
         this._relire = false;
         try{ Donnees.ecrireStockage(ForumConvois.CLE_STOCKAGE, {sujet : lu, signature : ForumConvois.signature(sujet, maintenant), lu : maintenant}); }catch(e){}
+        // fiches gardées à part pour le panneau des membres : la copie du sujet est oubliée à chaque publication
+        try{ Donnees.ecrireStockage(ForumConvois.CLE_FICHES, Object.fromEntries(ForumConvois.lireFiches(lu))); }catch(e){}
         return lu;
     }
     /**
@@ -651,6 +653,17 @@ class ForumConvois
         return ForumConvois.lireFiches(Donnees.lireStockage(ForumConvois.CLE_STOCKAGE, {}).sujet || null);
     }
     /**
+    * Fiches des joueurs à la dernière lecture du sujet du stockage, pour le panneau des membres : elles restent quand
+    * la copie du sujet est oubliée (après chaque publication du joueur), au prix de chiffres un peu plus anciens.
+    *
+    * @return {Map} pseudo en minuscules → fiche (lireFiches)
+    */
+    static fichesConnues()
+    {
+        const fraiches = ForumConvois.fichesEnCache();
+        return fraiches.size ? fraiches : new Map(Object.entries(Donnees.lireStockage(ForumConvois.CLE_FICHES, {}) || {}));
+    }
+    /**
     * Convois de sujets lus, chacun une seule fois, du plus récent au plus ancien.
     *
     * @return {Array} [{jour (d'arrivée, YYYY-MM-DD), donneur, destinataire, bois, nourriture, arrivee (ms, 0 : inconnue), id, sujet,
@@ -939,6 +952,8 @@ ForumConvois.CLE_FICHE = "allianzzz_convoisFiche";
 // titre du sujet du stockage, copie gardée dans le navigateur ({sujet, signature, lu}) et durée avant de le relire
 ForumConvois.TITRE_STOCKAGE = "*** STOCKAGE ***";
 ForumConvois.CLE_STOCKAGE = "allianzzz_convoisStockage";
+// fiches des joueurs à la dernière lecture du sujet du stockage (pseudo en minuscules → fiche), jamais oubliées
+ForumConvois.CLE_FICHES = "allianzzz_convoisFiches";
 ForumConvois.DUREE_STOCKAGE = 5 * 60 * 1000;
 // stockage réécrit si une place libre a changé de 1 % de la capacité, ou après 6 heures ; jamais deux fois en 2 minutes
 ForumConvois.SEUIL_FICHE = 0.01;
