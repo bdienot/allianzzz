@@ -78,8 +78,10 @@ class Alliance
     {
         const mien = Alliance.monTerrain(), moi = typeof monProfil !== "undefined" && !!monProfil && String(pseudo).toLowerCase() === String(monProfil.pseudo).toLowerCase(),
             texte = Texte.texteDe(membre.terrain), lu = numeral(texte).value(), terrain = moi && mien > 0 ? mien : lu;
-        if (!(mien > 0) || !(terrain > 0)) return {terrain : texte, attaque : !!membre.attaque, defense : !!membre.defense};
-        return {terrain : moi ? numeral(mien).format("0,0") : texte, attaque : Joueur.estAPortee(mien, terrain), defense : Joueur.estAPortee(terrain, mien)};
+        // terrain en notation courte (k, M, G, T) à deux décimales ; le nombre entier reste dans « exact » (infobulle)
+        const exact = terrain > 0 ? numeral(terrain).format("0,0") : texte, court = terrain >= 1000 ? numeral(terrain).format("0.00 a") : exact;
+        if (!(mien > 0) || !(terrain > 0)) return {terrain : court, exact, attaque : !!membre.attaque, defense : !!membre.defense};
+        return {terrain : court, exact, attaque : Joueur.estAPortee(mien, terrain), defense : Joueur.estAPortee(terrain, mien)};
     }
 
     /**

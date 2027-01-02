@@ -59,6 +59,20 @@ chk('boîte Alliance : à part, juste après la boîte Compte+, titre « Allianc
     titreMembres('GDD')==='Alliance GDD' && w.$('#boiteComptePlus').next().is('#o_boiteAlliance') && !w.$('#boiteComptePlus #o_membresAlliance').length
     && titreMembres('&lt;b&gt;')==='Alliance <b>' && !w.$('#o_titreAlliance b').length
     && titreMembres(null)===null && w.$('#o_membresAlliance').html()==='');
+// troisième ligne d'un membre : terrain, entrepôts de bois et de nourriture, version ; d'après le stockage gardé
+w.eval("var Chaine = {DUREE_FICHE : 86400000, dateHeureParis : () => '02/01 à 10h00'}; var ForumConvois = {fichesEnCache : () => new Map([['bob', {capacite : 39322100, libre : 27469886, nourriture : {capacite : 5000000, libre : 1200}, version : '1.0.6', date : Date.now() - 3600000}], ['lea', {capacite : 1000000, libre : 5, nourriture : null, version : '1.0.4', date : Date.now() - 2 * 86400000}]])}; Alliance.membresActuels = () => ({Bob : {etat : 'Actif', terrain : 1000}, Zoe : {etat : 'Actif', terrain : 2000}, Lea : {etat : 'Actif', terrain : 3000}}); Alliance.portee = (p, m) => ({terrain : '1,00 k', exact : '1 000', attaque : false, defense : false});");
+w.eval(fs.readFileSync(require('path').join(__dirname,'..','js/lib/numeral-locale-fr.js'),'utf8'));
+w.numeral.locale('fr');
+w.document.body.innerHTML='<span id="tag_alliance">GDD</span><div id="o_membresAlliance"></div>';
+B.prototype.afficherMembresAlliance.call(Object.assign(Object.create(B.prototype),{afficherRappelConvois(){return this;}}));
+const l3=(i)=>w.$('.o_membre').eq(i).find('.o_membreLigne3 > span').map((k,e)=>w.$(e).text().replace(/\s+/g,' ').trim()).get().join('|');
+const e0=w.$('.o_membre').eq(0).find('.o_membreEntrepot');
+chk('membres : troisième ligne terrain en cm², entrepôts bois et pommes avec leurs icônes, enveloppe pour écrire', l3(0)==='1,00 k cm²|39,3M 5,0M'
+    && e0.find('img').map((k,e)=>w.$(e).attr('src')).get().join()==='images/icone/icone_bois.gif,images/icone/icone_pomme.gif'
+    && w.$('.o_membre').eq(0).find('.o_membrePseudo > .o_membreEcrire:first-child').attr('data-o-href')==='messagerie.php?defaut=Ecrire&destinataire=Bob'
+    && /39 322 100 \(27 469 886 libres\).*5 000 000 \(1 200 libres\)/.test(e0.attr('title')) && /1 000 cm²/.test(w.$('.o_membreTerrain').eq(0).attr('title')), l3(0)+' / '+e0.attr('title'));
+chk('membres : icônes de portée sur la ligne du pseudo, niveaux T et F en clair sur la deuxième', w.$('.o_membre').eq(0).find('.o_membrePseudo > .o_membreIcones').length===1 && w.$('.o_membre').eq(0).children('.o_membreTechno').text().replace(/\s+/g,' ').trim()==='T ? · F ?' && !w.$('.o_membrePastille').length, w.$('.o_membre').eq(0).html());
+chk('membres : sans stockage publié, pas d\'entrepôt ; stockage de plus de 24 h : « ancienne » ; enveloppe pour tous', l3(1)==='1,00 k cm²' && l3(2)==='1,00 k cm²|ancienne' && w.$('.o_membreEcrire').length===3 && !w.$('.o_membre').eq(2).find('.o_membreEntrepot img').length, l3(1)+' / '+l3(2));
 // infobulle de la ponte : le nom d'unité (lu sur la page, puis enregistré) est échappé
 w.eval("var TEMPS_UNITE = [1, 1]; var indiceNomUnite = () => 1; monProfil.getTDP = () => 0;");
 let titrePonte = null;

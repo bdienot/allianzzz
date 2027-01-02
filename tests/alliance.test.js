@@ -81,11 +81,12 @@ verifier("pseudo « Actifou » et grade « En Vacances… » : pas pris pour des
     w.eval(lire("js/lib/numeral-locale-fr.js") + "\nnumeral.locale('fr');");
     w.eval("Jeu.terrain = 155115288; monProfil.pseudo = 'Moi'; monProfil.terrain = -1;");
     const P = (pseudo, m) => JSON.stringify(w.Alliance.portee(pseudo, m));
-    verifier("mon terrain : celui de l'entête du jeu, pas celui de la liste gardée", P("moi", {terrain : "38 196 932", attaque : true, defense : true}) === JSON.stringify({terrain : "155 115 288", attaque : true, defense : true}), P("moi", {terrain : "38 196 932"}));
-    verifier("portée d'un membre : recalculée avec mon terrain de l'instant", P("Petit", {terrain : "60 000 000", attaque : true, defense : true}) === JSON.stringify({terrain : "60 000 000", attaque : false, defense : true})
-        && P("Egal", {terrain : 100000000, attaque : false, defense : false}) === JSON.stringify({terrain : "100000000", attaque : true, defense : true}), P("Petit", {terrain : "60 000 000"}) + P("Egal", {terrain : 100000000}));
+    verifier("mon terrain : celui de l'entête du jeu, pas celui de la liste gardée", P("moi", {terrain : "38 196 932", attaque : true, defense : true}) === JSON.stringify({terrain : "155,12 M", exact : "155 115 288", attaque : true, defense : true}), P("moi", {terrain : "38 196 932"}));
+    verifier("portée d'un membre : recalculée avec mon terrain de l'instant", P("Petit", {terrain : "60 000 000", attaque : true, defense : true}) === JSON.stringify({terrain : "60,00 M", exact : "60 000 000", attaque : false, defense : true})
+        && P("Egal", {terrain : 100000000, attaque : false, defense : false}) === JSON.stringify({terrain : "100,00 M", exact : "100 000 000", attaque : true, defense : true}), P("Petit", {terrain : "60 000 000"}) + P("Egal", {terrain : 100000000}));
     w.eval("Jeu.terrain = NaN;");
-    verifier("mon terrain inconnu : portées relevées à la lecture de la liste", P("Petit", {terrain : "60 000 000", attaque : true, defense : false}) === JSON.stringify({terrain : "60 000 000", attaque : true, defense : false}));
+    verifier("mon terrain inconnu : portées relevées à la lecture de la liste", P("Petit", {terrain : "60 000 000", attaque : true, defense : false}) === JSON.stringify({terrain : "60,00 M", exact : "60 000 000", attaque : true, defense : false}));
+    verifier("terrain court : k, G, T à deux décimales ; moins de mille en entier", ["1 500", "2 345 678 901", "3 456 000 000 000", "850"].map((t) => JSON.parse(P("X", {terrain : t})).terrain).join("|") === "1,50 k|2,35 G|3,46 T|850", ["1 500", "2 345 678 901", "3 456 000 000 000", "850"].map((t) => P("X", {terrain : t})).join());
     w.eval("Jeu.terrain = 1000000;");
     // page des membres : tableau lu à son arrivée, puis quand le jeu le remplace ; rien tant qu'il est vide
     w.localStorage.removeItem("allianzzz_alliance");

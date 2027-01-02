@@ -452,22 +452,35 @@ class BoiteComptePlus
             <div class="o_membresListe">
         `;
 
+        // entrepôt et version de l'extension de chaque joueur, d'après le sujet du stockage gardé dans le navigateur (sans requête)
+        let fiches = new Map();
+        try { if (typeof ForumConvois !== "undefined") fiches = ForumConvois.fichesEnCache(); } catch (e) {}
+        const entier = (n) => numeral(n).format("0,0"), maintenant = Date.now(),
+            // capacité sur trois chiffres au plus, sans espace, pour tenir sur la ligne : 39,3M ; 139M
+            court = (n) => n >= 1000 ? numeral(n).format(n / Math.pow(1000, Math.floor(Math.log10(n) / 3)) >= 100 ? "0a" : "0.0a") : entier(n),
+            icone = (fichier, nom) => `<img src="images/icone/${fichier}" alt="${nom}" class="o_membreRessource" height="9">`;
         $.each(membres, (pseudo, membre) => {
+            // entrepôts : rien pour un joueur sans stockage publié, « ancienne » si sa publication a plus de Chaine.DUREE_FICHE
+            const fiche = fiches.get(String(pseudo).toLowerCase()), ancienne = !!fiche && maintenant - fiche.date > Chaine.DUREE_FICHE,
+                detail = !fiche ? "" : `Entrepôt de bois : ${entier(fiche.capacite)} (${entier(fiche.libre)} libres)`
+                    + (fiche.nourriture ? ` ; de nourriture : ${entier(fiche.nourriture.capacite)} (${entier(fiche.nourriture.libre)} libres)` : "")
+                    + ` ; publié le ${Chaine.dateHeureParis(fiche.date)}`,
+                entrepot = !fiche ? "" : `<span class="o_membreEntrepot${ancienne ? " o_membreAncienne" : ""}" title="${Texte.echapper(detail)}">${ancienne ? "ancienne"
+                    : icone("icone_bois.gif", "Bois") + Texte.echapper(court(fiche.capacite)) + (fiche.nourriture ? " " + icone("icone_pomme.gif", "Nourriture") + Texte.echapper(court(fiche.nourriture.capacite)) : "")}</span>`;
             // terrain du joueur et portées : ceux de l'instant, pas ceux de la dernière lecture de la liste
             const portee = Alliance.portee(pseudo, membre);
             const classes = ["o_membre", BoiteComptePlus.CLASSES_ETAT[membre.etat] || "", pseudo === monProfil.pseudo ? "o_membreMoi" : "", portee.attaque ? "o_membreAttaque" : ""].filter((c) => c).join(" ");
             html += `
                 <button title="${Texte.echapper(pseudo)}" data-o-href="Membre.php?Pseudo=${encodeURIComponent(pseudo)}" class="${classes}">
                     <span class="o_membrePseudo">
-                        ${membre.colo ? BoiteComptePlus.IMG_COLONISE : ""}${Texte.echapper(pseudo.toUpperCase())}
-                        <span class="o_membreTechno">
-                            [T:${Texte.echapper(Texte.texteDe(membre.technologie) || "?")} | F:${Texte.echapper(Texte.texteDe(membre.fourmiliere) || "?")}]
-                        </span>
+                        ${pseudo === monProfil.pseudo ? "" : `<span class="o_membreEcrire" data-o-href="messagerie.php?defaut=Ecrire&amp;destinataire=${encodeURIComponent(pseudo)}" title="Envoyer un message à ${Texte.echapper(pseudo)}"><svg viewBox="0 0 20 14" width="13" height="9" role="img" aria-label="Envoyer un message"><rect x="0.75" y="0.75" width="18.5" height="12.5" rx="1.5"/><path d="M1.5 1.5 10 8l8.5-6.5"/></svg></span>`}${Texte.echapper(pseudo.toUpperCase())}
+                        <span class="o_membreIcones">${portee.attaque ? BoiteComptePlus.iconeAttaquable(membre) : ""}${portee.defense ? BoiteComptePlus.IMG_MENACE : ""}</span>
                     </span><br>
-                    <span class="o_membreIcones">${portee.attaque ? BoiteComptePlus.iconeAttaquable(membre) : ""}${portee.defense ? BoiteComptePlus.IMG_MENACE : ""}</span>
-                    ${Texte.echapper(Texte.texteDe(membre.rang))}<br>
-                    <span class="o_membreTerrain">
-                        ${Texte.echapper(portee.terrain || "?")} cm²
+                    <span class="o_membreTechno"><span title="Technologie">T ${Texte.echapper(Texte.texteDe(membre.technologie) || "?")}</span> · <span title="Fourmilière">F ${Texte.echapper(Texte.texteDe(membre.fourmiliere) || "?")}</span></span>
+                    ${membre.colo ? BoiteComptePlus.IMG_COLONISE : ""}<span class="o_membreRang">${Texte.echapper(Texte.texteDe(membre.rang))}</span><br>
+                    <span class="o_membreLigne3">
+                        <span class="o_membreTerrain" title="Terrain : ${Texte.echapper(portee.exact || "?")} cm²">${Texte.echapper(portee.terrain || "?")} cm²</span>
+                        ${entrepot}
                     </span>
                 </button>
             `;

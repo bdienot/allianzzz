@@ -97,7 +97,9 @@ Le bandeau à droite (ou en bas) de la page ouvre quatre fenêtres depuis n'impo
 - **Compte+** : boîte « Alliance » à part, sous la boîte Compte+ du jeu : liste des membres (état, portée d'attaque
   et de défense), arrêtée au bas de la fenêtre et qui défile, suivie du rappel des convois. La liste est relue en
   arrière-plan toutes les dix minutes, et tout de suite quand vous ouvrez la page Membres ; votre terrain et les portées
-  sont ceux de l'instant. Sans Compte+, l'extension recrée la boîte : pontes, constructions, recherches,
+  sont ceux de l'instant. Chaque membre a sa tuile : une enveloppe pour lui écrire, son terrain en notation courte,
+  ses niveaux de technologie et de fourmilière, et ses entrepôts de bois et de nourriture s'il a publié son stockage
+  (« ancienne » au-delà de 24 heures). Sans Compte+, l'extension recrée la boîte : pontes, constructions, recherches,
   attaques, convois et chasses en cours, relevés au passage sur les pages du jeu.
 - **Synthèse** de la fourmilière (ressources, reine, constructions, recherches, armée, historique TDC, chaîne), par l'entrée
   « Synthèse » ajoutée au menu « Fourmilière » du jeu. Elle s'ouvre sur `fourmiliere.php#o_synthese` (onglets

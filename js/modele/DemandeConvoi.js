@@ -170,13 +170,14 @@ class DemandeConvoi
             + "Mode d'emploi : [url=https://allianzzz.fr/convois]https://allianzzz.fr/convois[/url]";
     }
     /**
-    * @return {Object|null} {libre, capacite (bois), nourriture : {libre, capacite} ou null, date (ms)}
+    * @return {Object|null} {libre, capacite (bois), nourriture : {libre, capacite} ou null, date (ms), version de l'extension ("" si absente)}
     */
     static lireStockage(texte)
     {
         const l = DemandeConvoi.lireLigne(texte), nb = (cle) => /^\d+$/.test(l.champs[cle] || "") ? Number(l.champs[cle]) : null;
         if(!l || l.type !== "s" || nb("m") === null || !nb("c") || !nb("a")) return null;
-        return {libre : nb("m"), capacite : nb("c"), nourriture : nb("n") !== null && nb("k") ? {libre : nb("n"), capacite : nb("k")} : null, date : nb("a")};
+        return {libre : nb("m"), capacite : nb("c"), nourriture : nb("n") !== null && nb("k") ? {libre : nb("n"), capacite : nb("k")} : null, date : nb("a"),
+            version : (String(texte).match(/\(version (\d+(?:\.\d+){0,3})\)/) || [])[1] || ""};
     }
     /**
     * Clôture d'une demande faite avec une version précédente.
